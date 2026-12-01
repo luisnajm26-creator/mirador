@@ -8,6 +8,7 @@
  */
 import { ESPECTRO, leerMensaje, PROTOCOLO, type AccionMusica, type AccionNotificacion, type DeAgente, type DePanel, type Sistema } from '../../../shared/protocolo'
 import { recibirIconoApp, recibirNotificaciones } from '../estado/avisos'
+import { recibirAvisoIA, recibirSesionesIA, recibirUsoIA } from '../estado/ia'
 import { historial, vaciarHistorial } from '../estado/historial'
 import { recibirEspectro, recibirMusica, recibirPortada, useMusica } from '../estado/musica'
 import { usePanel } from '../estado/panel'
@@ -99,6 +100,9 @@ export function iniciarConexion(platform: Platform) {
       alAudio: audio => useDeck.setState({ audio }),
       alResultado: (id, ok, error) => marcarResultado(id, ok ? 'hecho' : 'error', error),
       alNotificaciones: recibirNotificaciones,
+      alIA: recibirSesionesIA,
+      alUsoIA: recibirUsoIA,
+      alAvisoIA: recibirAvisoIA,
     })
   }
 
@@ -265,6 +269,15 @@ export function iniciarConexion(platform: Platform) {
           break
         case 'iconoApp':
           recibirIconoApp(m.app, m.icono)
+          break
+        case 'ia':
+          recibirSesionesIA(m.sesiones)
+          break
+        case 'avisoIA':
+          recibirAvisoIA(m.aviso)
+          break
+        case 'usoIA':
+          recibirUsoIA(m.uso)
           break
       }
     }

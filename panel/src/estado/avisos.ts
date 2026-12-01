@@ -1,16 +1,17 @@
 /**
  * Las notificaciones de la PC en la tablet, los íconos de cada app y el aviso emergente.
  * Solo se muestra emergente lo que llega después de conectarse (no la pila de antes).
+ * El mismo aviso emergente sirve para la IA («Claude terminó», «te necesita»).
  */
 import { create } from 'zustand'
-import type { EstadoNotificaciones, Notificacion } from '../../../shared/protocolo'
+import type { AvisoIA, EstadoNotificaciones, Notificacion } from '../../../shared/protocolo'
 import { platform } from '../platform'
 
 interface EstadoAvisos {
   estado: EstadoNotificaciones | null
   iconos: Record<string, string>
   /** la última que llegó (para el aviso emergente); `vez` reinicia su animación */
-  emergente: { notificacion: Notificacion; vez: number } | null
+  emergente: ({ tipo: 'notificacion'; notificacion: Notificacion } | { tipo: 'ia'; aviso: AvisoIA }) & { vez: number } | null
 }
 
 export const useAvisos = create<EstadoAvisos>(() => ({ estado: null, iconos: {}, emergente: null }))
@@ -24,7 +25,7 @@ export function recibirNotificaciones(estado: EstadoNotificaciones) {
     const conocidas = new Set(antes.lista.map(n => n.id))
     const nueva = estado.lista.filter(n => !conocidas.has(n.id)).sort((a, b) => b.hora - a.hora)[0]
     if (nueva) {
-      useAvisos.setState({ emergente: { notificacion: nueva, vez: ++vez } })
+      useAvisos.setState({ emergente: { tipo: 'notificacion', notificacion: nueva, vez: ++vez } })
       platform.vibrar(true)
     }
   }
@@ -33,6 +34,10 @@ export function recibirNotificaciones(estado: EstadoNotificaciones) {
 
 export function recibirIconoApp(app: string, icono: string) {
   useAvisos.setState(s => ({ iconos: { ...s.iconos, [app]: icono } }))
+}
+
+export function mostrarAvisoIA(aviso: AvisoIA) {
+  useAvisos.setState({ emergente: { tipo: 'ia', aviso, vez: ++vez } })
 }
 
 export function cerrarEmergente() {

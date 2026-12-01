@@ -281,6 +281,68 @@ export const FIRMA_PREFIJO = 'mirador-wifi-1|'
 /** Para derivar la llave de cada conexión por Wi-Fi (HKDF): ver agente/cifrado.ts. */
 export const SESION_INFO = 'mirador-sesion-1'
 
+/* ---------- IA (fase 7): lo que hacen Claude y otras IAs en la PC ----------
+ * Solo de ida: la tablet mira y avisa, nunca le manda nada a una IA (ni aprueba permisos). */
+
+/** trabajando: haciendo algo; esperando: te necesita (un permiso, una pregunta); listo: terminó su turno */
+export type EstadoSesionIA = 'trabajando' | 'esperando' | 'listo'
+
+export interface PasoIA {
+  texto: string
+  estado: 'pendiente' | 'en_curso' | 'hecho'
+}
+
+export interface SesionIA {
+  id: string
+  /** «Claude», «Codex», «Gemini»… */
+  fuente: string
+  /** la carpeta en la que trabaja (solo el nombre) */
+  proyecto: string
+  titulo?: string
+  estado: EstadoSesionIA
+  /** lo último que se le pidió, recortado */
+  pedido?: string
+  /** lo que está haciendo ahora, en palabras: «Editando Audio.cs», «Comando: npm run build» */
+  haciendo?: string
+  /** herramientas usadas en este turno */
+  herramientas: number
+  /** su lista de pasos (TodoWrite o el plan de la app), si tiene */
+  pasos: PasoIA[]
+  /** al terminar o al pedir algo: el mensaje, recortado */
+  mensaje?: string
+  /** desde cuándo está en este estado (ms) */
+  desde: number
+  actualizada: number
+}
+
+export interface AvisoIA {
+  sesion: string
+  fuente: string
+  proyecto: string
+  tipo: 'listo' | 'esperando'
+  texto: string
+}
+
+export interface LimiteIA {
+  /** de 0 a 100 */
+  porcentaje: number
+  /** cuándo se reinicia (ms) */
+  reinicia: number | null
+}
+
+export interface UsoIA {
+  /** tokens por día, los últimos 7 (el último es hoy) */
+  dias: { fecha: string; tokens: number }[]
+  /** hoy, por modelo */
+  hoy: { modelo: string; entrada: number; cache: number; salida: number }[]
+  /** de la línea de estado de Claude Code (solo con un plan Pro/Max y si la línea de estado corre) */
+  limites: { cincoHoras?: LimiteIA; sieteDias?: LimiteIA; cuando: number } | null
+  /** si se llegó al límite: hasta cuándo (ms) y cuál */
+  bloqueo: { tipo: string; hasta: number } | null
+  /** si los hooks de Mirador están puestos en Claude Code */
+  conectado: boolean
+}
+
 /** Mensajes de la PC al panel. */
 export type DeAgente =
   | { tipo: 'hola'; protocolo: number; version: string; equipo: Equipo }
@@ -305,6 +367,11 @@ export type DeAgente =
   | { tipo: 'ping'; id: number }
   /** lo que tardó el último ping, para que el panel lo muestre */
   | { tipo: 'latencia'; ms: number }
+  /** las sesiones de IA abiertas (la lista completa cada vez que algo cambia) */
+  | { tipo: 'ia'; sesiones: SesionIA[] }
+  /** una IA terminó o te necesita: el panel lo muestra emergente con un sonido */
+  | { tipo: 'avisoIA'; aviso: AvisoIA }
+  | { tipo: 'usoIA'; uso: UsoIA }
 
 /** Mensajes del panel a la PC. */
 export type DePanel =

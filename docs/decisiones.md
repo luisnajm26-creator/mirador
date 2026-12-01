@@ -67,6 +67,17 @@ Pruebas desechables en `pruebas/fase0/` para saber, antes de construir, qué fun
 - **Lección**: `Set-Content -Encoding utf8` de PowerShell 5.1 escribe BOM y `JSON.parse` del agente fallaría (perdería los vínculos). Archivos que lee Node: con `[IO.File]::WriteAllText` sin BOM o desde Node.
 - **Versión 1.0.0**: monitoreo, temperaturas, música, deck, notificaciones, USB y Wi-Fi vinculado y cifrado. Queda la fase 7 (IA) y, para quien no use el SDK de Android, un instalador.
 
+## Fase 7 (IA)
+
+- **Hooks de tipo `http`** en vez de un script: Claude Code (2.1.x) manda cada evento directo a `http://127.0.0.1:47200/claude`. No hace falta Node ni abrir un proceso por evento; si el agente está cerrado, el pedido falla al instante y Claude sigue. Eventos: SessionStart, UserPromptSubmit, PreToolUse, PostToolUse(Failure), Notification, Stop(Failure), SessionEnd. Sin `matcher` (todas las herramientas).
+- **El agente nunca decide por Claude**: responde siempre 204 vacío (Claude Code toma un JSON en la respuesta como decisión) y no escucha `PermissionRequest`. La tablet solo mira y avisa.
+- **Seguridad del POST**: solo desde la PC, sin encabezado `Origin` (los navegadores lo mandan siempre en un POST: una página web no puede inventar avisos), `Host` 127.0.0.1/localhost (contra DNS rebinding), `Content-Type: application/json` (un formulario no puede mandarlo) y 2 MB como máximo. Probado: 204 normal; 403 con Origin; 415 con text/plain; 403 con otro Host.
+- **Los pasos** salen de `TodoWrite` (CLI) o de la herramienta de plan de la app de escritorio (`…__update_plan`: lista entera con `items`, o avances con `advance`/`done`/`start`).
+- **Uso**: de `~/.claude/projects/**/*.jsonl` (también subagentes). Cada respuesta trae `message.usage` y `message.model`; una respuesta larga se escribe en varias líneas con el mismo `message.id` y se cuenta una vez. Se lee solo lo nuevo de cada archivo (se guarda el byte) y solo los que cambiaron en 8 días: la carpeta pesa ~740 MB. «Tokens» = entrada + creación de caché + salida (las lecturas de caché aparte: inflarían todo).
+- **Límites (5 h y 7 días)**: solo los trae la línea de estado (`rate_limits`, para Pro/Max). Los registros únicamente guardan cuando ya llegaste al límite (`apiError: usage_limit_reached` con `resetsAt`): eso se muestra como «bloqueo». La línea de estado de Mirador es un script de Node que los manda al agente; solo se pone si no tienes una propia. En la app de escritorio puede no correr: ahí los porcentajes no llegan.
+- **Conectar** cambia `~/.claude/settings.json` sin tocar lo demás (copia `.antes-de-mirador` la primera vez, escritura atómica, y si el JSON está roto no escribe). Probado en una carpeta de prueba (`CLAUDE_CONFIG_DIR`): respeta hooks propios, no duplica, desconectar deja el archivo idéntico.
+- **Espectro de una sola app** (pedido del autor, jugando con música): ver la trampa en CLAUDE.md.
+
 ## Notas
 
 - La latencia «ida y vuelta» de la prueba 1 no sirve: los relojes de la PC y la tablet están desfasados ~4,4 s. En la app hay que medirla con un ping que vaya y vuelva, sin comparar relojes.

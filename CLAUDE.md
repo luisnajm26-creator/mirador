@@ -2,7 +2,7 @@
 
 Panel para la tablet: monitoreo de la PC, música, deck de botones, notificaciones y, después, una sección para Claude y otras IAs. Un **agente** en la PC (Electron, en la bandeja) le manda datos a un **panel** (React + Vite, empaquetado con Capacitor para Android) por WebSocket. Se hizo con ayuda de Claude: el autor define la idea, el diseño y las pruebas. Este archivo es el mapa del proyecto.
 
-El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase 0** (pruebas de que se puede, `docs/decisiones.md`), **fase 1** (esqueleto, diseño *Seda*, USB), **fase 2** (temperaturas, GPU y gráficas en primer plano) **fase 3** (música: canción, portada, controles, espectro, espectrograma, sonoridad), **fase 4** (deck con editor en la PC), **fase 5** (notificaciones) y **fase 6** (Wi-Fi: vínculo por cable o por código/QR, firma, cifrado AES-GCM y búsqueda UDP). Eso es la **versión 1.0.0**. Lo siguiente: fase 7 (IA) y un instalador. Pendiente opcional: letras sincronizadas.
+El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase 0** (pruebas de que se puede, `docs/decisiones.md`), **fase 1** (esqueleto, diseño *Seda*, USB), **fase 2** (temperaturas, GPU y gráficas en primer plano) **fase 3** (música: canción, portada, controles, espectro, espectrograma, sonoridad), **fase 4** (deck con editor en la PC), **fase 5** (notificaciones) y **fase 6** (Wi-Fi: vínculo por cable o por código/QR, firma, cifrado AES-GCM y búsqueda UDP). Eso es la **versión 1.0.0**. Después, **fase 7** (página IA: sesiones de Claude por hooks http, avisos con sonido, uso de tokens y límites). Lo siguiente: un instalador. Pendiente opcional: letras sincronizadas.
 
 ## Reglas
 
@@ -46,7 +46,10 @@ agente/                 main.ts (bandeja, ciclo de 1 s), servidor.ts (HTTP + Web
                         lo abre sin administrador o corre la tarea), tarea-sensores.ps1 (crea/quita la tarea)
                         ayudante.ts (abre el ayudante, pedidos con id y respuesta; el espectro a binario),
                         deck.ts (deck.json, deck inicial, normalizar), acciones.ts (ejecutar un botón),
-                        editor.ts + preload.cts (ventana «Editar el deck» y su puente seguro)
+                        editor.ts + preload.cts (ventana «Editar el deck» y su puente seguro),
+                        ia.ts (eventos de Claude/otras IAs → sesiones, pasos y avisos), uso.ts (tokens de
+                        ~/.claude/projects, leídos por partes; límites de la línea de estado),
+                        claudeCode.ts (pone/quita los hooks http y la línea de estado en settings.json)
 ayudante/               C#, sin administrador, hijo del agente (stdin/stdout JSON): Musica.cs (SMTC, portada,
                         controles), Audio.cs (FFT, 64 bandas por canal y nivel, 60/s; solo con canción sonando),
                         CapturaDeApp.cs (audio de un solo proceso: process loopback), ProcesoDeApp.cs
@@ -78,7 +81,9 @@ panel/src/
   editor/               Editor (ventana de la PC, modo #editor), teclas.ts (nombres = ayudante/Teclas.cs),
                         simulado.ts (puente de mentira con ?simulador#editor)
   estado/deck.ts        deck visible, estado del audio y resultado de cada toque
-  paginas/Paginas.tsx   Inicio, Música y Rendimiento (App.tsx las ordena: Inicio, Música, Deck, Avisos, Rendimiento)
+  ia/PaginaIA.tsx       sesiones (estado, pedido, qué hace, pasos), uso de 7 días y límites; estado/ia.ts,
+                        lib/sonido.ts (campanita con WebAudio para los avisos de la IA)
+  paginas/Paginas.tsx   Inicio, Música y Rendimiento (App.tsx las ordena: Inicio, Música, Deck, Avisos, IA, Rendimiento)
   platform/             web o android: direcciones del agente y si se permite el simulador
 android/.../MainActivity.java   pantalla encendida, pantalla completa, pide 120 Hz; registra MiradorPlugin
 android/.../MiradorPlugin.java  `buscar`: PCs con Mirador en la red (UDP, como syncDiscover de Mitzi)
@@ -115,6 +120,8 @@ docs/pruebas/           listas de pruebas para el autor
 - **Datos para diseñar**: `?simulador` en la dirección fuerza los datos inventados (con todas las temperaturas) aunque el agente esté abierto.
 - **Gradle**: a veces falla con `Could not move temporary workspace` (antivirus): reintentar.
 - **Espectro de una sola app**: NAudio 2.2.1 no trae la «captura de un proceso»; `CapturaDeApp.cs` llama a mano a `ActivateAudioInterfaceAsync` (`VAD\Process_Loopback`, el aviso tiene que ser `IAgileObject`) y el formato se pide (float 48 kHz estéreo + `AutoConvertPcm`), no se lee. El proceso se busca por nombre (Metrolist.Desktop → Metrolist.exe) y se toma el padre: el audio de Chrome o Electron sale de un hijo. Si no se encuentra (Firefox se presenta con un número), se escucha todo.
+- **Hooks de Claude**: el agente responde 204 vacío a todo (un JSON sería una decisión para Claude). El POST se rechaza con `Origin`, con otro `Host` o sin `Content-Type: application/json` (ver `recibirEvento` en servidor.ts). Para probar sin tocar tu `~/.claude/settings.json`: `CLAUDE_CONFIG_DIR=<carpeta de prueba>` y mandar eventos a mano con `fetch` (misma forma que los de Claude Code).
+- **Sonido en la WebView**: el `AudioContext` no suena hasta el primer toque en la pantalla (`lib/sonido.ts` lo despierta ahí); antes, el aviso solo se ve.
 - `dotnet new` sobrescribe `Program.cs`: crear el proyecto antes de escribir el código.
 - `adb` está en `%LOCALAPPDATA%\Android\Sdk\platform-tools` (no en el PATH). Capturas de la tablet: `adb exec-out screencap -p`. Fluidez: `adb shell dumpsys gfxinfo io.github.luisnajm26creator.mirador`.
 

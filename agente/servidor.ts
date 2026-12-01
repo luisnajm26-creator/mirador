@@ -6,10 +6,12 @@
  *   · Por Wi-Fi: desde la red local. Antes de ver nada, la tablet tiene que firmar un reto con la
  *     llave de su vínculo (ver vinculos.ts). Sin firma, no recibe datos ni puede mandar controles.
  * - HTTP: sirve el panel compilado (dist/) solo a esta misma PC, para verlo en su navegador.
+ *   Y recibe los eventos de las IAs (fase 7): POST /claude (hooks de Claude Code), /claude/linea
+ *   (su línea de estado) y /ia/evento (otras IAs). También solo desde esta PC (ver recibirEvento).
  *
  *     Después de la firma, todo va cifrado con una llave propia de esa conexión (cifrado.ts).
  *
- * Pendiente (fase 6): vincular sin cable (código o QR).
+ * La tablet se vincula por USB o con un código (fase 6).
  */
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -21,6 +23,7 @@ import {
   ACCIONES_MUSICA,
   leerMensaje,
   type AccionNotificacion,
+  type AvisoIA,
   type EstadoNotificaciones,
   PROTOCOLO,
   PUERTO,
@@ -31,8 +34,10 @@ import {
   type Equipo,
   type EstadoAudio,
   type Musica,
+  type SesionIA,
   type Sistema,
   type Sobre,
+  type UsoIA,
 } from '../shared/protocolo.js'
 import { BINARIO, crearSesion, TEXTO } from './cifrado.js'
 import { direccionesLocales, type iniciarVinculos } from './vinculos.js'
@@ -95,6 +100,53 @@ function servirArchivo(carpeta: string, pedido: http.IncomingMessage, respuesta:
   fs.createReadStream(archivo).pipe(respuesta)
 }
 
+/** Lo más que se acepta de un evento (el de una herramienta que escribe un archivo trae el archivo entero). */
+const EVENTO_MAXIMO = 2 * 1024 * 1024
+const HOSTS_LOCALES = new Set([`127.0.0.1:${PUERTO}`, `localhost:${PUERTO}`, `[::1]:${PUERTO}`])
+
+/**
+ * Un evento de una IA (POST con JSON). Reglas:
+ * - solo desde esta PC;
+ * - sin encabezado Origin: los navegadores siempre lo mandan en un POST, así una página web
+ *   cualquiera no puede inventar avisos (Claude Code y curl no lo mandan);
+ * - el Host tiene que ser 127.0.0.1 o localhost (contra el «DNS rebinding»: una página cuyo
+ *   dominio apunta a 127.0.0.1);
+ * - Content-Type JSON (un formulario no puede mandarlo sin permiso del servidor) y tamaño máximo.
+ * Siempre responde vacío (204): Claude Code toma una respuesta con JSON como una decisión, y el
+ * agente nunca decide nada por él.
+ */
+function recibirEvento(pedido: http.IncomingMessage, respuesta: http.ServerResponse, alLlegar: (d: Record<string, unknown>) => void) {
+  if (!esLocal(pedido.socket.remoteAddress) || pedido.headers.origin || !HOSTS_LOCALES.has(String(pedido.headers.host))) {
+    respuesta.writeHead(403).end()
+    return
+  }
+  if (!String(pedido.headers['content-type'] ?? '').startsWith('application/json')) {
+    respuesta.writeHead(415).end()
+    return
+  }
+  const trozos: Buffer[] = []
+  let tamano = 0
+  pedido.on('data', (t: Buffer) => {
+    tamano += t.length
+    if (tamano > EVENTO_MAXIMO) {
+      respuesta.writeHead(413).end()
+      pedido.destroy()
+      return
+    }
+    trozos.push(t)
+  })
+  pedido.on('end', () => {
+    if (tamano > EVENTO_MAXIMO) return
+    respuesta.writeHead(204).end()
+    try {
+      const d = JSON.parse(Buffer.concat(trozos).toString('utf8'))
+      if (d && typeof d === 'object' && !Array.isArray(d)) alLlegar(d)
+    } catch {
+      // no era JSON: se ignora
+    }
+  })
+}
+
 /** Si una IP falla la firma muchas veces, se le cierra la puerta un rato (igual que en Mitzi). */
 const FALLOS_MAXIMOS = 10
 const BLOQUEO_MS = 10 * 60_000
@@ -117,6 +169,12 @@ export function iniciarServidor(opciones: {
   equipoId: string
   /** una tablet sin vínculo manda su sobre con el código; null si el código no sirve */
   alEmparejar: (sobre: Sobre) => Sobre | null
+  /** eventos de las IAs (ya revisado que vienen de esta PC) */
+  alClaude: (d: Record<string, unknown>) => void
+  alLineaClaude: (d: Record<string, unknown>) => void
+  alEventoIA: (d: Record<string, unknown>) => void
+  /** lo actual de la IA, para cada panel que entra */
+  estadoIA: () => { sesiones: SesionIA[]; uso: UsoIA | null }
 }) {
   const carpeta = path.resolve(opciones.carpetaPanel)
   // solo los paneles ya aceptados (por USB, el navegador de la PC, o Wi-Fi con firma correcta)
@@ -129,7 +187,16 @@ export function iniciarServidor(opciones: {
   const iconosApps = new Map<string, string>()
   const fallos = new Map<string, { cuantos: number; hasta: number }>()
 
-  const servidor = http.createServer((pedido, respuesta) => servirArchivo(carpeta, pedido, respuesta))
+  const rutasIA: Record<string, (d: Record<string, unknown>) => void> = {
+    '/claude': opciones.alClaude,
+    '/claude/linea': opciones.alLineaClaude,
+    '/ia/evento': opciones.alEventoIA,
+  }
+  const servidor = http.createServer((pedido, respuesta) => {
+    const ruta = new URL(pedido.url ?? '/', 'http://x').pathname
+    if (pedido.method === 'POST' && Object.hasOwn(rutasIA, ruta)) recibirEvento(pedido, respuesta, rutasIA[ruta])
+    else servirArchivo(carpeta, pedido, respuesta)
+  })
   const wss = new WebSocketServer({
     server: servidor,
     maxPayload: 64 * 1024,
@@ -177,6 +244,9 @@ export function iniciarServidor(opciones: {
       if (audio) enviar(ws, { tipo: 'audio', estado: audio })
       for (const [app, icono] of iconosApps) enviar(ws, { tipo: 'iconoApp', app, icono })
       if (notificaciones) enviar(ws, { tipo: 'notificaciones', estado: notificaciones })
+      const ia = opciones.estadoIA()
+      enviar(ws, { tipo: 'ia', sesiones: ia.sesiones })
+      if (ia.uso) enviar(ws, { tipo: 'usoIA', uso: ia.uso })
     }
 
     // por Wi-Fi: primero el reto; si en 5 s no llega una firma correcta, se cierra
@@ -342,6 +412,15 @@ export function iniciarServidor(opciones: {
     enviarIconoApp(app: string, icono: string) {
       iconosApps.set(app, icono)
       aTodos(JSON.stringify({ tipo: 'iconoApp', app, icono } satisfies DeAgente))
+    },
+    enviarIA(sesiones: SesionIA[]) {
+      aTodos(JSON.stringify({ tipo: 'ia', sesiones } satisfies DeAgente))
+    },
+    enviarAvisoIA(aviso: AvisoIA) {
+      aTodos(JSON.stringify({ tipo: 'avisoIA', aviso } satisfies DeAgente))
+    },
+    enviarUsoIA(uso: UsoIA) {
+      aTodos(JSON.stringify({ tipo: 'usoIA', uso } satisfies DeAgente))
     },
     /** Cierra las conexiones por Wi-Fi (al olvidar los vínculos). */
     cerrarWifi() {

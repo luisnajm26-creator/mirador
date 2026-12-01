@@ -208,3 +208,19 @@ export const IconoNucleos = () => (
     <path d="M4 20V10M9 20V4M14 20v-7M19 20V8" />
   </svg>
 )
+
+/** Chispa de cuatro puntas: la sección de IA (dibujo propio, no el logo de ninguna marca). */
+export const IconoIA = () => (
+  <svg {...base}>
+    <path d="M12 3c.6 4.4 2.6 6.4 7 7-4.4.6-6.4 2.6-7 7-.6-4.4-2.6-6.4-7-7 4.4-.6 6.4-2.6 7-7Z" />
+    <path d="M19 15.5c.2 1.4.8 2 2.2 2.2-1.4.2-2 .8-2.2 2.2-.2-1.4-.8-2-2.2-2.2 1.4-.2 2-.8 2.2-2.2Z" />
+  </svg>
+)
+
+export const IconoMedidor = () => (
+  <svg {...base}>
+    <path d="M4.5 17a8 8 0 1 1 15 0" />
+    <path d="m12 13 3.5-4" />
+    <circle cx="12" cy="13" r="1.2" />
+  </svg>
+)

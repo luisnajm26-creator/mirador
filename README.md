@@ -1,6 +1,6 @@
 # Mirador
 
-Convierte una tablet en un panel junto a tu PC: el rendimiento y las temperaturas, la música que suena, un deck de botones al estilo Stream Deck y las notificaciones de Windows, todo en un solo lugar. Con animaciones fluidas (hasta 120 Hz) y un diseño suave de tarjetas sobre una tela en movimiento.
+Convierte una tablet en un panel junto a tu PC: el rendimiento y las temperaturas, la música que suena, un deck de botones al estilo Stream Deck, las notificaciones de Windows y lo que hace Claude (u otras IAs), todo en un solo lugar. Con animaciones fluidas (hasta 120 Hz) y un diseño suave de tarjetas sobre una tela en movimiento.
 
 ![Inicio: reloj, procesador, gráfica, memoria, red y discos](docs/capturas/inicio.jpg)
 
@@ -9,6 +9,8 @@ Convierte una tablet en un panel junto a tu PC: el rendimiento y las temperatura
 | ![Portada con vinilo, controles, espectro estéreo, espectrograma y sonoridad](docs/capturas/musica.jpg) | ![Botones de volumen, micrófono, atajos, programas y comandos](docs/capturas/deck.jpg) |
 | **Avisos** | **Modo noche** |
 | ![Notificaciones de Windows agrupadas por app](docs/capturas/avisos.jpg) | ![La página Música en modo noche](docs/capturas/musica-noche.jpg) |
+| **IA** | |
+| ![Sesiones de Claude con sus pasos, uso de tokens y límites del plan](docs/capturas/ia.jpg) | |
 
 *(Capturas con el simulador: los datos son inventados.)*
 
@@ -18,6 +20,7 @@ Convierte una tablet en un panel junto a tu PC: el rendimiento y las temperatura
 - **Música**: lo que suena en Windows (Spotify, YouTube Music, el navegador…), con portada, vinilo, controles, espectro estéreo, espectrograma y sonoridad. Los colores salen de la portada.
 - **Deck**: botones que armas en la PC (abrir programas y webs, atajos de teclado, volumen, micrófono y comandos) y tocas en la tablet.
 - **Avisos**: las notificaciones de Windows, agrupadas por app, con aviso emergente; se pueden descartar y silenciar apps.
+- **IA**: las sesiones de Claude Code en la PC (qué pediste, qué está haciendo, su lista de pasos), un aviso con sonido cuando termina o te necesita, los tokens de la semana por modelo y los límites del plan. Se conecta desde la bandeja («Conectar Claude Code»); otras IAs pueden avisar con un `POST` a `http://127.0.0.1:47200/ia/evento`. Solo mira: la tablet nunca le manda nada a una IA.
 - **Conexión por USB o Wi-Fi**: por Wi-Fi la tablet se vincula una vez (por cable o con un código/QR que muestra la PC) y todo viaja cifrado.
 
 ![Editor del deck en la PC](docs/capturas/editor.jpg)

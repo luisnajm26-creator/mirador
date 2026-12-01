@@ -7,13 +7,17 @@ import {
   ESPECTRO,
   type AccionMusica,
   type AccionNotificacion,
+  type AvisoIA,
   type DeckVisible,
   type Equipo,
   type EstadoAudio,
   type EstadoNotificaciones,
   type Musica,
   type Notificacion,
+  type PasoIA,
+  type SesionIA,
   type Sistema,
+  type UsoIA,
 } from '../../../shared/protocolo'
 
 const GB = 1024 ** 3
@@ -144,6 +148,9 @@ export function crearSimulador(
     alAudio: (a: EstadoAudio) => void
     alResultado: (id: string, ok: boolean, error?: string) => void
     alNotificaciones: (e: EstadoNotificaciones) => void
+    alIA: (s: SesionIA[]) => void
+    alUsoIA: (u: UsoIA) => void
+    alAvisoIA: (a: AvisoIA) => void
   },
 ) {
   alAudio = deck.alAudio
@@ -280,11 +287,118 @@ export function crearSimulador(
     alEspectro(cuadro.slice())
   }, 1000 / 60)
 
+  const pararIA = simularIA(deck.alIA, deck.alUsoIA, deck.alAvisoIA)
+
   return () => {
+    pararIA()
     clearInterval(reloj)
     clearInterval(relojCancion)
     clearInterval(relojEspectro)
     clearInterval(relojAvisos)
     controlar = null
   }
+}
+
+// --- IA: una sesión de Claude que avanza sola por sus pasos, y otra esperando un permiso ---
+
+const PASOS_SIM = [
+  'Revisar la prueba del hook y el servidor',
+  'Recibir los eventos de Claude en el agente',
+  'Leer el uso de tokens y los límites',
+  'Página IA en el panel (y simulador)',
+  'Instalar los hooks desde la bandeja',
+  'Compilar, capturas y probar en la tablet',
+]
+const HACIENDO_SIM = [
+  'Leyendo servidor.ts',
+  'Buscando «hook_event_name»',
+  'Escribiendo ia.ts',
+  'Editando protocolo.ts',
+  'Typecheck the agent',
+  'Escribiendo PaginaIA.tsx',
+  'Editando ia.css',
+  'Build the panel',
+  'Capturas de la página IA',
+]
+
+function simularIA(alIA: (s: SesionIA[]) => void, alUso: (u: UsoIA) => void, alAviso: (a: AvisoIA) => void) {
+  const hoy = new Date()
+  const fecha = (atras: number) => {
+    const d = new Date(hoy.getFullYear(), hoy.getMonth(), hoy.getDate() - atras)
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+  }
+  const tokensDias = [2.1e6, 3.4e6, 0.6e6, 4.2e6, 2.8e6, 5.1e6, 3.6e6]
+  let salida = 41_000
+  const mandarUso = () =>
+    alUso({
+      dias: tokensDias.map((tokens, i) => ({ fecha: fecha(6 - i), tokens: i === 6 ? tokens + salida * 3 : tokens })),
+      hoy: [
+        { modelo: 'claude-opus-5-5', entrada: 3.1e6, cache: 48e6, salida: salida * 3 },
+        { modelo: 'claude-haiku-5-5', entrada: 0.42e6, cache: 2e6, salida: 18_000 },
+      ],
+      limites: { cincoHoras: { porcentaje: 37 + salida / 20_000, reinicia: Date.now() + 2.4 * 3600_000 }, sieteDias: { porcentaje: 62, reinicia: Date.now() + 3.2 * 86400_000 }, cuando: Date.now() },
+      bloqueo: null,
+      conectado: true,
+    })
+
+  const esperando: SesionIA = {
+    id: 'sim-2',
+    fuente: 'Claude',
+    proyecto: 'Cabina',
+    estado: 'esperando',
+    pedido: 'Revisa por qué falla la compilación del APK',
+    haciendo: 'Comando: ./gradlew assembleDebug',
+    herramientas: 7,
+    pasos: [],
+    mensaje: 'Claude necesita tu permiso para usar PowerShell',
+    desde: Date.now() - 4 * 60_000,
+    actualizada: Date.now() - 4 * 60_000,
+  }
+  let paso = 0
+  let vuelta = 0
+  let estado: SesionIA['estado'] = 'trabajando'
+  let desde = Date.now() - 3 * 60_000
+  let herramientas = 9
+  const trabajando = (): SesionIA => ({
+    id: 'sim-1',
+    fuente: 'Claude',
+    proyecto: 'Mirador',
+    estado,
+    pedido: 'Continuemos con la fase 7: la sección de IA',
+    haciendo: estado === 'trabajando' ? HACIENDO_SIM[vuelta % HACIENDO_SIM.length] : undefined,
+    herramientas,
+    pasos: PASOS_SIM.map((texto, i): PasoIA => ({ texto, estado: i < paso ? 'hecho' : i === paso ? 'en_curso' : 'pendiente' })),
+    mensaje: estado === 'listo' ? 'Listo: la página IA ya muestra las sesiones, el uso de hoy y los límites. Falta probarla en la tablet.' : undefined,
+    desde,
+    actualizada: Date.now(),
+  })
+  const mandar = () => alIA([trabajando(), esperando])
+  mandar()
+  mandarUso()
+
+  const reloj = setInterval(() => {
+    vuelta++
+    if (estado === 'listo') {
+      // a los 12 s vuelve a empezar
+      if (Date.now() - desde > 12_000) {
+        estado = 'trabajando'
+        paso = 0
+        herramientas = 0
+        desde = Date.now()
+      }
+    } else {
+      herramientas++
+      salida += 1800
+      if (vuelta % 3 === 0) paso++
+      if (paso >= PASOS_SIM.length) {
+        estado = 'listo'
+        desde = Date.now()
+        const s = trabajando()
+        alAviso({ sesion: s.id, fuente: s.fuente, proyecto: s.proyecto, tipo: 'listo', texto: s.mensaje ?? 'Terminó' })
+      }
+      mandarUso()
+    }
+    mandar()
+  }, 2500)
+  return () => clearInterval(reloj)
 }

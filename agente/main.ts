@@ -11,6 +11,9 @@ import { responderBusquedas } from './busqueda.js'
 import { abrirSobre, acordarLlave, cerrarSobre, codigoNuevo } from './emparejar.js'
 import { crearVentanaVincular } from './ventanaVincular.js'
 import { iniciarAyudante } from './ayudante.js'
+import { iniciarClaudeCode } from './claudeCode.js'
+import { iniciarIA } from './ia.js'
+import { iniciarUso } from './uso.js'
 import { crearLector, leerEquipo } from './datos.js'
 import { iniciarDeck } from './deck.js'
 import { prepararEditor } from './editor.js'
@@ -69,6 +72,16 @@ async function arrancar() {
       silenciadas,
     })
   }
+  // fase 7: lo que hacen Claude y otras IAs, y cuánto se ha usado Claude
+  const claudeCode = iniciarClaudeCode(app.getPath('userData'))
+  const ia = iniciarIA({
+    cambio: sesiones => {
+      servidor.enviarIA(sesiones)
+      actualizarMenu()
+    },
+    aviso: a => servidor.enviarAvisoIA(a),
+  })
+  const uso = iniciarUso({ cambio: u => servidor.enviarUsoIA(u), conectado: () => claudeCode.conectado() })
   const servidor = iniciarServidor({
     carpetaPanel: path.join(raiz, 'dist'),
     version: app.getVersion(),
@@ -112,6 +125,14 @@ async function arrancar() {
         return null
       }
     },
+    alClaude: d => {
+      ia.claude(d)
+      // terminó un turno: hay tokens nuevos en sus registros
+      if (d.hook_event_name === 'Stop') uso.revisarPronto()
+    },
+    alLineaClaude: d => uso.linea(d),
+    alEventoIA: d => ia.generico(d),
+    estadoIA: () => ({ sesiones: ia.lista(), uso: uso.actual() }),
     alNotificacion: a => {
       // si falla, que quede anotado (antes se tragaba el error y no se sabía por qué no borraba)
       if (a.accion === 'descartar') void ayudante.descartar(a.id).catch(e => console.warn('No se pudo descartar:', e.message))
@@ -211,6 +232,12 @@ async function arrancar() {
       'sin-compilar': 'Temperaturas: falta compilar (npm run sensores)',
     }[sensores.estado()]
 
+    const claudeConectado = claudeCode.conectado()
+    const sesionesIA = ia.lista().length
+    const lineaClaude = claudeConectado
+      ? `Claude Code: conectado${sesionesIA ? ` · ${sesionesIA === 1 ? '1 sesión' : `${sesionesIA} sesiones`}` : ''}`
+      : 'Claude Code: sin conectar'
+
     bandeja.setToolTip(`Mirador · ${paneles.length === 1 ? '1 panel conectado' : `${paneles.length} paneles conectados`}`)
     bandeja.setContextMenu(
       Menu.buildFromTemplate([
@@ -225,6 +252,7 @@ async function arrancar() {
           enabled: false,
         },
         { label: lineaSensores, enabled: false },
+        { label: lineaClaude, enabled: false },
         { type: 'separator' },
         ...(vinculos.lista().length
           ? [
@@ -254,6 +282,37 @@ async function arrancar() {
                     title: 'Mirador',
                     content: 'No se activaron: hace falta aceptar el permiso de administrador.',
                   })
+              },
+            },
+        claudeConectado
+          ? {
+              label: 'Desconectar Claude Code',
+              click: () => {
+                try {
+                  claudeCode.desconectar()
+                } catch (e) {
+                  bandeja?.displayBalloon({ title: 'Mirador', content: `No se pudo cambiar ${claudeCode.archivo()}: ${e instanceof Error ? e.message : e}` })
+                }
+                uso.avisarSiCambio()
+                actualizarMenu()
+              },
+            }
+          : {
+              label: 'Conectar Claude Code (sección IA)',
+              click: () => {
+                try {
+                  const { lineaDeEstado } = claudeCode.conectar()
+                  bandeja?.displayBalloon({
+                    title: 'Mirador',
+                    content: lineaDeEstado
+                      ? 'Listo. Las sesiones nuevas de Claude Code se verán en la tablet, con sus límites.'
+                      : 'Listo. Las sesiones nuevas de Claude Code se verán en la tablet (los límites no: ya tienes tu propia línea de estado, o falta Node).',
+                  })
+                } catch (e) {
+                  bandeja?.displayBalloon({ title: 'Mirador', content: `No se pudo cambiar ${claudeCode.archivo()}: ${e instanceof Error ? e.message : e}` })
+                }
+                uso.avisarSiCambio()
+                actualizarMenu()
               },
             },
         { label: 'Editar el deck…', click: () => editor.abrir() },

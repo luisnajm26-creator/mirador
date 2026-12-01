@@ -4,6 +4,7 @@ import { PaginaAvisos } from '../avisos/PaginaAvisos'
 import { iniciarConexion } from '../conexion/cliente'
 import { Vincular } from '../vincular/Vincular'
 import { PaginaDeck } from '../deck/PaginaDeck'
+import { PaginaIA } from '../ia/PaginaIA'
 import { usePanel } from '../estado/panel'
 import { Inicio, Musica, Rendimiento } from '../paginas/Paginas'
 import { platform } from '../platform'
@@ -35,6 +36,7 @@ const PAGINAS = [
   { id: 'musica', titulo: 'Música', contenido: <Musica /> },
   { id: 'deck', titulo: 'Deck', contenido: <PaginaDeck /> },
   { id: 'avisos', titulo: 'Avisos', contenido: <PaginaAvisos /> },
+  { id: 'ia', titulo: 'IA', contenido: <PaginaIA /> },
   { id: 'rendimiento', titulo: 'Rendimiento', contenido: <Rendimiento /> },
 ]
 
