@@ -4,9 +4,12 @@
  */
 import { app, Menu, nativeImage, shell, Tray } from 'electron'
 import path from 'node:path'
-import { PUERTO } from '../shared/protocolo.js'
+import { deckVisible, PUERTO } from '../shared/protocolo.js'
+import { ejecutar } from './acciones.js'
 import { iniciarAyudante } from './ayudante.js'
 import { crearLector, leerEquipo } from './datos.js'
+import { iniciarDeck } from './deck.js'
+import { prepararEditor } from './editor.js'
 import { iniciarSensores } from './sensores.js'
 import { iniciarServidor } from './servidor.js'
 import { vigilarUsb } from './usb.js'
@@ -27,6 +30,7 @@ async function arrancar() {
 
   const equipo = await leerEquipo()
   const vinculos = iniciarVinculos(app.getPath('userData'))
+  const deck = iniciarDeck(app.getPath('userData'))
   const servidor = iniciarServidor({
     carpetaPanel: path.join(raiz, 'dist'),
     version: app.getVersion(),
@@ -38,12 +42,46 @@ async function arrancar() {
       actualizarMenu()
     },
     alControlarMusica: (accion, posicion) => ayudante.controlar(accion, posicion),
+    deckVisible: () => deckVisible(deck.actual()),
+    alTocarBoton: async id => {
+      const boton = deck.buscar(id)
+      if (!boton) return { ok: false, error: 'Ese botón ya no existe' }
+      try {
+        await ejecutar(boton.accion, ayudante)
+        return { ok: true }
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : String(e) }
+      }
+    },
   })
   const ayudante = iniciarAyudante(raiz, {
     musica: m => servidor.enviarMusica(m),
     portada: p => servidor.enviarPortada(p),
     espectro: cuadro => servidor.enviarEspectro(cuadro),
+    audio: estado => servidor.enviarAudio(estado),
   })
+  const editor = prepararEditor({ raiz, deck, ayudante, alGuardar: () => servidor.enviarDeck(deckVisible(deck.actual())) })
+  // los botones de programas sin ícono (como los del deck inicial) lo reciben solos, en 256 px
+  setTimeout(async () => {
+    const actual = deck.actual()
+    let cambio = false
+    for (const p of actual.paginas)
+      for (const b of p.botones)
+        if (b && !b.icono && b.accion.tipo === 'app' && b.accion.ruta) {
+          const icono = await ayudante.icono(b.accion.ruta)
+          if (icono) {
+            b.icono = icono
+            cambio = true
+          }
+        }
+    if (cambio) {
+      deck.guardar(actual)
+      servidor.enviarDeck(deckVisible(actual))
+    }
+  }, 2000)
+
+  // `npm run agente -- --editor`: abre el editor del deck al arrancar
+  if (process.argv.includes('--editor')) editor.abrir()
   const usb = vigilarUsb(PUERTO, () => actualizarMenu())
   const sensores = iniciarSensores(raiz, () => actualizarMenu())
   const lector = crearLector()
@@ -133,6 +171,7 @@ async function arrancar() {
                   })
               },
             },
+        { label: 'Editar el deck…', click: () => editor.abrir() },
         { label: 'Abrir el panel en el navegador', click: () => shell.openExternal(`http://localhost:${PUERTO}`) },
         // solo en la app instalada: en desarrollo registraría electron.exe sin la app
         ...(app.isPackaged

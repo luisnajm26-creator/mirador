@@ -1,0 +1,482 @@
+/**
+ * Editor del deck: se abre en una ventana de la PC (agente → «Editar el deck…»). Es el mismo
+ * panel en modo editor, con un puente al agente (window.miradorEditor, ver agente/preload.cts).
+ *
+ * Aquí sí se ven las acciones (rutas, comandos): esta página solo existe en la PC. Cada cambio
+ * se guarda solo (medio segundo después) y la tablet se actualiza al momento.
+ */
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
+import type { AccionDeck, BotonDeck, Deck, TipoBoton } from '../../../shared/protocolo'
+import { IconoDelTipo } from '../deck/BotonDeck'
+import { etiquetaTecla, MODIFICADORES, teclaDeEvento } from './teclas'
+
+interface ApiEditor {
+  leer(): Promise<Deck>
+  guardar(deck: Deck): Promise<boolean>
+  probar(boton: BotonDeck): Promise<{ ok: boolean; error?: string }>
+  elegirPrograma(): Promise<string | null>
+  elegirImagen(): Promise<string | null>
+  icono(ruta: string): Promise<string | null>
+}
+declare global {
+  interface Window {
+    miradorEditor?: ApiEditor
+  }
+}
+
+const TIPOS: { tipo: TipoBoton; nombre: string; detalle: string }[] = [
+  { tipo: 'app', nombre: 'Abrir programa', detalle: 'Un .exe o un acceso directo' },
+  { tipo: 'web', nombre: 'Abrir página web', detalle: 'En tu navegador' },
+  { tipo: 'atajo', nombre: 'Atajo de teclado', detalle: 'Ctrl, Shift, Alt, Win y una tecla' },
+  { tipo: 'volumen', nombre: 'Volumen', detalle: 'Subir, bajar o silenciar' },
+  { tipo: 'microfono', nombre: 'Micrófono', detalle: 'Silenciarlo o activarlo' },
+  { tipo: 'comando', nombre: 'Comando', detalle: 'Lo que escribas, con cmd.exe' },
+]
+
+const COLORES = ['#3a7afe', '#8d6bff', '#ef4d5a', '#f0a020', '#22b07d', '#14b8c4', '#ec4899', '#64748b']
+
+const accionNueva = (tipo: TipoBoton): AccionDeck =>
+  tipo === 'app'
+    ? { tipo, ruta: '' }
+    : tipo === 'web'
+      ? { tipo, url: 'https://' }
+      : tipo === 'atajo'
+        ? { tipo, teclas: [] }
+        : tipo === 'volumen'
+          ? { tipo, accion: 'subir' }
+          : tipo === 'microfono'
+            ? { tipo }
+            : { tipo, comando: '' }
+
+const nombreNuevo: Record<TipoBoton, string> = {
+  app: 'Programa',
+  web: 'Página web',
+  atajo: 'Atajo',
+  volumen: 'Subir volumen',
+  microfono: 'Micrófono',
+  comando: 'Comando',
+}
+
+/** «C:\…\Discord.lnk» → «Discord» */
+const nombreDeRuta = (ruta: string) => ruta.split(/[\\/]/).pop()?.replace(/\.(exe|lnk|url|bat|cmd)$/i, '') ?? 'Programa'
+
+// ---------- piezas ----------
+
+function Campo(props: { etiqueta: string; ayuda?: ReactNode; children: ReactNode }) {
+  return (
+    <label className="campo">
+      <span className="campo-etiqueta">{props.etiqueta}</span>
+      {props.children}
+      {props.ayuda && <span className="campo-ayuda">{props.ayuda}</span>}
+    </label>
+  )
+}
+
+/** El botón como se ve en la tablet (sin tocarlo de verdad). */
+function Vista(props: { boton: BotonDeck; elegido: boolean }) {
+  const { boton } = props
+  const detalle = boton.accion.tipo === 'volumen' ? boton.accion.accion : undefined
+  return (
+    <span className={`boton-deck vista ${props.elegido ? 'elegido' : ''}`} style={{ '--c': boton.color ?? 'var(--acento)' } as CSSProperties}>
+      <span className="boton-cuerpo">
+        <span className={`boton-icono ${boton.icono ? 'con-imagen' : ''}`}>
+          {boton.icono ? <img src={boton.icono} alt="" draggable={false} /> : <IconoDelTipo boton={{ tipo: boton.accion.tipo, detalle }} audio={null} />}
+        </span>
+        <span className="boton-nombre">{boton.nombre || 'Sin nombre'}</span>
+      </span>
+    </span>
+  )
+}
+
+/** Captura un atajo: casillas para los modificadores y un campo que escucha la tecla. */
+function EditorAtajo(props: { teclas: string[]; cambiar: (teclas: string[]) => void }) {
+  const mods = props.teclas.filter(t => (MODIFICADORES as readonly string[]).includes(t))
+  const tecla = props.teclas.find(t => !(MODIFICADORES as readonly string[]).includes(t)) ?? ''
+  const armar = (m: string[], t: string) => props.cambiar([...MODIFICADORES.filter(x => m.includes(x)), ...(t ? [t] : [])])
+
+  return (
+    <>
+      <Campo etiqueta="Teclas que se aprietan juntas">
+        <div className="mods">
+          {MODIFICADORES.map(m => (
+            <button
+              key={m}
+              type="button"
+              className={`chip ${mods.includes(m) ? 'activo' : ''}`}
+              onClick={() => armar(mods.includes(m) ? mods.filter(x => x !== m) : [...mods, m], tecla)}
+            >
+              {etiquetaTecla(m)}
+            </button>
+          ))}
+          <span className="mas">+</span>
+          <input
+            className="captura"
+            readOnly
+            value={tecla ? etiquetaTecla(tecla) : ''}
+            placeholder="aprieta una tecla"
+            onKeyDown={e => {
+              e.preventDefault()
+              const t = teclaDeEvento(e)
+              if (!t) return
+              // si la apretaste con Ctrl/Shift/Alt, también se marcan
+              const nuevos = new Set(mods)
+              if (e.ctrlKey) nuevos.add('ctrl')
+              if (e.shiftKey) nuevos.add('shift')
+              if (e.altKey) nuevos.add('alt')
+              armar([...nuevos], t)
+            }}
+          />
+        </div>
+      </Campo>
+      <div className="atajo-vista">
+        {props.teclas.length ? props.teclas.map(t => <kbd key={t}>{etiquetaTecla(t)}</kbd>) : <span className="campo-ayuda">Todavía no hay teclas</span>}
+      </div>
+      <p className="campo-ayuda">Windows no deja mandar Win+L ni teclas a ventanas de administrador (como el Administrador de tareas). Para bloquear la PC, usa un comando.</p>
+    </>
+  )
+}
+
+/** Lo que se configura según el tipo de botón. */
+function EditorAccion(props: { boton: BotonDeck; cambiar: (b: BotonDeck) => void; api: ApiEditor }) {
+  const { boton, cambiar, api } = props
+  const a = boton.accion
+  const conAccion = (accion: AccionDeck) => cambiar({ ...boton, accion })
+
+  switch (a.tipo) {
+    case 'app':
+      return (
+        <>
+          <Campo etiqueta="Programa" ayuda="Para apps de la Tienda de Windows, elige su acceso directo del menú Inicio.">
+            <div className="fila">
+              <input value={a.ruta} readOnly placeholder="Sin elegir" title={a.ruta} />
+              <button
+                type="button"
+                className="boton-editor"
+                onClick={async () => {
+                  const ruta = await api.elegirPrograma()
+                  if (!ruta) return
+                  const icono = await api.icono(ruta)
+                  cambiar({
+                    ...boton,
+                    accion: { ...a, ruta },
+                    nombre: !boton.nombre || boton.nombre === nombreNuevo.app ? nombreDeRuta(ruta) : boton.nombre,
+                    icono: icono ?? boton.icono,
+                  })
+                }}
+              >
+                Elegir…
+              </button>
+            </div>
+          </Campo>
+          <Campo etiqueta="Argumentos (opcional)">
+            <input value={a.argumentos ?? ''} onChange={e => conAccion({ ...a, argumentos: e.target.value })} placeholder='Por ejemplo: --profile "Juegos"' />
+          </Campo>
+        </>
+      )
+    case 'web': {
+      const valida = /^https?:\/\/[^\s/$.?#].[^\s]*$/i.test(a.url)
+      return (
+        <Campo etiqueta="Dirección" ayuda={valida ? 'Se abre en tu navegador predeterminado.' : 'Debe empezar con http:// o https://'}>
+          <input value={a.url} onChange={e => conAccion({ ...a, url: e.target.value.trim() })} placeholder="https://" className={valida ? '' : 'mal'} />
+        </Campo>
+      )
+    }
+    case 'atajo':
+      return <EditorAtajo teclas={a.teclas} cambiar={teclas => conAccion({ ...a, teclas })} />
+    case 'volumen':
+      return (
+        <Campo etiqueta="Qué hace">
+          <div className="segmentos">
+            {(['bajar', 'silenciar', 'subir'] as const).map(x => (
+              <button key={x} type="button" className={a.accion === x ? 'activo' : ''} onClick={() => conAccion({ ...a, accion: x })}>
+                {{ bajar: 'Bajar 5 %', silenciar: 'Silenciar', subir: 'Subir 5 %' }[x]}
+              </button>
+            ))}
+          </div>
+        </Campo>
+      )
+    case 'microfono':
+      return <p className="campo-ayuda">Silencia o activa el micrófono predeterminado de Windows. En la tablet el botón se queda encendido mientras está en silencio.</p>
+    case 'comando':
+      return (
+        <>
+          <Campo etiqueta="Comando" ayuda="Se corre con cmd.exe en tu PC, con tu usuario. Pon solo comandos en los que confíes.">
+            <textarea value={a.comando} onChange={e => conAccion({ ...a, comando: e.target.value })} rows={4} spellCheck={false} placeholder="shutdown /s /t 60" />
+          </Campo>
+          <label className="casilla">
+            <input type="checkbox" checked={!!a.ventana} onChange={e => conAccion({ ...a, ventana: e.target.checked })} />
+            Mostrar la ventana de la consola
+          </label>
+        </>
+      )
+  }
+}
+
+// ---------- el editor ----------
+
+export function Editor() {
+  const api = window.miradorEditor!
+  const [deck, setDeck] = useState<Deck | null>(null)
+  const [pagina, setPagina] = useState(0)
+  const [elegido, setElegido] = useState<number | null>(null)
+  const [guardado, setGuardado] = useState<'listo' | 'guardando' | 'error'>('listo')
+  const [prueba, setPrueba] = useState<{ ok: boolean; error?: string; vez: number } | null>(null)
+  const [arrastrando, setArrastrando] = useState<number | null>(null)
+  const primera = useRef(true)
+
+  useEffect(() => {
+    document.getElementById('inicio')?.remove()
+    void api.leer().then(setDeck)
+  }, [api])
+
+  // guardado automático, medio segundo después del último cambio
+  useEffect(() => {
+    if (!deck) return
+    if (primera.current) {
+      primera.current = false
+      return
+    }
+    setGuardado('guardando')
+    const reloj = setTimeout(() => {
+      api.guardar(deck).then(
+        () => setGuardado('listo'),
+        () => setGuardado('error'),
+      )
+    }, 500)
+    return () => clearTimeout(reloj)
+  }, [deck, api])
+
+  if (!deck) return <div className="editor-cargando">Cargando el deck…</div>
+
+  const p = deck.paginas[Math.min(pagina, deck.paginas.length - 1)]
+  const boton = elegido !== null ? p.botones[elegido] : null
+
+  const cambiarPagina = (cambio: (b: (BotonDeck | null)[]) => (BotonDeck | null)[], nombre?: string) =>
+    setDeck(d => d && { ...d, paginas: d.paginas.map(x => (x.id === p.id ? { ...x, nombre: nombre ?? x.nombre, botones: cambio([...x.botones]) } : x)) })
+  const ponerBoton = (i: number, b: BotonDeck | null) =>
+    cambiarPagina(bs => {
+      bs[i] = b
+      return bs
+    })
+
+  /** Cambia la rejilla sin perder botones: se reacomodan en orden. */
+  const cambiarTamano = (columnas: number, filas: number) => {
+    const caben = columnas * filas
+    const maximo = Math.max(...deck.paginas.map(x => x.botones.filter(Boolean).length))
+    if (maximo > caben) {
+      alert(`Una página tiene ${maximo} botones y en ${columnas} × ${filas} solo caben ${caben}. Quita algunos primero.`)
+      return
+    }
+    setDeck({
+      columnas,
+      filas,
+      paginas: deck.paginas.map(x => {
+        // conserva la posición si cabe; si no, los acomoda en los huecos que queden
+        const nuevos: (BotonDeck | null)[] = Array(caben).fill(null)
+        const sobrantes: BotonDeck[] = []
+        x.botones.forEach((b, i) => {
+          if (!b) return
+          const fila = Math.floor(i / deck.columnas)
+          const col = i % deck.columnas
+          if (fila < filas && col < columnas) nuevos[fila * columnas + col] = b
+          else sobrantes.push(b)
+        })
+        for (const b of sobrantes) nuevos[nuevos.indexOf(null)] = b
+        return { ...x, botones: nuevos }
+      }),
+    })
+    setElegido(null)
+  }
+
+  const agregarPagina = () => {
+    setDeck({ ...deck, paginas: [...deck.paginas, { id: crypto.randomUUID(), nombre: `Página ${deck.paginas.length + 1}`, botones: Array(deck.columnas * deck.filas).fill(null) }] })
+    setPagina(deck.paginas.length)
+    setElegido(null)
+  }
+  const borrarPagina = () => {
+    if (deck.paginas.length === 1) return
+    if (p.botones.some(Boolean) && !confirm(`¿Borrar la página «${p.nombre}» con sus botones?`)) return
+    setDeck({ ...deck, paginas: deck.paginas.filter(x => x.id !== p.id) })
+    setPagina(0)
+    setElegido(null)
+  }
+
+  const probar = async () => {
+    if (!boton) return
+    const r = await api.probar(boton)
+    setPrueba({ ...r, vez: Date.now() })
+  }
+
+  return (
+    <div className="editor">
+      <header className="editor-arriba">
+        <div className="marca">
+          <div className="marca-lente" />
+          <span className="marca-nombre">Deck</span>
+          <span className="marca-equipo">Lo que guardes aquí aparece en la tablet al momento</span>
+        </div>
+        <span className={`editor-guardado ${guardado}`}>{{ listo: 'Guardado', guardando: 'Guardando…', error: 'No se pudo guardar' }[guardado]}</span>
+      </header>
+
+      <div className="editor-barra">
+        <div className="deck-pestanas">
+          {deck.paginas.map((x, i) => (
+            <button
+              key={x.id}
+              className={x.id === p.id ? 'activa' : ''}
+              onClick={() => {
+                setPagina(i)
+                setElegido(null)
+              }}
+            >
+              {x.nombre}
+            </button>
+          ))}
+          <button onClick={agregarPagina} title="Agregar una página">
+            +
+          </button>
+        </div>
+        <div className="editor-tamano">
+          Rejilla
+          <select value={deck.columnas} onChange={e => cambiarTamano(Number(e.target.value), deck.filas)}>
+            {[2, 3, 4, 5, 6, 7, 8].map(n => (
+              <option key={n}>{n}</option>
+            ))}
+          </select>
+          ×
+          <select value={deck.filas} onChange={e => cambiarTamano(deck.columnas, Number(e.target.value))}>
+            {[1, 2, 3, 4, 5, 6].map(n => (
+              <option key={n}>{n}</option>
+            ))}
+          </select>
+        </div>
+      </div>
+
+      <div className="editor-cuerpo">
+        <div className="editor-rejilla-area">
+          <div className="deck-rejilla" style={{ '--c': deck.columnas, '--f': deck.filas } as CSSProperties}>
+            {p.botones.map((b, i) => (
+              <div
+                key={b?.id ?? `h${i}`}
+                className={`editor-celda ${elegido === i ? 'elegida' : ''} ${arrastrando === i ? 'arrastrada' : ''}`}
+                onClick={() => {
+                  setElegido(i)
+                  setPrueba(null)
+                }}
+                draggable={!!b}
+                onDragStart={e => {
+                  setArrastrando(i)
+                  e.dataTransfer.effectAllowed = 'move'
+                }}
+                onDragEnd={() => setArrastrando(null)}
+                onDragOver={e => arrastrando !== null && e.preventDefault()}
+                onDrop={() => {
+                  if (arrastrando === null || arrastrando === i) return
+                  // se intercambian (si el destino está vacío, el botón simplemente se mueve)
+                  cambiarPagina(bs => {
+                    ;[bs[i], bs[arrastrando]] = [bs[arrastrando], bs[i]]
+                    return bs
+                  })
+                  setElegido(i)
+                  setArrastrando(null)
+                }}
+              >
+                {b ? <Vista boton={b} elegido={elegido === i} /> : <span className={`boton-hueco ${elegido === i ? 'elegido' : ''}`}>+</span>}
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <aside className="editor-lado tarjeta">
+          {elegido === null ? (
+            <>
+              <h2>Página</h2>
+              <Campo etiqueta="Nombre de la página">
+                <input value={p.nombre} onChange={e => cambiarPagina(bs => bs, e.target.value)} />
+              </Campo>
+              <p className="campo-ayuda">Haz clic en un hueco para agregar un botón, o en un botón para cambiarlo. Arrastra los botones para reacomodarlos.</p>
+              {deck.paginas.length > 1 && (
+                <button className="boton-editor peligro" onClick={borrarPagina}>
+                  Borrar esta página
+                </button>
+              )}
+            </>
+          ) : !boton ? (
+            <>
+              <h2>Botón nuevo</h2>
+              <div className="tipos">
+                {TIPOS.map(t => (
+                  <button
+                    key={t.tipo}
+                    className="tipo"
+                    onClick={() => ponerBoton(elegido, { id: crypto.randomUUID(), nombre: nombreNuevo[t.tipo], accion: accionNueva(t.tipo), color: t.tipo === 'microfono' ? '#ef4d5a' : undefined })}
+                  >
+                    <span className="tipo-icono">
+                      <IconoDelTipo boton={{ tipo: t.tipo, detalle: 'subir' }} audio={null} />
+                    </span>
+                    <span>
+                      <b>{t.nombre}</b>
+                      <small>{t.detalle}</small>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            </>
+          ) : (
+            <>
+              <h2>{TIPOS.find(t => t.tipo === boton.accion.tipo)?.nombre}</h2>
+              <Campo etiqueta="Nombre en la tablet">
+                <input value={boton.nombre} maxLength={40} onChange={e => ponerBoton(elegido, { ...boton, nombre: e.target.value })} />
+              </Campo>
+              <EditorAccion boton={boton} cambiar={b => ponerBoton(elegido, b)} api={api} />
+
+              <Campo etiqueta="Ícono">
+                <div className="fila">
+                  <span className="icono-vista" style={{ '--c': boton.color ?? 'var(--acento)' } as CSSProperties}>
+                    {boton.icono ? <img src={boton.icono} alt="" /> : <IconoDelTipo boton={{ tipo: boton.accion.tipo, detalle: boton.accion.tipo === 'volumen' ? boton.accion.accion : undefined }} audio={null} />}
+                  </span>
+                  {boton.accion.tipo === 'app' && boton.accion.ruta && (
+                    <button type="button" className="boton-editor" onClick={async () => ponerBoton(elegido, { ...boton, icono: (await api.icono((boton.accion as { ruta: string }).ruta)) ?? undefined })}>
+                      El del programa
+                    </button>
+                  )}
+                  <button type="button" className="boton-editor" onClick={async () => { const icono = await api.elegirImagen(); if (icono) ponerBoton(elegido, { ...boton, icono }) }}>
+                    Imagen…
+                  </button>
+                  {boton.icono && (
+                    <button type="button" className="boton-editor" onClick={() => ponerBoton(elegido, { ...boton, icono: undefined })}>
+                      Quitar
+                    </button>
+                  )}
+                </div>
+              </Campo>
+
+              <Campo etiqueta="Color">
+                <div className="colores">
+                  <button type="button" className={`color sin ${!boton.color ? 'activo' : ''}`} onClick={() => ponerBoton(elegido, { ...boton, color: undefined })} title="El de siempre" />
+                  {COLORES.map(c => (
+                    <button key={c} type="button" className={`color ${boton.color === c ? 'activo' : ''}`} style={{ background: c }} onClick={() => ponerBoton(elegido, { ...boton, color: c })} />
+                  ))}
+                </div>
+              </Campo>
+
+              <div className="fila acciones">
+                <button className="boton-editor principal" onClick={probar}>
+                  Probar
+                </button>
+                <button className="boton-editor peligro" onClick={() => ponerBoton(elegido, null)}>
+                  Borrar botón
+                </button>
+              </div>
+              {prueba && (
+                <p className={`resultado-prueba ${prueba.ok ? 'bien' : 'mal'}`} key={prueba.vez}>
+                  {prueba.ok ? 'Listo: funcionó.' : `No funcionó: ${prueba.error}`}
+                </p>
+              )}
+            </>
+          )}
+        </aside>
+      </div>
+    </div>
+  )
+}

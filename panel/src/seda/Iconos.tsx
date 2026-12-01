@@ -112,6 +112,77 @@ export const IconoSiguiente = () => (
   </svg>
 )
 
+// ---------- deck: un ícono por tipo de botón (cuando el botón no tiene imagen propia) ----------
+
+export const IconoApp = () => (
+  <svg {...base}>
+    <rect x="3" y="4" width="18" height="16" rx="3" />
+    <path d="M3 9h18M7 6.5h.01M10 6.5h.01" />
+  </svg>
+)
+
+export const IconoWeb = () => (
+  <svg {...base}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M3 12h18M12 3c2.6 2.6 3.8 5.7 3.8 9s-1.2 6.4-3.8 9c-2.6-2.6-3.8-5.7-3.8-9S9.4 5.6 12 3Z" />
+  </svg>
+)
+
+export const IconoTeclado = () => (
+  <svg {...base}>
+    <rect x="2.5" y="6" width="19" height="12" rx="2.5" />
+    <path d="M6.5 10h.01M10 10h.01M13.5 10h.01M17 10h.01M7.5 14h9" />
+  </svg>
+)
+
+export const IconoComando = () => (
+  <svg {...base}>
+    <rect x="2.5" y="4" width="19" height="16" rx="3" />
+    <path d="m7 9.5 3 2.5-3 2.5M12.5 15H17" />
+  </svg>
+)
+
+export const IconoVolumenMas = () => (
+  <svg {...base}>
+    <path d="M3.5 9.5H7L11.5 5.5v13L7 14.5H3.5z" />
+    <path d="M15 12h6M18 9v6" />
+  </svg>
+)
+
+export const IconoVolumenMenos = () => (
+  <svg {...base}>
+    <path d="M3.5 9.5H7L11.5 5.5v13L7 14.5H3.5z" />
+    <path d="M15 12h6" />
+  </svg>
+)
+
+export const IconoSilencio = () => (
+  <svg {...base}>
+    <path d="M3.5 9.5H7L11.5 5.5v13L7 14.5H3.5z" />
+    <path d="m15.5 9.5 5 5M20.5 9.5l-5 5" />
+  </svg>
+)
+
+export const IconoMicrofono = () => (
+  <svg {...base}>
+    <rect x="9" y="3" width="6" height="11" rx="3" />
+    <path d="M5.5 11a6.5 6.5 0 0 0 13 0M12 17.5V21M8.5 21h7" />
+  </svg>
+)
+
+export const IconoMicrofonoApagado = () => (
+  <svg {...base}>
+    <path d="M15 9.4V6a3 3 0 0 0-5.7-1.3M9 9v2a3 3 0 0 0 4.6 2.5" />
+    <path d="M5.5 11a6.5 6.5 0 0 0 10.6 5M18.5 11a6.4 6.4 0 0 1-.5 2.4M12 17.5V21M8.5 21h7M3.5 3.5l17 17" />
+  </svg>
+)
+
+export const IconoPalomita = () => (
+  <svg {...base} strokeWidth={3}>
+    <path d="m5 12.5 4.5 4.5L19 7.5" />
+  </svg>
+)
+
 export const IconoNucleos = () => (
   <svg {...base}>
     <path d="M4 20V10M9 20V4M14 20v-7M19 20V8" />

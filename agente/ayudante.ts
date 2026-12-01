@@ -1,26 +1,34 @@
 /**
  * Abre el ayudante (C#, sin administrador) como proceso hijo y habla con él por su entrada y
  * salida estándar, una línea JSON por mensaje. Si se cae, lo vuelve a abrir.
- * Fase 3: música, portada, espectro y controles.
+ * - Avisos que manda solo: música, portada, espectro, estado del audio.
+ * - Pedidos con respuesta (por id): teclas, volumen, micrófono → `hecho`; ícono → `icono`.
  */
 import { spawn, type ChildProcess } from 'node:child_process'
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
-import { BANDAS, ESPECTRO, type AccionMusica, type Musica } from '../shared/protocolo.js'
+import { BANDAS, ESPECTRO, type AccionMusica, type EstadoAudio, type Musica } from '../shared/protocolo.js'
 
 export interface EventosAyudante {
   musica(m: Musica): void
   portada(p: { id: string; mime: string; datos: string }): void
   /** ya armado en el formato binario del protocolo (131 bytes) */
   espectro(cuadro: Buffer): void
+  audio(estado: EstadoAudio): void
 }
+
+/** Lo que tarda como mucho un pedido (un ícono de un programa grande puede tardar un poco). */
+const PLAZO_MS = 8000
 
 export function iniciarAyudante(raiz: string, eventos: EventosAyudante) {
   const exe = path.join(raiz, 'dist-ayudante', 'MiradorAyudante.exe')
   let hijo: ChildProcess | null = null
   let cerrando = false
   let espectroActivo = false
+  // pedidos esperando respuesta, por id
+  const pendientes = new Map<string, (m: Record<string, unknown>) => void>()
 
   const enviar = (m: object) => {
     if (hijo?.stdin?.writable) hijo.stdin.write(JSON.stringify(m) + '\n')
@@ -30,17 +38,22 @@ export function iniciarAyudante(raiz: string, eventos: EventosAyudante) {
     if (cerrando || !fs.existsSync(exe)) return
     hijo = spawn(exe, [], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
     readline.createInterface({ input: hijo.stdout! }).on('line', linea => {
-      let m: { tipo?: string; [k: string]: unknown }
+      let m: { tipo?: string; id?: string; [k: string]: unknown }
       try {
         m = JSON.parse(linea)
       } catch {
         return
       }
-      if (m.tipo === 'musica') {
+      if ((m.tipo === 'hecho' || m.tipo === 'icono') && m.id) {
+        pendientes.get(m.id)?.(m)
+        pendientes.delete(m.id)
+      } else if (m.tipo === 'musica') {
         const { tipo: _tipo, ...datos } = m
         eventos.musica(datos as unknown as Musica)
       } else if (m.tipo === 'portada') {
         eventos.portada(m as unknown as { id: string; mime: string; datos: string })
+      } else if (m.tipo === 'audio') {
+        eventos.audio(m.estado as EstadoAudio)
       } else if (m.tipo === 'espectro') {
         const izquierda = Buffer.from(String(m.izquierda), 'base64')
         const derecha = Buffer.from(String(m.derecha), 'base64')
@@ -58,12 +71,36 @@ export function iniciarAyudante(raiz: string, eventos: EventosAyudante) {
     hijo.stderr!.on('data', d => console.warn('[ayudante]', String(d).trim()))
     hijo.on('exit', () => {
       hijo = null
+      // los pedidos que quedaron sin respuesta, con error (si no, se quedarían esperando)
+      for (const responder of pendientes.values()) responder({ ok: false, error: 'El ayudante se cerró' })
+      pendientes.clear()
       if (!cerrando) setTimeout(abrir, 3000)
     })
     // al volver a abrirse, recupera el estado del espectro
     if (espectroActivo) enviar({ tipo: 'espectro', activo: true })
   }
   abrir()
+
+  /** Manda un pedido y espera su respuesta (o un error a los PLAZO_MS). */
+  function pedir(m: Record<string, unknown>): Promise<Record<string, unknown>> {
+    if (!hijo) return Promise.resolve({ ok: false, error: 'El ayudante no está corriendo (npm run ayudante)' })
+    const id = crypto.randomUUID()
+    return new Promise(resolver => {
+      const reloj = setTimeout(() => {
+        pendientes.delete(id)
+        resolver({ ok: false, error: 'El ayudante no respondió' })
+      }, PLAZO_MS)
+      pendientes.set(id, r => {
+        clearTimeout(reloj)
+        resolver(r)
+      })
+      enviar({ ...m, id })
+    })
+  }
+  const hecho = async (m: Record<string, unknown>) => {
+    const r = await pedir(m)
+    if (!r.ok) throw new Error(String(r.error ?? 'Algo salió mal'))
+  }
 
   return {
     disponible: () => fs.existsSync(exe),
@@ -75,6 +112,14 @@ export function iniciarAyudante(raiz: string, eventos: EventosAyudante) {
       if (activo === espectroActivo) return
       espectroActivo = activo
       enviar({ tipo: 'espectro', activo })
+    },
+    teclas: (teclas: string[]) => hecho({ tipo: 'teclas', teclas }),
+    volumen: (accion: string) => hecho({ tipo: 'volumen', accion }),
+    microfono: () => hecho({ tipo: 'microfono' }),
+    /** El ícono de un programa en 256 px como data URL, o null. */
+    async icono(ruta: string) {
+      const r = await pedir({ tipo: 'icono', ruta })
+      return typeof r.png === 'string' ? `data:image/png;base64,${r.png}` : null
     },
     cerrar() {
       cerrando = true

@@ -22,8 +22,10 @@ import {
   PUERTO,
   type AccionMusica,
   type DeAgente,
+  type DeckVisible,
   type DePanel,
   type Equipo,
+  type EstadoAudio,
   type Musica,
   type Sistema,
 } from '../shared/protocolo.js'
@@ -99,6 +101,10 @@ export function iniciarServidor(opciones: {
   alCambiar: () => void
   /** un panel pidió un control de música (ya validado: solo acciones de la lista) */
   alControlarMusica: (accion: AccionMusica, posicion?: number) => void
+  /** tocaron un botón del deck: se busca por id y se hace lo guardado en la PC */
+  alTocarBoton: (id: string) => Promise<{ ok: boolean; error?: string }>
+  /** el deck (sin acciones) para mandarle a cada panel que entra */
+  deckVisible: () => DeckVisible
 }) {
   const carpeta = path.resolve(opciones.carpetaPanel)
   // solo los paneles ya aceptados (por USB, el navegador de la PC, o Wi-Fi con firma correcta)
@@ -106,6 +112,7 @@ export function iniciarServidor(opciones: {
   // lo último de la música: se le manda a cada panel que entra
   let musica: Musica = { activa: false }
   let portada: Extract<DeAgente, { tipo: 'portada' }> | null = null
+  let audio: EstadoAudio | null = null
   const fallos = new Map<string, { cuantos: number; hasta: number }>()
 
   const servidor = http.createServer((pedido, respuesta) => servirArchivo(carpeta, pedido, respuesta))
@@ -144,6 +151,8 @@ export function iniciarServidor(opciones: {
       enviar(ws, { tipo: 'hola', protocolo: PROTOCOLO, version: opciones.version, equipo: opciones.equipo })
       if (portada) enviar(ws, portada)
       enviar(ws, { tipo: 'musica', datos: musica })
+      enviar(ws, { tipo: 'deck', deck: opciones.deckVisible() })
+      if (audio) enviar(ws, { tipo: 'audio', estado: audio })
     }
 
     // por Wi-Fi: primero el reto; si en 5 s no llega una firma correcta, se cierra
@@ -208,6 +217,10 @@ export function iniciarServidor(opciones: {
         if (!(ACCIONES_MUSICA as readonly string[]).includes(m.accion)) return
         const posicion = typeof m.posicion === 'number' && Number.isFinite(m.posicion) && m.posicion >= 0 ? m.posicion : undefined
         opciones.alControlarMusica(m.accion, posicion)
+      } else if (m.tipo === 'deck') {
+        // solo un id: qué hace ese botón lo sabe la PC
+        const id = String(m.id).slice(0, 100)
+        void opciones.alTocarBoton(id).then(r => enviar(ws, { tipo: 'deckHecho', id, ...r }))
       } else if (m.tipo === 'vincular') {
         // el vínculo solo se da por el cable (la app de la tablet por USB), nunca por la red
         if (panel.via !== 'usb') return
@@ -252,6 +265,13 @@ export function iniciarServidor(opciones: {
     /** el espectro, 60 por segundo: binario y sin esperar (si un panel va lento, se salta cuadros) */
     enviarEspectro(cuadro: Buffer) {
       for (const ws of paneles.keys()) if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 64 * 1024) ws.send(cuadro)
+    },
+    enviarDeck(deck: DeckVisible) {
+      aTodos(JSON.stringify({ tipo: 'deck', deck } satisfies DeAgente))
+    },
+    enviarAudio(estado: EstadoAudio) {
+      audio = estado
+      aTodos(JSON.stringify({ tipo: 'audio', estado } satisfies DeAgente))
     },
     /** Cierra las conexiones por Wi-Fi (al olvidar los vínculos). */
     cerrarWifi() {

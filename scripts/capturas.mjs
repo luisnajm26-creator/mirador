@@ -20,7 +20,8 @@ const url = process.env.URL || 'http://localhost:5173'
 const carpeta = path.resolve(process.env.CARPETA || 'capturas')
 const ESPERA_MS = Number(process.env.ESPERA_MS || 9000)
 const PAGINAS = Number(process.env.PAGINAS || 3)
-const tamanos = { horizontal: [1173, 768], vertical: [768, 1173] }
+// TAMANO=1180x760: una sola captura de ese tamaño (por ejemplo, la ventana del editor del deck)
+const tamanos = process.env.TAMANO ? { ventana: process.env.TAMANO.split('x').map(Number) } : { horizontal: [1173, 768], vertical: [768, 1173] }
 
 // sin esto, al cerrar la primera ventana Electron da por terminada la app
 app.on('window-all-closed', () => {})
@@ -43,6 +44,11 @@ app.whenReady().then(async () => {
       })
       await ventana.loadURL(url)
       await new Promise(r => setTimeout(r, ESPERA_MS))
+      // JS="...": algo que hacer antes de capturar (por ejemplo, abrir un botón en el editor)
+      if (process.env.JS) {
+        await ventana.webContents.executeJavaScript(process.env.JS)
+        await new Promise(r => setTimeout(r, 1200))
+      }
       const guardar = async sufijo => {
         const archivo = path.join(carpeta, `${nombre}${sufijo}.png`)
         fs.writeFileSync(archivo, (await ventana.webContents.capturePage()).toPNG())

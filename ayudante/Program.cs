@@ -1,8 +1,12 @@
 // Ayudante de Mirador (sin administrador). Lo abre el agente y habla con él por la entrada y la
 // salida estándar, una línea JSON por mensaje.
-//   Manda:   musica, portada, espectro
+//   Manda:   musica, portada, espectro, audio, y las respuestas: hecho, icono
 //   Recibe:  { "tipo": "control", "accion": "reproducir-pausa" | "siguiente" | "anterior" | "buscar", "posicion": s }
 //            { "tipo": "espectro", "activo": true | false }
+//            { "tipo": "teclas", "id": "...", "teclas": ["ctrl", "shift", "m"] }      → hecho
+//            { "tipo": "volumen", "id": "...", "accion": "subir" | "bajar" | "silenciar" } → hecho
+//            { "tipo": "microfono", "id": "..." }                                    → hecho
+//            { "tipo": "icono", "id": "...", "ruta": "C:\\...\\app.exe" }              → icono
 // Cuando el agente se cierra (se acaba la entrada), el ayudante termina.
 using System.Text.Json;
 using Mirador.Ayudante;
@@ -10,6 +14,7 @@ using Mirador.Ayudante;
 var salida = new Salida();
 var musica = new Musica(salida);
 var audio = new Audio(salida);
+var volumen = new Volumen(salida);
 await musica.IniciarAsync();
 
 string? linea;
@@ -19,6 +24,8 @@ while ((linea = Console.In.ReadLine()) != null)
     {
         using var mensaje = JsonDocument.Parse(linea);
         var raiz = mensaje.RootElement;
+        var id = raiz.TryGetProperty("id", out var i) ? i.GetString() : null;
+        void Hecho(string? error) => salida.Enviar(new { tipo = "hecho", id, ok = error == null, error });
         switch (raiz.GetProperty("tipo").GetString())
         {
             case "control":
@@ -28,6 +35,19 @@ while ((linea = Console.In.ReadLine()) != null)
                 break;
             case "espectro":
                 audio.Activar(raiz.GetProperty("activo").GetBoolean());
+                break;
+            case "teclas":
+                Hecho(Teclas.Apretar(raiz.GetProperty("teclas").EnumerateArray().Select(t => t.GetString() ?? "").ToList()));
+                break;
+            case "volumen":
+                Hecho(volumen.Cambiar(raiz.GetProperty("accion").GetString() ?? ""));
+                break;
+            case "microfono":
+                Hecho(volumen.AlternarMicrofono());
+                break;
+            case "icono":
+                var png = Iconos.Png(raiz.GetProperty("ruta").GetString() ?? "");
+                salida.Enviar(new { tipo = "icono", id, png = png == null ? null : Convert.ToBase64String(png) });
                 break;
         }
     }

@@ -9,4 +9,6 @@ export interface Platform {
   direcciones(): string[]
   /** Si puede usar datos inventados cuando no hay agente (para diseñar sin la PC). */
   permiteSimulador: boolean
+  /** Un toquecito de vibración (en la tablet; en el navegador no hace nada). */
+  vibrar(fuerte?: boolean): void
 }

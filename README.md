@@ -2,7 +2,7 @@
 
 Convierte una tablet en un panel junto a tu PC: monitoreo del sistema, música, un deck de botones al estilo Stream Deck y notificaciones, todo en un solo lugar, con animaciones fluidas (hasta 120 Hz) y un diseño suave de tarjetas sobre una tela en movimiento.
 
-> **En desarrollo.** Hoy muestra en la tablet (conectada por USB) el procesador, la gráfica, la memoria, la red, los discos y las temperaturas de la PC, y la música que suena: portada, controles, espectro estéreo, espectrograma y sonoridad. Lo que sigue: deck de botones, notificaciones, Wi-Fi y una sección para seguir el trabajo de asistentes de IA.
+> **En desarrollo.** Hoy muestra en la tablet (conectada por USB) el procesador, la gráfica, la memoria, la red, los discos y las temperaturas de la PC, la música que suena (portada, controles, espectro estéreo, espectrograma y sonoridad) y un deck de botones que armas en la PC: abrir programas y webs, atajos de teclado, volumen, micrófono y comandos. Funciona por USB o por Wi-Fi. Lo que sigue: notificaciones y una sección para seguir el trabajo de asistentes de IA.
 
 ## Cómo funciona
 

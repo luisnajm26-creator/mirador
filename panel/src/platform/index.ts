@@ -1,4 +1,5 @@
 import { Capacitor } from '@capacitor/core'
+import { Haptics, ImpactStyle } from '@capacitor/haptics'
 import { PUERTO } from '../../../shared/protocolo'
 import { leerVinculo } from '../conexion/vinculo'
 import type { Platform } from './types'
@@ -20,6 +21,8 @@ function crearAndroid(): Platform {
     // si ya hay vínculo, la PC por Wi-Fi en cada una de sus IPs
     direcciones: () => [`ws://localhost:${PUERTO}`, ...(leerVinculo()?.direcciones ?? []).map(ip => `ws://${ip}:${PUERTO}`)],
     permiteSimulador: pideSimulador,
+    // el vibrador de Android directo (no usa servicios de Google: sirve en Huawei)
+    vibrar: fuerte => void Haptics.impact({ style: fuerte ? ImpactStyle.Medium : ImpactStyle.Light }).catch(() => {}),
   }
 }
 
@@ -32,6 +35,7 @@ function crearWeb(): Platform {
     via: 'navegador',
     direcciones: () => [servidoPorElAgente ? `ws://${location.host}` : `ws://localhost:${PUERTO}`],
     permiteSimulador: import.meta.env.DEV || pideSimulador,
+    vibrar: () => {},
   }
 }
 

@@ -2,7 +2,7 @@
 
 Panel para la tablet: monitoreo de la PC, música, deck de botones, notificaciones y, después, una sección para Claude y otras IAs. Un **agente** en la PC (Electron, en la bandeja) le manda datos a un **panel** (React + Vite, empaquetado con Capacitor para Android) por WebSocket. Se hizo con ayuda de Claude: el autor define la idea, el diseño y las pruebas. Este archivo es el mapa del proyecto.
 
-El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase 0** (pruebas de que se puede, `docs/decisiones.md`), **fase 1** (esqueleto, diseño *Seda*, USB), **fase 2** (temperaturas, GPU y gráficas en primer plano) y **fase 3** (música: canción, portada, controles, espectro, espectrograma, sonoridad). Adelantado de la fase 6: **Wi-Fi con vínculo por cable y firma** (falta cifrar los mensajes y vincular sin cable). Lo siguiente: 4 (deck), 5 (notificaciones), 6 (cifrado y vínculo por código/QR), 7 (IA). Pendiente opcional: letras sincronizadas.
+El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase 0** (pruebas de que se puede, `docs/decisiones.md`), **fase 1** (esqueleto, diseño *Seda*, USB), **fase 2** (temperaturas, GPU y gráficas en primer plano) **fase 3** (música: canción, portada, controles, espectro, espectrograma, sonoridad) y **fase 4** (deck con editor en la PC). Adelantado de la fase 6: **Wi-Fi con vínculo por cable y firma** (falta cifrar los mensajes y vincular sin cable). Lo siguiente: 5 (notificaciones), 6 (cifrado y vínculo por código/QR), 7 (IA). Pendiente opcional: letras sincronizadas.
 
 ## Reglas
 
@@ -18,7 +18,7 @@ El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase
 | Comando | Qué hace |
 |---|---|
 | `npm run dev` | El panel en el navegador (Vite, puerto 5173). Sin agente, a los 2,5 s usa el **simulador** (datos inventados) |
-| `npm run agente` | Compila y abre el agente (ícono azul en la bandeja). Para no chocar con otra copia: `npx electron . --user-data-dir=<carpeta aparte>` |
+| `npm run agente` | Compila y abre el agente (ícono azul en la bandeja). Para no chocar con otra copia: `npx electron . --user-data-dir=<carpeta aparte>`. Con `-- --editor` abre también el editor del deck; con `MIRADOR_CAPTURA=<png>` guarda una captura del editor (desarrollo) |
 | `npm run build` | `tsc -b` + `vite build` (→ `dist/`) + compila el agente (→ `dist-agente/`) + `npm run sensores` |
 | `npm run ayudante` | Compila el ayudante (C#, .NET 8, sin administrador: música y espectro) en `dist-ayudante/`. El agente lo abre solo |
 | `npm run sensores` | Compila el programa de sensores (C#, .NET 8) en `dist-sensores/`. Probar una lectura: `dist-sensores\MiradorSensores.exe --una` |
@@ -42,9 +42,12 @@ agente/                 main.ts (bandeja, ciclo de 1 s), servidor.ts (HTTP + Web
                         datos.ts (CPU/RAM con os, red con netstat -e, discos con systeminformation),
                         usb.ts (adb reverse automático), sensores.ts (tubería con el programa de sensores,
                         lo abre sin administrador o corre la tarea), tarea-sensores.ps1 (crea/quita la tarea)
-                        ayudante.ts (abre el ayudante y traduce sus mensajes; el espectro a binario)
+                        ayudante.ts (abre el ayudante, pedidos con id y respuesta; el espectro a binario),
+                        deck.ts (deck.json, deck inicial, normalizar), acciones.ts (ejecutar un botón),
+                        editor.ts + preload.cts (ventana «Editar el deck» y su puente seguro)
 ayudante/               C#, sin administrador, hijo del agente (stdin/stdout JSON): Musica.cs (SMTC, portada,
-                        controles), Audio.cs (loopback NAudio, FFT, 64 bandas por canal y nivel, 60/s), Salida.cs
+                        controles), Audio.cs (loopback NAudio, FFT, 64 bandas por canal y nivel, 60/s), Salida.cs,
+                        Teclas.cs (SendInput), Volumen.cs (volumen y micrófono con avisos), Iconos.cs (256 px → PNG)
 sensores/               programa en C# con LibreHardwareMonitorLib: Program.cs (bucle y tubería),
                         Lectura.cs (qué sensores se eligen; nombres = Sensores de shared/protocolo.ts)
 panel/index.html        pantalla de inicio (dentro del HTML para verse al instante)
@@ -61,7 +64,12 @@ panel/src/
                         que ruedan), Grafica (canvas), Tarjeta/Etiqueta/Barra, Iconos
   tarjetas/             Reloj, Procesador, Gpu, Memoria, Red, Discos, Nucleos, Temperaturas
   lib/calor.ts          límites de temperatura por pieza (fresco, tibio, caliente)
-  paginas/Paginas.tsx   Inicio, Música y Rendimiento (en ese orden)
+  deck/                 PaginaDeck (rejilla con proporción, pestañas, aviso de error), BotonDeck (toque, vibración,
+                        sello, estado del volumen/micrófono)
+  editor/               Editor (ventana de la PC, modo #editor), teclas.ts (nombres = ayudante/Teclas.cs),
+                        simulado.ts (puente de mentira con ?simulador#editor)
+  estado/deck.ts        deck visible, estado del audio y resultado de cada toque
+  paginas/Paginas.tsx   Inicio, Música y Rendimiento (App.tsx las ordena: Inicio, Música, Deck, Rendimiento)
   platform/             web o android: direcciones del agente y si se permite el simulador
 android/.../MainActivity.java   pantalla encendida, pantalla completa, pide 120 Hz
 pruebas/fase0/          pruebas desechables (C#, Capacitor, hooks); ver docs/decisiones.md
@@ -82,6 +90,10 @@ docs/pruebas/           listas de pruebas para el autor
 - **Firewall de Windows**: si la ventana de permiso se cierra sin aceptar (o la red es «Pública»), Windows crea reglas que BLOQUEAN a ese electron.exe; la tablet no entra por Wi-Fi aunque todo lo demás esté bien. Revisar con `Get-NetFirewallApplicationFilter` y usar `scripts/firewall-wifi.ps1`.
 - **Con las temperaturas completas activas**, la tarea «Mirador Sensores» corre con administrador y tiene tomado `dist-sensores/`: `npm run build` falla al copiarlo. Si `sensores/` no cambió, compilar lo demás por separado; si cambió, «Quitar las temperaturas completas» en la bandeja, compilar y volver a activar.
 - **Canvas que se corre sobre sí mismo** (espectrograma): `drawImage(canvas, -x, 0)` con el modo normal acumula transparencia; usar `globalCompositeOperation = 'copy'`.
+- **Scripts de prueba con rutas de Windows**: escribirlos como archivo, no con heredoc en Git Bash (las `\\` se vuelven `\` y JavaScript las borra). Con PowerShell, `echo`/`printf` también las alteran.
+- **El agente vuelve a abrir el ayudante** a los 3 s si se cierra: para recompilar `ayudante/`, cerrar antes el agente (si no, `dotnet publish` encuentra el .dll tomado).
+- **Íconos del Shell**: `IShellItemImageFactory` necesita un hilo STA (Iconos.cs abre uno por pedido) y la llamada a `SHCreateItemFromParsingName` va declarada «a mano» (GUID por referencia, puntero crudo).
+- **`scripts/capturas.mjs`**: `TAMANO=1180x760` para una sola captura de ese tamaño y `JS="..."` para hacer algo antes (por ejemplo, abrir un botón en el editor).
 - **`adb shell input swipe` usa píxeles físicos** (2200 de ancho en la MatePad), no los CSS del panel (1173).
 - **Barras que crecen con `scaleX`**: un degradado dentro se encoge con ellas (a 48 °C se veía rojo). Usar un color sólido según el nivel.
 - **Datos para diseñar**: `?simulador` en la dirección fuerza los datos inventados (con todas las temperaturas) aunque el agente esté abierto.

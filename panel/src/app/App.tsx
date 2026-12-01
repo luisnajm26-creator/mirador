@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { iniciarConexion } from '../conexion/cliente'
+import { PaginaDeck } from '../deck/PaginaDeck'
 import { usePanel } from '../estado/panel'
 import { Inicio, Musica, Rendimiento } from '../paginas/Paginas'
 import { platform } from '../platform'
@@ -29,6 +30,7 @@ function usePresencia(visible: boolean, ms: number) {
 const PAGINAS = [
   { id: 'inicio', titulo: 'Inicio', contenido: <Inicio /> },
   { id: 'musica', titulo: 'Música', contenido: <Musica /> },
+  { id: 'deck', titulo: 'Deck', contenido: <PaginaDeck /> },
   { id: 'rendimiento', titulo: 'Rendimiento', contenido: <Rendimiento /> },
 ]
 

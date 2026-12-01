@@ -39,6 +39,15 @@ Pruebas desechables en `pruebas/fase0/` para saber, antes de construir, qué fun
 - **adb por Wi-Fi** (`adb tcpip 5555`) para instalar y medir sin cable; dura hasta reiniciar la tablet. El agente no hace `adb reverse` por esas conexiones, para que el Wi-Fi se pruebe de verdad. `MIRADOR_SIN_USB=1` en el agente fuerza el Wi-Fi con el cable puesto.
 - **Fluidez**: con la tablet al 9 % de batería, quieta cada cuadro tardaba 20–22 ms. Quitando piezas con la depuración remota (`scripts/cdp.mjs`), lo que más pesaba era la tela en WebGL redibujándose sin parar (20 → 13 ms sin ella). Ahora el shader pinta dos «fotos» cada 14 s y CSS las mueve y funde (solo transform/opacity); el tinte es una capa de color. Además, mientras se pasa de página, las gráficas y el espectro no se redibujan, y las gráficas van a 60 cuadros por segundo. Música quieta: 21 → 13 ms. Con poca batería las medidas varían mucho (Huawei ajusta el rendimiento): repetir con la tablet cargada (`scripts/medir-fluidez.ps1`).
 
+## Fase 4 (deck)
+
+- **Las acciones viven solo en la PC** (`deck.json`). La tablet recibe `deckVisible` (nombre, ícono, color, tipo) y manda solo el id del botón; el agente busca y ejecuta. Probado: el deck que llega no trae rutas ni comandos; un id inexistente da «Ese botón ya no existe».
+- **Seis tipos**: programa (`shell.openPath`, o `spawn` con argumentos), web (solo http/https), atajo (SendInput en el ayudante), volumen y micrófono (NAudio CoreAudio, con avisos de cambio para que la tablet muestre el estado real), comando (cmd.exe; solo existe lo que escribes en el editor de la PC).
+- **Editor en la PC**: el mismo panel en `#editor`, dentro de una ventana de Electron con un puente (`preload.cts`, contextIsolation + sandbox). Cada llamada del puente se acepta solo si viene de `http://localhost:47200`; la ventana no navega ni abre otras. Guarda solo, medio segundo después de cada cambio.
+- **Íconos de 256 px** desde el Shell de Windows (IShellItemImageFactory → GetDIBits → PNG armado a mano, sin librerías). Electron solo da 32 px.
+- **Lección**: el primer intento de íconos «fallaba» con E_INVALIDARG… pero el error era del script de prueba: escrito desde la consola de Git Bash, las barras dobles de la ruta se volvieron sencillas y JavaScript las borró («C:Windowsexplorer.exe»). Los scripts de prueba con rutas de Windows van en archivo (herramienta de escritura), no en heredoc.
+- Límites de Windows: SendInput no llega a ventanas de administrador ni manda Win+L (para bloquear, un comando `rundll32.exe user32.dll,LockWorkStation`, que viene en el deck inicial).
+
 ## Notas
 
 - La latencia «ida y vuelta» de la prueba 1 no sirve: los relojes de la PC y la tablet están desfasados ~4,4 s. En la app hay que medirla con un ping que vaya y vuelva, sin comparar relojes.

@@ -1,0 +1,14 @@
+/**
+ * Puente de la ventana «Editar el deck». La página (el panel en modo editor) solo ve estas
+ * funciones, y el agente revisa en cada una que la pida su propia página (ver editor.ts).
+ */
+import { contextBridge, ipcRenderer } from 'electron'
+
+contextBridge.exposeInMainWorld('miradorEditor', {
+  leer: () => ipcRenderer.invoke('deck:leer'),
+  guardar: (deck: unknown) => ipcRenderer.invoke('deck:guardar', deck),
+  probar: (boton: unknown) => ipcRenderer.invoke('deck:probar', boton),
+  elegirPrograma: () => ipcRenderer.invoke('deck:elegir-programa'),
+  elegirImagen: () => ipcRenderer.invoke('deck:elegir-imagen'),
+  icono: (ruta: string) => ipcRenderer.invoke('deck:icono', ruta),
+})

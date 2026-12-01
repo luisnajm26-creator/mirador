@@ -11,7 +11,8 @@ import { historial, vaciarHistorial } from '../estado/historial'
 import { recibirEspectro, recibirMusica, recibirPortada, useMusica } from '../estado/musica'
 import { usePanel } from '../estado/panel'
 import { forzarSimulador, type Platform } from '../platform'
-import { crearSimulador, equipoDePrueba, simularControl } from './simulador'
+import { marcarResultado, useDeck } from '../estado/deck'
+import { crearSimulador, equipoDePrueba, simularBoton, simularControl } from './simulador'
 import { firmar, guardarVinculo, leerVinculo } from './vinculo'
 
 let iniciada = false
@@ -31,6 +32,20 @@ export function controlarMusica(accion: AccionMusica, posicion?: number) {
   }
   if (usePanel.getState().conexion === 'simulador') simularControl(accion, posicion)
   else enviarAlAgente?.({ tipo: 'musica', accion, posicion })
+}
+
+/**
+ * Tocaron un botón del deck: se manda solo su id (qué hace lo sabe la PC). Si en 8 s no llega
+ * respuesta, se marca como error para que el botón no se quede «enviando» para siempre.
+ */
+export function tocarBoton(id: string) {
+  marcarResultado(id, 'enviando')
+  if (usePanel.getState().conexion === 'simulador') return void simularBoton(id)
+  if (!enviarAlAgente) return marcarResultado(id, 'error', 'Sin conexión con la PC')
+  enviarAlAgente({ tipo: 'deck', id })
+  setTimeout(() => {
+    if (useDeck.getState().resultados[id]?.estado === 'enviando') marcarResultado(id, 'error', 'La PC no respondió')
+  }, 8000)
 }
 
 function posicionAhora() {
@@ -68,7 +83,11 @@ export function iniciarConexion(platform: Platform) {
     if (pararSimulador || usePanel.getState().conexion === 'conectada') return
     vaciarHistorial()
     usePanel.setState({ conexion: 'simulador', equipo: equipoDePrueba, latencia: null })
-    pararSimulador = crearSimulador(guardarSistema, recibirMusica, recibirPortada, recibirEspectro)
+    pararSimulador = crearSimulador(guardarSistema, recibirMusica, recibirPortada, recibirEspectro, {
+      alDeck: deck => useDeck.setState({ deck }),
+      alAudio: audio => useDeck.setState({ audio }),
+      alResultado: (id, ok, error) => marcarResultado(id, ok ? 'hecho' : 'error', error),
+    })
   }
 
   /** Prueba la siguiente dirección; al terminar la ronda (USB y luego Wi-Fi), espera un poco. */
@@ -149,6 +168,15 @@ export function iniciarConexion(platform: Platform) {
           break
         case 'portada':
           recibirPortada(m.id, `data:${m.mime};base64,${m.datos}`)
+          break
+        case 'deck':
+          useDeck.setState({ deck: m.deck })
+          break
+        case 'deckHecho':
+          marcarResultado(m.id, m.ok ? 'hecho' : 'error', m.error)
+          break
+        case 'audio':
+          useDeck.setState({ audio: m.estado })
           break
       }
     }

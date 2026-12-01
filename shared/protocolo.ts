@@ -115,6 +115,83 @@ export type AccionMusica = (typeof ACCIONES_MUSICA)[number]
 export const ESPECTRO = 1
 export const BANDAS = 64
 
+// ---------- deck ----------
+
+/**
+ * Lo que hace un botón del deck. Vive SOLO en la PC (deck.json del agente): a la tablet nunca le
+ * llega la ruta ni el comando, solo el nombre, el ícono y el tipo. La tablet pide «el botón con
+ * este id» y el agente hace lo que está guardado.
+ */
+export type AccionDeck =
+  | { tipo: 'app'; ruta: string; argumentos?: string }
+  | { tipo: 'web'; url: string }
+  /** teclas por nombre: ['ctrl', 'shift', 'm'] (ver ayudante/Teclas.cs) */
+  | { tipo: 'atajo'; teclas: string[] }
+  | { tipo: 'volumen'; accion: 'subir' | 'bajar' | 'silenciar' }
+  /** silenciar o activar el micrófono */
+  | { tipo: 'microfono' }
+  /** lo corre cmd.exe; `ventana`: si se ve la consola */
+  | { tipo: 'comando'; comando: string; ventana?: boolean }
+
+export type TipoBoton = AccionDeck['tipo']
+
+export interface BotonDeck {
+  id: string
+  nombre: string
+  /** imagen en data URL (el ícono del programa, o una elegida); si no, el ícono del tipo */
+  icono?: string
+  /** color del botón (#rrggbb); si no, el azul de siempre */
+  color?: string
+  accion: AccionDeck
+}
+
+export interface Deck {
+  columnas: number
+  filas: number
+  /** cada página es una rejilla columnas × filas; null = hueco vacío */
+  paginas: { id: string; nombre: string; botones: (BotonDeck | null)[] }[]
+}
+
+/** Lo que la tablet sabe de un botón: sin la acción (ni rutas ni comandos). */
+export interface BotonVisible {
+  id: string
+  nombre: string
+  icono?: string
+  color?: string
+  tipo: TipoBoton
+  /** solo para volumen: qué hace (para elegir su ícono) */
+  detalle?: 'subir' | 'bajar' | 'silenciar'
+}
+export interface DeckVisible {
+  columnas: number
+  filas: number
+  paginas: { id: string; nombre: string; botones: (BotonVisible | null)[] }[]
+}
+
+/** El deck sin las acciones, para mandarlo a la tablet. */
+export function deckVisible(d: Deck): DeckVisible {
+  return {
+    columnas: d.columnas,
+    filas: d.filas,
+    paginas: d.paginas.map(p => ({
+      id: p.id,
+      nombre: p.nombre,
+      botones: p.botones.map(b =>
+        b ? { id: b.id, nombre: b.nombre, icono: b.icono, color: b.color, tipo: b.accion.tipo, detalle: b.accion.tipo === 'volumen' ? b.accion.accion : undefined } : null,
+      ),
+    })),
+  }
+}
+
+/** Volumen y micrófono de la PC (para que los botones muestren su estado). */
+export interface EstadoAudio {
+  /** 0–100 */
+  volumen: number
+  silenciado: boolean
+  /** null = no hay micrófono */
+  microfono: { silenciado: boolean } | null
+}
+
 /**
  * Vínculo para conectarse por Wi-Fi. Se pide por el cable USB (que ya es de confianza): la PC
  * le da a la tablet una llave secreta. Por Wi-Fi, la PC manda un `reto` al azar y la tablet
@@ -144,6 +221,10 @@ export type DeAgente =
   | { tipo: 'musica'; datos: Musica }
   /** la imagen en base64; `id` es su huella, para no mandarla dos veces */
   | { tipo: 'portada'; id: string; mime: string; datos: string }
+  | { tipo: 'deck'; deck: DeckVisible }
+  /** cómo le fue a un botón que tocó el panel */
+  | { tipo: 'deckHecho'; id: string; ok: boolean; error?: string }
+  | { tipo: 'audio'; estado: EstadoAudio }
   /** el panel responde con `pong` y el mismo id; así se mide la ida y vuelta sin comparar relojes */
   | { tipo: 'ping'; id: number }
   /** lo que tardó el último ping, para que el panel lo muestre */
@@ -158,6 +239,8 @@ export type DePanel =
   | { tipo: 'vincular'; id?: string; dispositivo: string }
   /** por Wi-Fi: la firma del reto con la llave del vínculo `id` */
   | { tipo: 'respuesta'; id: string; firma: string }
+  /** tocaron un botón del deck: solo el id; la PC sabe qué hacer */
+  | { tipo: 'deck'; id: string }
 
 /** Para leer un mensaje que llegó por la red sin confiar en él a ciegas. */
 export function leerMensaje<T extends { tipo: string }>(texto: string): T | null {

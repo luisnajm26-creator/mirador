@@ -2,7 +2,7 @@
  * Datos inventados con la misma forma que los del agente, para diseñar el panel en el
  * navegador sin la PC. Cambian poco a poco (como los reales), no a saltos.
  */
-import { BANDAS, ESPECTRO, type AccionMusica, type Equipo, type Musica, type Sistema } from '../../../shared/protocolo'
+import { BANDAS, ESPECTRO, type AccionMusica, type DeckVisible, type Equipo, type EstadoAudio, type Musica, type Sistema } from '../../../shared/protocolo'
 
 const GB = 1024 ** 3
 
@@ -46,6 +46,53 @@ function dibujarPortada(colores: string[]) {
 
 let controlar: ((accion: AccionMusica, posicion?: number) => void) | null = null
 
+/** Un deck de mentira con todos los tipos de botón (sin íconos de programas: se ven los del tipo). */
+const deckDePrueba: DeckVisible = {
+  columnas: 5,
+  filas: 3,
+  paginas: [
+    {
+      id: 'principal',
+      nombre: 'Principal',
+      botones: [
+        { id: 'vol-', nombre: 'Bajar volumen', tipo: 'volumen', detalle: 'bajar' },
+        { id: 'mute', nombre: 'Silenciar', tipo: 'volumen', detalle: 'silenciar' },
+        { id: 'vol+', nombre: 'Subir volumen', tipo: 'volumen', detalle: 'subir' },
+        { id: 'mic', nombre: 'Micrófono', tipo: 'microfono', color: '#ef4d5a' },
+        { id: 'escritorio', nombre: 'Escritorio', tipo: 'atajo' },
+        { id: 'captura', nombre: 'Captura', tipo: 'atajo', color: '#8d6bff' },
+        { id: 'tareas', nombre: 'Administrador de tareas', tipo: 'atajo' },
+        { id: 'explorador', nombre: 'Explorador', tipo: 'app', color: '#f0a020' },
+        { id: 'web', nombre: 'YouTube', tipo: 'web', color: '#ef4d5a' },
+        { id: 'error', nombre: 'Este falla', tipo: 'comando', color: '#22b07d' },
+        null,
+        null,
+        null,
+        null,
+        null,
+      ],
+    },
+    { id: 'juegos', nombre: 'Juegos', botones: Array(15).fill(null) },
+  ],
+}
+
+let audio: EstadoAudio = { volumen: 40, silenciado: false, microfono: { silenciado: false } }
+let alAudio: ((a: EstadoAudio) => void) | null = null
+let alResultado: ((id: string, ok: boolean, error?: string) => void) | null = null
+
+/** Un botón del deck, cuando se usa el simulador: responde como la PC (y el volumen cambia de verdad). */
+export function simularBoton(id: string) {
+  setTimeout(() => {
+    if (id === 'error') return alResultado?.(id, false, 'Así se ve cuando algo falla')
+    if (id === 'vol+') audio = { ...audio, volumen: Math.min(100, audio.volumen + 5), silenciado: false }
+    if (id === 'vol-') audio = { ...audio, volumen: Math.max(0, audio.volumen - 5) }
+    if (id === 'mute') audio = { ...audio, silenciado: !audio.silenciado }
+    if (id === 'mic') audio = { ...audio, microfono: { silenciado: !audio.microfono?.silenciado } }
+    alAudio?.(audio)
+    alResultado?.(id, true)
+  }, 180)
+}
+
 /** Los botones de la música, cuando se usa el simulador. */
 export function simularControl(accion: AccionMusica, posicion?: number) {
   controlar?.(accion, posicion)
@@ -56,7 +103,12 @@ export function crearSimulador(
   alMusica: (m: Musica) => void,
   alPortada: (id: string, url: string) => void,
   alEspectro: (cuadro: Uint8Array) => void,
+  deck: { alDeck: (d: DeckVisible) => void; alAudio: (a: EstadoAudio) => void; alResultado: (id: string, ok: boolean, error?: string) => void },
 ) {
+  alAudio = deck.alAudio
+  alResultado = deck.alResultado
+  deck.alDeck(deckDePrueba)
+  deck.alAudio(audio)
   const cpu = caminante(24, 3, 96, 14)
   const ram = caminante(0.58, 0.4, 0.9, 0.02)
   const bajada = caminante(1.2e6, 0, 9e6, 1.4e6)
