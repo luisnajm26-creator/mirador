@@ -13,6 +13,10 @@ public sealed class Musica(Salida salida)
     GlobalSystemMediaTransportControlsSessionManager? gestor;
     GlobalSystemMediaTransportControlsSession? sesion;
     string? portadaId;
+    volatile bool sonando;
+
+    /// <summary>Si hay una canción reproduciéndose ahora (no en pausa). El espectro solo se mueve con esto.</summary>
+    public bool Sonando => sonando;
     readonly SemaphoreSlim turno = new(1, 1);
 
     public async Task IniciarAsync()
@@ -59,6 +63,7 @@ public sealed class Musica(Salida salida)
             var s = sesion;
             if (s == null)
             {
+                sonando = false;
                 salida.Enviar(new { tipo = "musica", activa = false });
                 return;
             }
@@ -69,7 +74,7 @@ public sealed class Musica(Salida salida)
             // la portada va antes que los datos, así el panel ya la tiene cuando cambia la canción
             if (conPortada) await EnviarPortadaAsync(props);
 
-            var sonando = info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
+            sonando = info.PlaybackStatus == GlobalSystemMediaTransportControlsSessionPlaybackStatus.Playing;
             var duracion = linea.EndTime - linea.StartTime;
             var posicion = linea.Position - linea.StartTime;
             // muchas apps solo avisan la posición de vez en cuando: se suma lo que pasó desde entonces

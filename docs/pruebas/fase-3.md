@@ -20,3 +20,4 @@ Antes de empezar: en la PC `npm run ayudante` (o `npm run build`), abre el agent
 | 14 | Pausa y espera | El espectro baja a cero y se queda quieto; no se traba nada |
 | 15 | Gira la tablet a vertical | La tarjeta de la canción arriba, el espectro a lo ancho y abajo espectrograma y sonoridad |
 | 16 | Administrador de tareas de Windows | «MiradorAyudante» usa poco (unos 80 MB y casi nada de CPU) |
+| 17 | Pausa la canción y juega (o abre un video sin pasar por el control de medios) | El espectro, el espectrograma y la sonoridad se quedan quietos aunque el juego suene; al darle play a la canción vuelven a moverse |

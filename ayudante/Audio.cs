@@ -10,8 +10,13 @@ namespace Mirador.Ayudante;
 /// segundo, el espectro de cada canal (64 bandas, de 30 Hz a 16 kHz en escala logarítmica, como
 /// en los espectros de música) y el nivel (RMS) de cada canal. Solo corre mientras hay un panel
 /// mirando. El audio se analiza en memoria y no se guarda ni se manda a ningún lado.
+///
+/// La captura oye TODO lo que sale por las bocinas (un juego, un video, el sonido de un aviso), no
+/// solo la música. Por eso el espectro solo se calcula mientras Windows dice que hay una canción
+/// reproduciéndose (<paramref name="hayMusica"/>); sin canción se manda silencio y las visuales se
+/// apagan aunque el juego siga sonando.
 /// </summary>
-public sealed class Audio(Salida salida)
+public sealed class Audio(Salida salida, Func<bool> hayMusica)
 {
     const int N = 2048;        // muestras por cálculo (~43 ms a 48 kHz)
     const int M = 11;          // 2^11 = 2048
@@ -126,7 +131,7 @@ public sealed class Audio(Salida salida)
                 catch { }
             }
 
-            bool hayAudio = Stopwatch.GetElapsedTime(ultimoDato).TotalMilliseconds < 300;
+            bool hayAudio = hayMusica() && Stopwatch.GetElapsedTime(ultimoDato).TotalMilliseconds < 300;
             if (hayAudio || !silencioMandado)
             {
                 lock (candado)
