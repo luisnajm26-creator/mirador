@@ -1,5 +1,6 @@
 import { Capacitor } from '@capacitor/core'
 import { PUERTO } from '../../../shared/protocolo'
+import { leerVinculo } from '../conexion/vinculo'
 import type { Platform } from './types'
 
 export type { Platform } from './types'
@@ -15,8 +16,9 @@ function crearAndroid(): Platform {
     tipo: 'android',
     nombre: modelo || 'Tablet',
     via: 'usb',
-    // con `adb reverse`, el localhost de la tablet es el de la PC
-    direcciones: () => [`ws://localhost:${PUERTO}`],
+    // primero el cable (con `adb reverse`, el localhost de la tablet es el de la PC) y luego,
+    // si ya hay vínculo, la PC por Wi-Fi en cada una de sus IPs
+    direcciones: () => [`ws://localhost:${PUERTO}`, ...(leerVinculo()?.direcciones ?? []).map(ip => `ws://${ip}:${PUERTO}`)],
     permiteSimulador: pideSimulador,
   }
 }

@@ -31,7 +31,8 @@ function encontrarAdb(): string | null {
 }
 
 export function vigilarUsb(puerto: number, alCambiar: () => void) {
-  const adb = encontrarAdb()
+  // MIRADOR_SIN_USB=1: no conecta por cable, para probar el Wi-Fi con la tablet enchufada
+  const adb = process.env.MIRADOR_SIN_USB ? null : encontrarAdb()
   let tablets: Tablet[] = []
   const modelos = new Map<string, string>()
   let reloj: ReturnType<typeof setTimeout> | undefined
@@ -45,7 +46,8 @@ export function vigilarUsb(puerto: number, alCambiar: () => void) {
       const series = salida
         .split(/\r?\n/)
         .map(l => l.trim().split('\t'))
-        .filter(([, estado]) => estado === 'device')
+        // las conectadas por adb inalámbrico («192.168.1.35:5555») no: esas deben probar el Wi-Fi de verdad
+        .filter(([serie, estado]) => estado === 'device' && !serie.includes(':'))
         .map(([serie]) => serie)
 
       const nuevas: Tablet[] = []

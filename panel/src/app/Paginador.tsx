@@ -7,7 +7,7 @@
  */
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Muelle } from '../anim/muelle'
-import { ahora } from '../anim/tiempo'
+import { ahora, marcarPaginando } from '../anim/tiempo'
 
 interface Pagina {
   id: string
@@ -36,6 +36,7 @@ export function Paginador({ paginas }: { paginas: Pagina[] }) {
   }
 
   function animar() {
+    marcarPaginando(true)
     if (animacion.current) return
     let antes = ahora()
     const paso = () => {
@@ -46,6 +47,7 @@ export function Paginador({ paginas }: { paginas: Pagina[] }) {
         muelle.current.fijar(muelle.current.destino)
         pintar()
         animacion.current = 0
+        marcarPaginando(false)
         return
       }
       pintar()
@@ -85,6 +87,7 @@ export function Paginador({ paginas }: { paginas: Pagina[] }) {
         if (Math.abs(dy) > 10 && Math.abs(dy) > Math.abs(dx)) return void (inicio = null) // era vertical
         if (Math.abs(dx) < 10) return
         arrastrando = true
+        marcarPaginando(true)
         detener()
         muelle.current.velocidad = 0
         el.setPointerCapture(e.pointerId)

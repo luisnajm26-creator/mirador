@@ -12,6 +12,7 @@ import { recibirEspectro, recibirMusica, recibirPortada, useMusica } from '../es
 import { usePanel } from '../estado/panel'
 import { forzarSimulador, type Platform } from '../platform'
 import { crearSimulador, equipoDePrueba, simularControl } from './simulador'
+import { firmar, guardarVinculo, leerVinculo } from './vinculo'
 
 let iniciada = false
 /** Manda un mensaje al agente si hay conexión (lo pone `conectar`). */
@@ -58,8 +59,8 @@ export function iniciarConexion(platform: Platform) {
   if (iniciada) return
   iniciada = true
 
-  const direcciones = platform.direcciones()
-  let intento = 0
+  // las direcciones se vuelven a pedir en cada ronda: el vínculo del Wi-Fi puede llegar después
+  let ronda: string[] = []
   let espera = 1000
   let pararSimulador: (() => void) | null = null
 
@@ -70,21 +71,36 @@ export function iniciarConexion(platform: Platform) {
     pararSimulador = crearSimulador(guardarSistema, recibirMusica, recibirPortada, recibirEspectro)
   }
 
+  /** Prueba la siguiente dirección; al terminar la ronda (USB y luego Wi-Fi), espera un poco. */
+  function siguiente() {
+    if (ronda.length > 0) return void setTimeout(conectar, 150)
+    setTimeout(conectar, espera)
+    espera = Math.min(4000, espera * 1.6)
+  }
+
   function conectar() {
-    const url = direcciones[intento++ % direcciones.length]
+    if (ronda.length === 0) ronda = platform.direcciones()
+    const url = ronda.shift()!
+    // localhost = esta PC (USB con adb reverse, o el navegador); cualquier otra = Wi-Fi
+    const local = /^ws:\/\/(localhost|127\.0\.0\.1)[:/]/.test(url)
+    const via = local ? platform.via : 'wifi'
     let ws: WebSocket
     try {
       ws = new WebSocket(url)
     } catch {
-      setTimeout(conectar, espera)
+      siguiente()
       return
     }
     const enviar = (m: DePanel) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify(m))
     // el espectro llega en binario: como ArrayBuffer se lee directo, sin convertir
     ws.binaryType = 'arraybuffer'
+    // una IP que no responde puede tardar mucho en dar error: a los 3 s se pasa a la siguiente
+    const plazo = setTimeout(() => ws.readyState === WebSocket.CONNECTING && ws.close(), 3000)
 
     ws.onopen = () => {
+      clearTimeout(plazo)
       espera = 1000
+      ronda = []
       enviarAlAgente = enviar
       enviar({ tipo: 'hola', protocolo: PROTOCOLO, version: __MIRADOR_VERSION__, dispositivo: platform.nombre })
     }
@@ -105,7 +121,19 @@ export function iniciarConexion(platform: Platform) {
             pararSimulador = null
             vaciarHistorial()
           }
-          usePanel.setState({ conexion: 'conectada', equipo: m.equipo })
+          usePanel.setState({ conexion: 'conectada', equipo: m.equipo, via })
+          // por el cable, la tablet pide (o renueva) su vínculo para cuando no haya cable
+          if (via === 'usb' && platform.tipo === 'android') enviar({ tipo: 'vincular', id: leerVinculo()?.id, dispositivo: platform.nombre })
+          break
+        case 'reto': {
+          // por Wi-Fi: hay que firmar el reto para entrar
+          const v = leerVinculo()
+          if (v) void firmar(v, m.reto).then(firma => enviar({ tipo: 'respuesta', id: v.id, firma }))
+          break
+        }
+        case 'vinculo':
+          guardarVinculo(m.vinculo)
+          usePanel.setState({ vinculo: m.vinculo.direcciones })
           break
         case 'sistema':
           guardarSistema(m.datos)
@@ -125,10 +153,10 @@ export function iniciarConexion(platform: Platform) {
       }
     }
     ws.onclose = () => {
+      clearTimeout(plazo)
       if (enviarAlAgente === enviar) enviarAlAgente = null
       if (usePanel.getState().conexion === 'conectada') usePanel.setState({ conexion: 'buscando', latencia: null })
-      setTimeout(conectar, espera)
-      espera = Math.min(4000, espera * 1.6)
+      siguiente()
     }
   }
 

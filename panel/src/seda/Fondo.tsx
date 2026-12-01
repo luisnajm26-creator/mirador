@@ -1,13 +1,18 @@
 /**
- * La tela del fondo: un shader WebGL con pliegues que se mueven despacio y una luz que les
- * saca brillo. Se dibuja a un tercio de la resolución y el navegador la estira (la tela es
- * suave, no se nota) para que cueste poco a 120 Hz. Si no hay WebGL, queda un degradado.
+ * La tela del fondo.
+ *
+ * Primera versión: un shader WebGL dibujando la tela 120 veces por segundo. Medido en la tablet
+ * (Huawei, WebView 114): solo por tener ese lienzo WebGL a pantalla completa cambiando sin parar,
+ * cada cuadro tardaba 20 ms en vez de 13, y el panel se sentía trabado.
+ *
+ * Ahora el shader solo pinta «fotos» de la tela, de vez en cuando, en dos capas. El movimiento lo
+ * hace CSS: las dos capas se desplazan y agrandan muy despacio, y la de arriba se funde con la de
+ * abajo (solo transform y opacity: lo hace el compositor casi gratis). Cada vez que una capa queda
+ * invisible se vuelve a pintar con la tela más adelante, así el dibujo nunca se repite.
+ * El tinte de la portada es una capa de color encima, que entra y sale suave.
  */
 import { useEffect, useRef } from 'react'
-import { Muelle } from '../anim/muelle'
-import { ahora } from '../anim/tiempo'
 import { useMusica } from '../estado/musica'
-import { hexToRgb } from '../lib/color'
 
 const VERTICES = `
 attribute vec2 p;
@@ -48,7 +53,6 @@ void main() {
 
   vec3 color = mix(uSombra, uBase, smoothstep(0.3, 1.0, difusa));
   color += uBrillo * brillo * 0.5;
-  // más luz arriba a la izquierda, un poco menos en la esquina contraria
   color *= mix(0.95, 1.03, smoothstep(1.5, 0.0, length(uv - vec2(0.25, 0.9))));
   // un poco de ruido para que el degradado no haga escalones
   float r = fract(sin(dot(gl_FragCoord.xy, vec2(12.9898, 78.233))) * 43758.5453);
@@ -62,8 +66,12 @@ const COLORES = {
   noche: { sombra: [0.035, 0.04, 0.055], base: [0.16, 0.18, 0.22], brillo: [0.32, 0.37, 0.48] },
 }
 
-/** Qué fracción de la resolución se dibuja. */
-const ESCALA = 0.34
+/** Qué fracción de la resolución se pinta (la tela es suave y además se estira con CSS). */
+const ESCALA = 0.3
+/** Lo que dura un fundido completo de la capa de arriba (entrar y salir), en ms. Igual que en CSS. */
+const RESPIRO_MS = 28_000
+/** Cuánto avanza la tela entre una foto y la siguiente (en segundos del shader). */
+const PASO_TELA = 9
 
 function compilar(gl: WebGLRenderingContext, tipo: number, fuente: string) {
   const s = gl.createShader(tipo)!
@@ -73,104 +81,121 @@ function compilar(gl: WebGLRenderingContext, tipo: number, fuente: string) {
   return s
 }
 
+/** Prepara el shader en un lienzo aparte (que no se ve) y devuelve una función para pintar una foto. */
+function crearPintor() {
+  const lienzo = document.createElement('canvas')
+  const gl = lienzo.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: true })
+  if (!gl) return null
+  const programa = gl.createProgram()!
+  gl.attachShader(programa, compilar(gl, gl.VERTEX_SHADER, VERTICES))
+  gl.attachShader(programa, compilar(gl, gl.FRAGMENT_SHADER, PIXELES))
+  gl.linkProgram(programa)
+  gl.useProgram(programa)
+  // un triángulo que cubre toda la pantalla
+  gl.bindBuffer(gl.ARRAY_BUFFER, gl.createBuffer())
+  gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
+  const p = gl.getAttribLocation(programa, 'p')
+  gl.enableVertexAttribArray(p)
+  gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0)
+  const u = (n: string) => gl.getUniformLocation(programa, n)
+
+  /** Pinta la tela en el momento `t` y la copia al lienzo `destino` (2D). */
+  return (destino: HTMLCanvasElement, t: number, noche: boolean) => {
+    const w = Math.max(1, Math.round(innerWidth * devicePixelRatio * ESCALA))
+    const h = Math.max(1, Math.round(innerHeight * devicePixelRatio * ESCALA))
+    lienzo.width = destino.width = w
+    lienzo.height = destino.height = h
+    gl.viewport(0, 0, w, h)
+    const c = noche ? COLORES.noche : COLORES.perla
+    gl.uniform2f(u('uRes'), w, h)
+    gl.uniform1f(u('uT'), t)
+    gl.uniform3fv(u('uSombra'), c.sombra)
+    gl.uniform3fv(u('uBase'), c.base)
+    gl.uniform3fv(u('uBrillo'), c.brillo)
+    gl.drawArrays(gl.TRIANGLES, 0, 3)
+    destino.getContext('2d')!.drawImage(lienzo, 0, 0)
+  }
+}
+
 export function Fondo() {
-  const lienzo = useRef<HTMLCanvasElement>(null)
+  const abajo = useRef<HTMLCanvasElement>(null)
+  const arriba = useRef<HTMLCanvasElement>(null)
+  const tinte = useRef<HTMLDivElement>(null)
 
+  // las dos fotos de la tela y su renovación
   useEffect(() => {
-    const canvas = lienzo.current!
-    const gl = canvas.getContext('webgl', { antialias: false, alpha: false, preserveDrawingBuffer: false })
-    if (!gl) return // queda el degradado de CSS
-
-    let programa: WebGLProgram
+    let pintar: ReturnType<typeof crearPintor> = null
     try {
-      programa = gl.createProgram()!
-      gl.attachShader(programa, compilar(gl, gl.VERTEX_SHADER, VERTICES))
-      gl.attachShader(programa, compilar(gl, gl.FRAGMENT_SHADER, PIXELES))
-      gl.linkProgram(programa)
-      gl.useProgram(programa)
+      pintar = crearPintor()
     } catch (e) {
       console.warn('Fondo sin WebGL:', e)
-      return
     }
-
-    // un triángulo que cubre toda la pantalla
-    const buffer = gl.createBuffer()
-    gl.bindBuffer(gl.ARRAY_BUFFER, buffer)
-    gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW)
-    const p = gl.getAttribLocation(programa, 'p')
-    gl.enableVertexAttribArray(p)
-    gl.vertexAttribPointer(p, 2, gl.FLOAT, false, 0, 0)
-
-    const uRes = gl.getUniformLocation(programa, 'uRes')
-    const uT = gl.getUniformLocation(programa, 'uT')
-    const uSombra = gl.getUniformLocation(programa, 'uSombra')
-    const uBase = gl.getUniformLocation(programa, 'uBase')
-    const uBrillo = gl.getUniformLocation(programa, 'uBrillo')
-
+    if (!pintar) return // queda el degradado de CSS
     const oscuro = matchMedia('(prefers-color-scheme: dark)')
-    // Mientras suena música con portada, la tela se tiñe de sus colores. El tinte entra y sale
-    // despacio (un muelle de 0 a 1), y los colores de la portada se cruzan suave al cambiar.
-    const tinte = new Muelle(0, 0, 6, 5)
-    const colorTinte = { principal: [0.5, 0.5, 0.5], oscuro: [0.2, 0.2, 0.2], claro: [0.9, 0.9, 0.9] }
-    const mezclar = (a: number[], b: number[], f: number) => a.map((v, i) => v + (b[i] - v) * f)
-    const ponerColores = (dt: number) => {
-      const { paleta, musica } = useMusica.getState()
-      tinte.destino = paleta && musica.activa && musica.estado === 'reproduciendo' ? 1 : 0
-      tinte.avanzar(dt)
-      if (paleta) {
-        const f = 1 - Math.exp(-dt / 900)
-        colorTinte.principal = mezclar(colorTinte.principal, hexToRgb(paleta.principal), f)
-        colorTinte.oscuro = mezclar(colorTinte.oscuro, hexToRgb(paleta.oscuro), f)
-        colorTinte.claro = mezclar(colorTinte.claro, hexToRgb(paleta.claro), f)
-      }
-      const k = Math.max(0, Math.min(1, tinte.valor))
-      const c = oscuro.matches ? COLORES.noche : COLORES.perla
-      if (oscuro.matches) {
-        gl.uniform3fv(uSombra, mezclar(c.sombra, colorTinte.oscuro, 0.45 * k))
-        gl.uniform3fv(uBase, mezclar(c.base, colorTinte.principal, 0.28 * k))
-        gl.uniform3fv(uBrillo, mezclar(c.brillo, colorTinte.claro, 0.3 * k))
-      } else {
-        gl.uniform3fv(uSombra, mezclar(c.sombra, colorTinte.principal, 0.3 * k))
-        gl.uniform3fv(uBase, mezclar(c.base, colorTinte.claro, 0.35 * k))
-        gl.uniform3fv(uBrillo, c.brillo)
-      }
-    }
-    ponerColores(0)
-
-    const medir = () => {
-      const w = Math.max(1, Math.round(innerWidth * devicePixelRatio * ESCALA))
-      const h = Math.max(1, Math.round(innerHeight * devicePixelRatio * ESCALA))
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w
-        canvas.height = h
-        gl.viewport(0, 0, w, h)
-        gl.uniform2f(uRes, w, h)
-      }
-    }
-
-    let cuadro = 0
     // arranca en un punto con forma bonita, no en t = 0
-    const inicio = ahora() - 40_000
-    let antes = ahora()
-    const dibujar = () => {
-      medir()
-      const t = ahora()
-      ponerColores(t - antes)
-      antes = t
-      gl.uniform1f(uT, (t - inicio) / 1000)
-      gl.drawArrays(gl.TRIANGLES, 0, 3)
-      cuadro = requestAnimationFrame(dibujar)
+    let t = 40
+    const pintarAmbas = () => {
+      pintar!(abajo.current!, t, oscuro.matches)
+      pintar!(arriba.current!, t + PASO_TELA, oscuro.matches)
     }
-    cuadro = requestAnimationFrame(dibujar)
-    // cuando aparece la tela, el degradado de CSS que estaba detrás se desvanece
-    canvas.classList.add('listo')
+    pintarAmbas()
+    abajo.current!.parentElement!.classList.add('listo')
 
-    return () => cancelAnimationFrame(cuadro)
+    // la capa de arriba "respira" (CSS: aparece y desaparece cada RESPIRO_MS). Cuando está
+    // invisible se repinta ella; cuando está entera (tapa la de abajo), se repinta la de abajo.
+    // Así ningún cambio se ve de golpe.
+    let siguienteArriba = true
+    const renovar = () => {
+      const animacion = arriba.current?.getAnimations().find(a => (a as CSSAnimation).animationName === 'respirar')
+      const fase = animacion ? ((Number(animacion.currentTime) || 0) % RESPIRO_MS) / RESPIRO_MS : 0
+      // 0 (o 1) = arriba invisible; 0.5 = arriba entera
+      const arribaInvisible = fase < 0.15 || fase > 0.85
+      const arribaEntera = fase > 0.35 && fase < 0.65
+      t += PASO_TELA
+      if (siguienteArriba && arribaInvisible) {
+        pintar!(arriba.current!, t, oscuro.matches)
+        siguienteArriba = false
+      } else if (!siguienteArriba && arribaEntera) {
+        pintar!(abajo.current!, t, oscuro.matches)
+        siguienteArriba = true
+      } else t -= PASO_TELA
+    }
+    const reloj = setInterval(renovar, 2000)
+    // al cambiar entre claro y oscuro, las dos de una vez (ahí sí se nota, pero es una vez)
+    oscuro.addEventListener('change', pintarAmbas)
+    // si cambia el tamaño (girar la tablet), se repintan a la medida nueva
+    let espera: ReturnType<typeof setTimeout>
+    const alGirar = () => {
+      clearTimeout(espera)
+      espera = setTimeout(pintarAmbas, 200)
+    }
+    addEventListener('resize', alGirar)
+    return () => {
+      clearInterval(reloj)
+      oscuro.removeEventListener('change', pintarAmbas)
+      removeEventListener('resize', alGirar)
+    }
+  }, [])
+
+  // el tinte de la portada: solo mientras suena (la transición la hace CSS)
+  useEffect(() => {
+    const aplicar = ({ paleta, musica }: ReturnType<typeof useMusica.getState>) => {
+      const el = tinte.current
+      if (!el) return
+      const sonando = !!paleta && musica.activa && musica.estado === 'reproduciendo'
+      if (paleta) el.style.setProperty('--tinte', paleta.principal)
+      el.classList.toggle('activo', sonando)
+    }
+    // también al abrir (si ya sonaba algo), no solo cuando cambia
+    aplicar(useMusica.getState())
+    return useMusica.subscribe(aplicar)
   }, [])
 
   return (
     <div className="fondo" aria-hidden="true">
-      <canvas ref={lienzo} />
+      <canvas ref={abajo} className="fondo-capa fondo-abajo" />
+      <canvas ref={arriba} className="fondo-capa fondo-arriba" />
+      <div ref={tinte} className="fondo-tinte" />
     </div>
   )
 }

@@ -6,10 +6,11 @@ export function Arriba() {
   const conexion = usePanel(s => s.conexion)
   const latencia = usePanel(s => s.latencia)
   const equipo = usePanel(s => s.equipo)
+  const via = usePanel(s => s.via)
 
   const texto =
     conexion === 'conectada'
-      ? `${platform.via === 'usb' ? 'USB' : 'Navegador'}${latencia !== null ? ` · ${latencia} ms` : ''}`
+      ? `${{ usb: 'USB', wifi: 'Wi-Fi', navegador: 'Navegador' }[via ?? platform.via]}${latencia !== null ? ` · ${latencia} ms` : ''}`
       : conexion === 'simulador'
         ? 'Simulador'
         : equipo

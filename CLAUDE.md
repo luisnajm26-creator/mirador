@@ -2,14 +2,14 @@
 
 Panel para la tablet: monitoreo de la PC, música, deck de botones, notificaciones y, después, una sección para Claude y otras IAs. Un **agente** en la PC (Electron, en la bandeja) le manda datos a un **panel** (React + Vite, empaquetado con Capacitor para Android) por WebSocket. Se hizo con ayuda de Claude: el autor define la idea, el diseño y las pruebas. Este archivo es el mapa del proyecto.
 
-El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase 0** (pruebas de que se puede, `docs/decisiones.md`), **fase 1** (esqueleto, diseño *Seda*, USB), **fase 2** (temperaturas, GPU y gráficas en primer plano) y **fase 3** (música: canción, portada, controles, espectro, espectrograma, sonoridad). Lo siguiente: 4 (deck), 5 (notificaciones), 6 (Wi-Fi con vínculo cifrado), 7 (IA). Pendiente opcional: letras sincronizadas.
+El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase 0** (pruebas de que se puede, `docs/decisiones.md`), **fase 1** (esqueleto, diseño *Seda*, USB), **fase 2** (temperaturas, GPU y gráficas en primer plano) y **fase 3** (música: canción, portada, controles, espectro, espectrograma, sonoridad). Adelantado de la fase 6: **Wi-Fi con vínculo por cable y firma** (falta cifrar los mensajes y vincular sin cable). Lo siguiente: 4 (deck), 5 (notificaciones), 6 (cifrado y vínculo por código/QR), 7 (IA). Pendiente opcional: letras sincronizadas.
 
 ## Reglas
 
 - **Español** en respuestas, comentarios y commits. Los comentarios explican el porqué.
 - **Sin servicios de Google**: la tablet es una Huawei MatePad 11.5 (BTK-W09, Android 12, WebView de Huawei **114**). Nada de Firebase, Play Services, etc. Antes de usar una API reciente de JS o CSS, revisar que exista en Chrome 114 (polyfills en `panel/src/lib/polyfills.ts`).
 - **Fluidez**: animaciones que dependen del tiempo (`anim/tiempo.ts`), y en cada cuadro solo `transform`/`opacity`. Nada aparece ni desaparece de golpe.
-- **Seguridad**: el agente escucha solo en `127.0.0.1` y revisa el `Origin` de cada WebSocket. El panel nunca manda comandos libres: en la fase 4 mandará acciones por id y el agente solo ejecuta las de su lista.
+- **Seguridad**: el agente escucha en la red, pero desde fuera de la PC solo acepta la app de la tablet (`Origin: http://localhost`) y, antes de darle nada, le exige firmar un reto con la llave de su vínculo (`agente/vinculos.ts`). El vínculo solo se entrega por USB. El HTTP (el panel para el navegador) solo responde a la propia PC. Revisa el `Origin` de cada WebSocket. El panel nunca manda comandos libres: en la fase 4 mandará acciones por id y el agente solo ejecuta las de su lista.
 - El diseño se **inspira** en el fondo Cosmo Media Player (cosmolabs-kr/Wallpaper), que no tiene licencia: no se copia nada de su código ni de sus imágenes.
 - Repo público (cuando se publique la versión 1) `luisnajm26-creator/mirador`, MIT, con correo noreply. Commits con la línea `Co-Authored-By` de Claude.
 
@@ -26,6 +26,10 @@ El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase
 | `npm run iconos` | Regenera los íconos (bandeja, Android, favicon) desde `resources/*.svg` |
 | `npx electron scripts/capturas.mjs` | Capturas del panel a tamaño de la tablet (horizontal y vertical, ambas páginas). Variables: `URL`, `CARPETA`, `ESPERA_MS`, `TEMA=light\|dark` |
 
+| `powershell -File scripts\medir-fluidez.ps1 [-Serie <adb>]` | Fluidez en la tablet con `gfxinfo`: quieta 5 s y deslizando |
+| `node scripts/cdp.mjs "<js>"` | Ejecuta JavaScript en el panel de la tablet (antes: `adb forward tcp:9240 localabstract:webview_devtools_remote_<pid>`). Sirve para quitar piezas y medir qué pesa |
+| `scripts\firewall-wifi.ps1 -Programa <exe>` | Como administrador: deja entrar a la tablet por Wi-Fi (solo puerto 47200, solo red local) |
+
 `postinstall` copia las letras (Nunito y Outfit, OFL) a `panel/public/fonts/` y baja el binario de Electron.
 
 ## Mapa del código
@@ -33,7 +37,8 @@ El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase
 ```
 shared/protocolo.ts     mensajes agente ↔ panel (DeAgente, DePanel), PUERTO 47200, PROTOCOLO
 shared/csp.ts           CSP del panel (connect-src: solo el agente)
-agente/                 main.ts (bandeja, ciclo de 1 s), servidor.ts (HTTP + WebSocket, orígenes),
+agente/                 main.ts (bandeja, ciclo de 1 s), servidor.ts (HTTP + WebSocket, orígenes, reto del Wi-Fi),
+                        vinculos.ts (llaves de las tablets vinculadas, firma HMAC),
                         datos.ts (CPU/RAM con os, red con netstat -e, discos con systeminformation),
                         usb.ts (adb reverse automático), sensores.ts (tubería con el programa de sensores,
                         lo abre sin administrador o corre la tarea), tarea-sensores.ps1 (crea/quita la tarea)
@@ -45,7 +50,8 @@ sensores/               programa en C# con LibreHardwareMonitorLib: Program.cs (
 panel/index.html        pantalla de inicio (dentro del HTML para verse al instante)
 panel/src/
   app/                  App, Paginador (muelle + arrastre), Arriba (píldora de conexión), Buscando, inicio.ts
-  conexion/             cliente.ts (reconexión, ping/pong), simulador.ts
+  conexion/             cliente.ts (prueba USB y luego Wi-Fi, 3 s por dirección; reto, ping/pong), simulador.ts,
+                        vinculo.ts (el vínculo guardado y la firma con WebCrypto)
   estado/               panel.ts (zustand), historial.ts (series, fuera de React; cada una con su periodo),
                         musica.ts (canción y portada en zustand; espectro y sonoridad fuera de React)
   musica/               AhoraSuena (portada, vinilo, avance, controles), Visuales (espectro, espectrograma,
@@ -71,6 +77,9 @@ docs/pruebas/           listas de pruebas para el autor
 - **`scripts/capturas.mjs`**: la URL no puede ir como argumento (Chromium la toma y Electron se cierra sin aviso) y hay que apagar `CalculateNativeWinOcclusion` o `capturePage` falla con `UnknownVizError`.
 - **Cifras**: cada dígito recorta con `clip-path: inset(0 -30%)`, no con `overflow: hidden` (cortaba los lados del «0»).
 - **Sensores**: sin administrador LibreHardwareMonitor da 0 (no null) en la CPU; `Lectura.cs` lo trata como «sin dato». «Fullscreen FPS» cuenta también un fondo animado: se muestra solo con la GPU > 15 %. Con el programa de sensores corriendo, `dotnet publish` puede no poder reemplazar el .exe: cerrar el agente antes.
+- **La tela del fondo no se redibuja cada cuadro**: un lienzo WebGL a pantalla completa cambiando sin parar le costaba ~7 ms por cuadro a la WebView de Huawei. El shader pinta dos fotos de vez en cuando y CSS las mueve (`Fondo.tsx`). Todo lo que se redibuja solo debe pausarse con `estaPaginando()` mientras se pasa de página.
+- **Medir con poca batería engaña**: Huawei ajusta el rendimiento y `gfxinfo` da números muy distintos entre pasadas. Medir con la tablet cargada y repetir.
+- **Firewall de Windows**: si la ventana de permiso se cierra sin aceptar (o la red es «Pública»), Windows crea reglas que BLOQUEAN a ese electron.exe; la tablet no entra por Wi-Fi aunque todo lo demás esté bien. Revisar con `Get-NetFirewallApplicationFilter` y usar `scripts/firewall-wifi.ps1`.
 - **Con las temperaturas completas activas**, la tarea «Mirador Sensores» corre con administrador y tiene tomado `dist-sensores/`: `npm run build` falla al copiarlo. Si `sensores/` no cambió, compilar lo demás por separado; si cambió, «Quitar las temperaturas completas» en la bandeja, compilar y volver a activar.
 - **Canvas que se corre sobre sí mismo** (espectrograma): `drawImage(canvas, -x, 0)` con el modo normal acumula transparencia; usar `globalCompositeOperation = 'copy'`.
 - **`adb shell input swipe` usa píxeles físicos** (2200 de ancho en la MatePad), no los CSS del panel (1173).

@@ -15,6 +15,18 @@ export function estaCongelado() {
   return congelado
 }
 
+/**
+ * Mientras se pasa de página, lo que se redibuja solo (la tela del fondo, las gráficas, el
+ * espectro) se detiene un momento: así toda la potencia va al deslizamiento, que es lo que se
+ * nota. Medido en la tablet: dibujar todo a la vez dejaba el 90 % de los cuadros en 13–16 ms,
+ * el doble de lo que cabe a 120 Hz.
+ */
+let paginando = false
+export const estaPaginando = () => paginando
+export function marcarPaginando(si: boolean) {
+  paginando = si
+}
+
 function congelar(si: boolean) {
   congelado = si
   horaCongelada = performance.now()

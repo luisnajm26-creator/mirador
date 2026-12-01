@@ -12,7 +12,7 @@
  */
 import { useEffect, useRef } from 'react'
 import { Muelle } from '../anim/muelle'
-import { ahora, estaCongelado } from '../anim/tiempo'
+import { ahora, estaCongelado, estaPaginando } from '../anim/tiempo'
 import { LARGO, type Serie } from '../estado/historial'
 
 interface Linea {
@@ -67,6 +67,8 @@ export function Grafica(props: Propiedades) {
       cuadro = requestAnimationFrame(dibujar)
       const t = ahora()
       if (estaCongelado() && t === antes && canvas.width > 0) return
+      // a 60 por segundo basta (se desliza despacio), y quieta mientras se pasa de página
+      if ((t - antes < 15 && canvas.width > 0) || estaPaginando()) return
       const dt = t - antes
       antes = t
       const { lineas, segundos = 60, tope: topeFijo, topeMinimo = 1, topeMaximo = Infinity, etiqueta } = config.current

@@ -1,12 +1,16 @@
+import { usePanel } from '../estado/panel'
 import { platform } from '../platform'
 import { Tarjeta } from '../seda/Tarjeta'
 
 /** Mientras no ha llegado ningún dato: qué hacer para conectar la tablet. */
 export function Buscando({ saliendo }: { saliendo: boolean }) {
+  const vinculo = usePanel(s => s.vinculo)
   const pasos =
-    platform.tipo === 'android'
-      ? ['Abre Mirador en la PC (queda en la bandeja).', 'Conecta la tablet por USB con la depuración USB activada.']
-      : ['Abre el agente en la PC: npm run agente', 'Esta página se conecta sola en cuanto lo encuentre.']
+    platform.tipo !== 'android'
+      ? ['Abre el agente en la PC: npm run agente', 'Esta página se conecta sola en cuanto lo encuentre.']
+      : vinculo
+        ? ['Abre Mirador en la PC (queda en la bandeja).', `Busco tu PC por Wi-Fi (${vinculo.join(', ')}) y por USB.`]
+        : ['Abre Mirador en la PC (queda en la bandeja).', 'Conecta la tablet por USB con la depuración USB activada. Una vez conectada, queda vinculada y después funciona también por Wi-Fi.']
 
   return (
     <div className={`buscando ${saliendo ? 'saliendo' : ''}`}>

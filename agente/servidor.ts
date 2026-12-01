@@ -1,11 +1,15 @@
 /**
- * Servidor del agente en el puerto 47200, solo en 127.0.0.1 (nadie de la red puede entrar).
- * - WebSocket: los paneles se conectan aquí. La tablet llega por USB gracias a `adb reverse`,
- *   que hace que su «localhost:47200» sea el de la PC.
- * - HTTP: sirve el panel compilado (dist/) para verlo también en el navegador de la PC.
+ * Servidor del agente en el puerto 47200.
+ * - WebSocket: los paneles se conectan aquí.
+ *   · Por USB: `adb reverse` hace que el «localhost:47200» de la tablet sea el de la PC. Es de
+ *     confianza (hace falta el cable y la depuración USB), y por ahí la tablet pide su vínculo.
+ *   · Por Wi-Fi: desde la red local. Antes de ver nada, la tablet tiene que firmar un reto con la
+ *     llave de su vínculo (ver vinculos.ts). Sin firma, no recibe datos ni puede mandar controles.
+ * - HTTP: sirve el panel compilado (dist/) solo a esta misma PC, para verlo en su navegador.
  *
- * El Wi-Fi llega en la fase 6, con vínculo por código y mensajes cifrados.
+ * Pendiente (fase 6): cifrar los mensajes del Wi-Fi y vincular sin cable (código o QR).
  */
+import crypto from 'node:crypto'
 import fs from 'node:fs'
 import http from 'node:http'
 import path from 'node:path'
@@ -23,10 +27,11 @@ import {
   type Musica,
   type Sistema,
 } from '../shared/protocolo.js'
+import { direccionesLocales, type iniciarVinculos } from './vinculos.js'
 
 export interface Panel {
   dispositivo: string
-  via: 'usb' | 'navegador'
+  via: 'usb' | 'navegador' | 'wifi'
   /** ida y vuelta del último ping, en ms */
   latencia: number | null
 }
@@ -46,6 +51,9 @@ const ORIGENES = new Set([
   `http://127.0.0.1:${PUERTO}`,
 ])
 
+/** ¿Viene de esta misma PC? (USB con adb reverse, o el navegador de la PC) */
+const esLocal = (ip: string | undefined) => !!ip && (ip === '127.0.0.1' || ip === '::1' || ip === '::ffff:127.0.0.1')
+
 const TIPOS: Record<string, string> = {
   '.html': 'text/html; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8',
@@ -58,6 +66,11 @@ const TIPOS: Record<string, string> = {
 }
 
 function servirArchivo(carpeta: string, pedido: http.IncomingMessage, respuesta: http.ServerResponse) {
+  // el panel por HTTP solo para esta PC: desde la red no se sirve nada
+  if (!esLocal(pedido.socket.remoteAddress)) {
+    respuesta.writeHead(403).end()
+    return
+  }
   const ruta = decodeURIComponent(new URL(pedido.url ?? '/', 'http://x').pathname)
   const archivo = path.resolve(carpeta, '.' + (ruta === '/' ? '/index.html' : ruta))
   // nada fuera de dist/ (por ejemplo «/../package.json»)
@@ -74,25 +87,39 @@ function servirArchivo(carpeta: string, pedido: http.IncomingMessage, respuesta:
   fs.createReadStream(archivo).pipe(respuesta)
 }
 
+/** Si una IP falla la firma muchas veces, se le cierra la puerta un rato (igual que en Mitzi). */
+const FALLOS_MAXIMOS = 10
+const BLOQUEO_MS = 10 * 60_000
+
 export function iniciarServidor(opciones: {
   carpetaPanel: string
   version: string
   equipo: Equipo
+  vinculos: ReturnType<typeof iniciarVinculos>
   alCambiar: () => void
   /** un panel pidió un control de música (ya validado: solo acciones de la lista) */
   alControlarMusica: (accion: AccionMusica, posicion?: number) => void
 }) {
   const carpeta = path.resolve(opciones.carpetaPanel)
+  // solo los paneles ya aceptados (por USB, el navegador de la PC, o Wi-Fi con firma correcta)
   const paneles = new Map<WebSocket, Panel>()
-  // lo último de la música: se le manda a cada panel que se conecta
+  // lo último de la música: se le manda a cada panel que entra
   let musica: Musica = { activa: false }
   let portada: Extract<DeAgente, { tipo: 'portada' }> | null = null
+  const fallos = new Map<string, { cuantos: number; hasta: number }>()
 
   const servidor = http.createServer((pedido, respuesta) => servirArchivo(carpeta, pedido, respuesta))
   const wss = new WebSocketServer({
     server: servidor,
     maxPayload: 64 * 1024,
-    verifyClient: ({ origin }: { origin?: string }) => !origin || ORIGENES.has(origin),
+    verifyClient: ({ origin, req }: { origin?: string; req: http.IncomingMessage }) => {
+      const ip = req.socket.remoteAddress ?? ''
+      const f = fallos.get(ip)
+      if (f && f.cuantos >= FALLOS_MAXIMOS && Date.now() < f.hasta) return false
+      // desde la red, solo la app de la tablet (el navegador de otra PC no tiene nada que hacer aquí)
+      if (!esLocal(ip)) return origin === ORIGEN_APP
+      return !origin || ORIGENES.has(origin)
+    },
   })
 
   const enviar = (ws: WebSocket, m: DeAgente) => {
@@ -100,22 +127,40 @@ export function iniciarServidor(opciones: {
   }
 
   wss.on('connection', (ws, pedido) => {
+    const ip = pedido.socket.remoteAddress ?? ''
+    const local = esLocal(ip)
     const panel: Panel = {
       dispositivo: 'Panel',
-      via: pedido.headers.origin === ORIGEN_APP ? 'usb' : 'navegador',
+      via: !local ? 'wifi' : pedido.headers.origin === ORIGEN_APP ? 'usb' : 'navegador',
       latencia: null,
     }
-    paneles.set(ws, panel)
-    opciones.alCambiar()
-    enviar(ws, { tipo: 'hola', protocolo: PROTOCOLO, version: opciones.version, equipo: opciones.equipo })
-    if (portada) enviar(ws, portada)
-    enviar(ws, { tipo: 'musica', datos: musica })
+    let aceptado = false
+
+    /** Desde aquí recibe datos y puede mandar controles. */
+    const aceptar = () => {
+      aceptado = true
+      paneles.set(ws, panel)
+      opciones.alCambiar()
+      enviar(ws, { tipo: 'hola', protocolo: PROTOCOLO, version: opciones.version, equipo: opciones.equipo })
+      if (portada) enviar(ws, portada)
+      enviar(ws, { tipo: 'musica', datos: musica })
+    }
+
+    // por Wi-Fi: primero el reto; si en 5 s no llega una firma correcta, se cierra
+    const reto = crypto.randomBytes(32).toString('base64')
+    let plazo: ReturnType<typeof setTimeout> | undefined
+    if (local) aceptar()
+    else {
+      enviar(ws, { tipo: 'reto', reto })
+      plazo = setTimeout(() => ws.close(4001, 'sin firma'), 5000)
+    }
 
     // ping cada 3 s: mide la ida y vuelta, y si no contesta en 10 s se da por perdido
     let ultimoPong = Date.now()
     const pings = new Map<number, number>()
     let siguiente = 1
     const latido = setInterval(() => {
+      if (!aceptado) return
       if (Date.now() - ultimoPong > 10_000) return ws.terminate()
       const id = siguiente++
       pings.set(id, performance.now())
@@ -126,6 +171,26 @@ export function iniciarServidor(opciones: {
       if (binario) return
       const m = leerMensaje<DePanel>(datos.toString())
       if (!m) return
+
+      if (!aceptado) {
+        // antes de entrar, lo único que se escucha es la firma
+        if (m.tipo !== 'respuesta') return
+        const vinculo = opciones.vinculos.comprobar(String(m.id), reto, String(m.firma))
+        if (!vinculo) {
+          const f = fallos.get(ip) ?? { cuantos: 0, hasta: 0 }
+          f.cuantos++
+          f.hasta = Date.now() + BLOQUEO_MS
+          fallos.set(ip, f)
+          ws.close(4003, 'firma incorrecta')
+          return
+        }
+        clearTimeout(plazo)
+        fallos.delete(ip)
+        panel.dispositivo = vinculo.nombre
+        aceptar()
+        return
+      }
+
       if (m.tipo === 'hola') {
         panel.dispositivo = String(m.dispositivo).slice(0, 60)
         if (m.protocolo !== PROTOCOLO) console.warn(`Panel con otro protocolo (${m.protocolo}); este agente usa ${PROTOCOLO}`)
@@ -143,10 +208,20 @@ export function iniciarServidor(opciones: {
         if (!(ACCIONES_MUSICA as readonly string[]).includes(m.accion)) return
         const posicion = typeof m.posicion === 'number' && Number.isFinite(m.posicion) && m.posicion >= 0 ? m.posicion : undefined
         opciones.alControlarMusica(m.accion, posicion)
+      } else if (m.tipo === 'vincular') {
+        // el vínculo solo se da por el cable (la app de la tablet por USB), nunca por la red
+        if (panel.via !== 'usb') return
+        const v = opciones.vinculos.obtener(typeof m.id === 'string' ? m.id : undefined, String(m.dispositivo).slice(0, 60))
+        enviar(ws, {
+          tipo: 'vinculo',
+          vinculo: { id: v.id, llave: v.llave, direcciones: direccionesLocales(), puerto: PUERTO, equipo: opciones.equipo.nombre },
+        })
+        opciones.alCambiar()
       }
     })
     ws.on('close', () => {
       clearInterval(latido)
+      clearTimeout(plazo)
       paneles.delete(ws)
       opciones.alCambiar()
     })
@@ -154,27 +229,33 @@ export function iniciarServidor(opciones: {
   })
 
   servidor.on('error', e => console.error('Servidor:', e))
-  servidor.listen(PUERTO, '127.0.0.1')
+  // en todas las interfaces: la tablet puede llegar por Wi-Fi (con firma)
+  servidor.listen(PUERTO, '0.0.0.0')
+
+  const aTodos = (texto: string | Buffer) => {
+    for (const ws of paneles.keys()) if (ws.readyState === WebSocket.OPEN) ws.send(texto)
+  }
 
   return {
     paneles: () => [...paneles.values()],
     enviarSistema(datos: Sistema) {
-      const texto = JSON.stringify({ tipo: 'sistema', datos } satisfies DeAgente)
-      for (const ws of paneles.keys()) if (ws.readyState === WebSocket.OPEN) ws.send(texto)
+      aTodos(JSON.stringify({ tipo: 'sistema', datos } satisfies DeAgente))
     },
     enviarMusica(datos: Musica) {
       musica = datos
-      const texto = JSON.stringify({ tipo: 'musica', datos } satisfies DeAgente)
-      for (const ws of paneles.keys()) if (ws.readyState === WebSocket.OPEN) ws.send(texto)
+      aTodos(JSON.stringify({ tipo: 'musica', datos } satisfies DeAgente))
     },
     enviarPortada(p: { id: string; mime: string; datos: string }) {
       portada = { tipo: 'portada', ...p }
-      const texto = JSON.stringify(portada)
-      for (const ws of paneles.keys()) if (ws.readyState === WebSocket.OPEN) ws.send(texto)
+      aTodos(JSON.stringify(portada))
     },
     /** el espectro, 60 por segundo: binario y sin esperar (si un panel va lento, se salta cuadros) */
     enviarEspectro(cuadro: Buffer) {
       for (const ws of paneles.keys()) if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 64 * 1024) ws.send(cuadro)
+    },
+    /** Cierra las conexiones por Wi-Fi (al olvidar los vínculos). */
+    cerrarWifi() {
+      for (const [ws, p] of paneles) if (p.via === 'wifi') ws.close(4004, 'vínculo olvidado')
     },
     cerrar() {
       for (const ws of paneles.keys()) ws.terminate()

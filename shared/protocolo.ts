@@ -115,9 +115,31 @@ export type AccionMusica = (typeof ACCIONES_MUSICA)[number]
 export const ESPECTRO = 1
 export const BANDAS = 64
 
+/**
+ * Vínculo para conectarse por Wi-Fi. Se pide por el cable USB (que ya es de confianza): la PC
+ * le da a la tablet una llave secreta. Por Wi-Fi, la PC manda un `reto` al azar y la tablet
+ * responde con su firma (HMAC-SHA256 de FIRMA_PREFIJO + reto con la llave): la llave nunca viaja
+ * por la red y una firma vieja no sirve para otro reto.
+ */
+export interface Vinculo {
+  id: string
+  /** 32 bytes en base64 */
+  llave: string
+  /** IPs de la PC en la red local, para buscarla sin cable */
+  direcciones: string[]
+  puerto: number
+  /** nombre de la PC, para mostrarlo */
+  equipo: string
+}
+export const FIRMA_PREFIJO = 'mirador-wifi-1|'
+
 /** Mensajes de la PC al panel. */
 export type DeAgente =
   | { tipo: 'hola'; protocolo: number; version: string; equipo: Equipo }
+  /** solo por Wi-Fi, antes de cualquier otra cosa: firma esto para entrar */
+  | { tipo: 'reto'; reto: string }
+  /** respuesta a `vincular` (solo por USB) */
+  | { tipo: 'vinculo'; vinculo: Vinculo }
   | { tipo: 'sistema'; datos: Sistema }
   | { tipo: 'musica'; datos: Musica }
   /** la imagen en base64; `id` es su huella, para no mandarla dos veces */
@@ -132,6 +154,10 @@ export type DePanel =
   | { tipo: 'hola'; protocolo: number; version: string; dispositivo: string }
   | { tipo: 'pong'; id: number }
   | { tipo: 'musica'; accion: AccionMusica; posicion?: number }
+  /** por USB: dame (o renuévame) el vínculo para conectarme por Wi-Fi */
+  | { tipo: 'vincular'; id?: string; dispositivo: string }
+  /** por Wi-Fi: la firma del reto con la llave del vínculo `id` */
+  | { tipo: 'respuesta'; id: string; firma: string }
 
 /** Para leer un mensaje que llegó por la red sin confiar en él a ciegas. */
 export function leerMensaje<T extends { tipo: string }>(texto: string): T | null {

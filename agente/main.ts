@@ -10,6 +10,7 @@ import { crearLector, leerEquipo } from './datos.js'
 import { iniciarSensores } from './sensores.js'
 import { iniciarServidor } from './servidor.js'
 import { vigilarUsb } from './usb.js'
+import { direccionesLocales, iniciarVinculos } from './vinculos.js'
 
 let bandeja: Tray | null = null
 
@@ -25,10 +26,12 @@ async function arrancar() {
   const raiz = app.getAppPath()
 
   const equipo = await leerEquipo()
+  const vinculos = iniciarVinculos(app.getPath('userData'))
   const servidor = iniciarServidor({
     carpetaPanel: path.join(raiz, 'dist'),
     version: app.getVersion(),
     equipo,
+    vinculos,
     alCambiar: () => {
       // el espectro (60 por segundo) solo se calcula si alguien está mirando
       ayudante.espectro(servidor.paneles().length > 0)
@@ -70,7 +73,7 @@ async function arrancar() {
       paneles.length === 0
         ? 'Ningún panel conectado'
         : paneles
-            .map(p => `${p.dispositivo} · ${p.via === 'usb' ? 'USB' : 'navegador'}${p.latencia !== null ? ` · ${p.latencia} ms` : ''}`)
+            .map(p => `${p.dispositivo} · ${{ usb: 'USB', wifi: 'Wi-Fi', navegador: 'navegador' }[p.via]}${p.latencia !== null ? ` · ${p.latencia} ms` : ''}`)
             .join('\n')
     const lineaUsb = !usb.disponible
       ? 'USB: no encontré adb (Android SDK)'
@@ -92,8 +95,26 @@ async function arrancar() {
         { type: 'separator' },
         ...estado.split('\n').map(label => ({ label, enabled: false })),
         { label: lineaUsb, enabled: false },
+        {
+          label: vinculos.lista().length
+            ? `Wi-Fi: ${vinculos.lista().join(', ')} (en ${direccionesLocales().join(', ')})`
+            : 'Wi-Fi: conecta la tablet una vez por USB para vincularla',
+          enabled: false,
+        },
         { label: lineaSensores, enabled: false },
         { type: 'separator' },
+        ...(vinculos.lista().length
+          ? [
+              {
+                label: 'Olvidar las tablets vinculadas por Wi-Fi',
+                click: () => {
+                  vinculos.olvidarTodos()
+                  servidor.cerrarWifi()
+                  actualizarMenu()
+                },
+              },
+            ]
+          : []),
         // la temperatura de la CPU (y RAM, discos, ventiladores) necesita administrador
         sensores.tareaActiva()
           ? {

@@ -5,7 +5,7 @@
  */
 import { useEffect, useRef } from 'react'
 import { BANDAS } from '../../../shared/protocolo'
-import { ahora } from '../anim/tiempo'
+import { ahora, estaPaginando } from '../anim/tiempo'
 import { espectro } from '../estado/musica'
 import { Grafica } from '../seda/Grafica'
 import { IconoAltavoz, IconoOnda } from '../seda/Iconos'
@@ -25,6 +25,8 @@ function useLienzo(dibujar: (ctx: CanvasRenderingContext2D, w: number, h: number
     const paso = () => {
       cuadro = requestAnimationFrame(paso)
       const t = ahora()
+      // quieto mientras se pasa de página: toda la potencia va al deslizamiento
+      if (estaPaginando()) return
       const dpr = devicePixelRatio || 1
       const w = Math.round(canvas.clientWidth * dpr)
       const h = Math.round(canvas.clientHeight * dpr)

@@ -31,6 +31,14 @@ Pruebas desechables en `pruebas/fase0/` para saber, antes de construir, qué fun
 - **Espectrograma**: correr el canvas sobre sí mismo con el modo normal acumulaba transparencia (quedaba un bloque sólido); va con `globalCompositeOperation = 'copy'`. Y con contraste: debajo del 30 % no se pinta.
 - **Letras sincronizadas**: quedan para después. Mandarían el título y el artista a un servicio de internet (lrclib), así que tienen que ser opcionales.
 
+## Wi-Fi (adelanto de la fase 6) y fluidez
+
+- **Vínculo por el cable**: por USB (de confianza) la tablet pide su vínculo y la PC le da una llave de 32 bytes (`vinculos.json` en la carpeta de datos del agente; en la tablet, `localStorage`). Por Wi-Fi la PC manda un reto al azar y la tablet responde HMAC-SHA256(llave, prefijo + reto). La llave no viaja por la red; una firma no sirve para otro reto; firma falsa = cierre inmediato; 10 fallos = IP bloqueada 10 min. Probado: firma buena entra, falsa (4003) y ninguna (4001) no ven nada.
+- **Lo que falta para la fase 6**: cifrar los mensajes del Wi-Fi (hoy viajan en claro por la red de casa) y vincular sin cable (código o QR).
+- **Firewall**: la red de la PC está como «Pública» y Windows creó reglas que bloqueaban a Electron. `scripts/firewall-wifi.ps1` quita los bloqueos de ese programa y abre solo el puerto 47200 a la red local.
+- **adb por Wi-Fi** (`adb tcpip 5555`) para instalar y medir sin cable; dura hasta reiniciar la tablet. El agente no hace `adb reverse` por esas conexiones, para que el Wi-Fi se pruebe de verdad. `MIRADOR_SIN_USB=1` en el agente fuerza el Wi-Fi con el cable puesto.
+- **Fluidez**: con la tablet al 9 % de batería, quieta cada cuadro tardaba 20–22 ms. Quitando piezas con la depuración remota (`scripts/cdp.mjs`), lo que más pesaba era la tela en WebGL redibujándose sin parar (20 → 13 ms sin ella). Ahora el shader pinta dos «fotos» cada 14 s y CSS las mueve y funde (solo transform/opacity); el tinte es una capa de color. Además, mientras se pasa de página, las gráficas y el espectro no se redibujan, y las gráficas van a 60 cuadros por segundo. Música quieta: 21 → 13 ms. Con poca batería las medidas varían mucho (Huawei ajusta el rendimiento): repetir con la tablet cargada (`scripts/medir-fluidez.ps1`).
+
 ## Notas
 
 - La latencia «ida y vuelta» de la prueba 1 no sirve: los relojes de la PC y la tablet están desfasados ~4,4 s. En la app hay que medirla con un ping que vaya y vuelva, sin comparar relojes.
