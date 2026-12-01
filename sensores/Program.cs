@@ -15,6 +15,25 @@ using Mirador.Sensores;
 
 const string Tuberia = "mirador-sensores";
 
+// Al actualizar o desinstalar, el instalador deja el archivo «salir-sensores» junto a este .exe
+// (resources/instalador.nsh): este programa puede estar corriendo con administrador (la tarea) y
+// tener tomados sus archivos, y el instalador, sin administrador, no podría cerrarlo ni
+// reemplazarlos. Al verlo, lo borra y se cierra; después el agente vuelve a correr la tarea.
+var senal = Path.Combine(AppContext.BaseDirectory, "salir-sensores");
+try { File.Delete(senal); } catch { }
+new Thread(() =>
+{
+    while (true)
+    {
+        if (File.Exists(senal))
+        {
+            try { File.Delete(senal); } catch { }
+            Environment.Exit(0);
+        }
+        Thread.Sleep(1000);
+    }
+}) { IsBackground = true, Name = "señal de salida" }.Start();
+
 var pc = new Computer
 {
     IsCpuEnabled = true,

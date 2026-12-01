@@ -4,6 +4,7 @@ dist/
 dist-agente/
 dist-sensores/
 dist-ayudante/
+dist-programas/
 release/
 *.tsbuildinfo
 

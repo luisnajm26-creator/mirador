@@ -12,7 +12,6 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import net from 'node:net'
-import path from 'node:path'
 import { promisify } from 'node:util'
 import type { Sensores } from '../shared/protocolo.js'
 
@@ -24,9 +23,8 @@ const VIGENCIA_MS = 5000
 
 export type EstadoSensores = 'completos' | 'solo-gpu' | 'sin-datos' | 'sin-compilar'
 
-export function iniciarSensores(raiz: string, alCambiar: () => void) {
-  const exe = path.join(raiz, 'dist-sensores', 'MiradorSensores.exe')
-  const script = path.join(raiz, 'agente', 'tarea-sensores.ps1')
+/** `exe` y `script`: MiradorSensores.exe y tarea-sensores.ps1 (ver `programas` en main.ts). */
+export function iniciarSensores(exe: string, script: string, alCambiar: () => void) {
   let ultima: { datos: Sensores; t: number } | null = null
   let estadoAnterior: EstadoSensores | null = null
   let hijo: ChildProcess | null = null

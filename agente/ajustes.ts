@@ -1,7 +1,8 @@
 /**
  * Ajustes del agente que se guardan (ajustes.json en su carpeta de datos):
  * - las apps cuyas notificaciones no se mandan a la tablet (en Windows siguen apareciendo normal),
- * - el id fijo de esta PC (para que la tablet la reconozca aunque cambie de IP).
+ * - el id fijo de esta PC (para que la tablet la reconozca aunque cambie de IP),
+ * - si ya se configuró «Iniciar con Windows» la primera vez (para no volver a ponerlo si lo quitaste).
  */
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -10,6 +11,7 @@ import path from 'node:path'
 interface Ajustes {
   equipoId: string
   silenciadas: { app: string; nombre: string }[]
+  inicioConfigurado?: boolean
 }
 
 export function iniciarAjustes(carpeta: string) {
@@ -19,6 +21,7 @@ export function iniciarAjustes(carpeta: string) {
     const leido = JSON.parse(fs.readFileSync(archivo, 'utf8')) as Partial<Ajustes>
     if (Array.isArray(leido.silenciadas)) ajustes.silenciadas = leido.silenciadas.filter(s => s && typeof s.app === 'string')
     if (typeof leido.equipoId === 'string') ajustes.equipoId = leido.equipoId
+    if (leido.inicioConfigurado === true) ajustes.inicioConfigurado = true
   } catch {
     // primera vez
   }
@@ -32,6 +35,16 @@ export function iniciarAjustes(carpeta: string) {
   }
   return {
     equipoId: () => ajustes.equipoId,
+    inicioConfigurado: () => ajustes.inicioConfigurado === true,
+    marcarInicioConfigurado() {
+      ajustes = { ...ajustes, inicioConfigurado: true }
+      guardar()
+    },
+    /** Al desinstalar: si se vuelve a instalar, arranca con Windows otra vez. */
+    olvidarInicioConfigurado() {
+      ajustes = { ...ajustes, inicioConfigurado: false }
+      guardar()
+    },
     silenciadas: () => ajustes.silenciadas,
     silenciar(app: string, nombre: string) {
       if (ajustes.silenciadas.some(s => s.app === app)) return

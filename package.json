@@ -1,7 +1,7 @@
 {
   "name": "mirador",
   "productName": "Mirador",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "description": "Panel para la tablet: monitoreo de la PC, música, deck de botones y notificaciones en un solo lugar.",
   "license": "MIT",
   "author": "Luis Angel Lopez",
@@ -17,7 +17,11 @@
     "build": "tsc -b && vite build && tsc -p agente/tsconfig.json && npm run sensores && npm run ayudante",
     "typecheck": "tsc -b && tsc -p agente/tsconfig.json --noEmit",
     "android": "node scripts/android.mjs",
-    "iconos": "electron scripts/generar-iconos.mjs"
+    "iconos": "electron scripts/generar-iconos.mjs",
+    "programas": "node scripts/programas.mjs",
+    "instalador": "tsc -b && vite build && tsc -p agente/tsconfig.json && npm run programas && electron-builder --win --publish never && node scripts/revisar-asar.mjs",
+    "llave": "node scripts/crear-llave.mjs",
+    "publicar": "node scripts/publicar.mjs"
   },
   "dependencies": {
     "@capacitor/android": "^8.6.0",
@@ -41,7 +45,62 @@
     "@types/ws": "^8.18.0",
     "@vitejs/plugin-react": "^6.1.2",
     "electron": "^44.10.1",
+    "electron-builder": "^26.15.3",
     "typescript": "^7.0.2",
     "vite": "^8.3.4"
+  },
+  "build": {
+    "appId": "io.github.luisnajm26creator.mirador",
+    "productName": "Mirador",
+    "copyright": "© Luis Angel Lopez · Licencia MIT",
+    "directories": {
+      "output": "release",
+      "buildResources": "resources"
+    },
+    "files": [
+      "dist/**/*",
+      "dist-agente/**/*",
+      "resources/bandeja*.png",
+      "resources/icono.png",
+      "package.json",
+      "!node_modules/**/*",
+      "node_modules/ws/**/*",
+      "node_modules/systeminformation/**/*",
+      "node_modules/qrcode-generator/**/*"
+    ],
+    "extraResources": [
+      {
+        "from": "dist-programas",
+        "to": "programas"
+      },
+      {
+        "from": "agente/tarea-sensores.ps1",
+        "to": "tarea-sensores.ps1"
+      }
+    ],
+    "asar": true,
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "resources/icono.png"
+    },
+    "nsis": {
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": false,
+      "shortcutName": "Mirador",
+      "artifactName": "Mirador-Setup-${version}.exe",
+      "deleteAppDataOnUninstall": false,
+      "runAfterFinish": true,
+      "include": "resources/instalador.nsh"
+    },
+    "publish": null
   }
 }

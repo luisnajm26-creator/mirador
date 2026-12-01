@@ -27,4 +27,8 @@ export function buscarSdk() {
   return sdk
 }
 
+// La llave de firma de Android (npm run llave): fuera del repositorio, en ~/.mirador/
+export const carpetaLlave = path.join(os.homedir(), '.mirador')
+export const propiedadesLlave = process.env.MIRADOR_LLAVE || path.join(carpetaLlave, 'llave.properties')
+
 export const version = () => JSON.parse(fs.readFileSync(path.join(raiz, 'package.json'), 'utf8')).version

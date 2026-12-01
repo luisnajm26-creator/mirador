@@ -1,4 +1,19 @@
+import groovy.json.JsonSlurper
+
 apply plugin: 'com.android.application'
+
+// Una sola versión para todo: la de package.json (versionCode = mayor·10000 + menor·100 + parche).
+// Android solo instala encima una versión con versionCode mayor o igual.
+def miradorVersion = new JsonSlurper().parse(file('../../package.json')).version
+def (vMayor, vMenor, vParche) = miradorVersion.tokenize('.-')[0..2].collect { it as int }
+
+// Llave de firma (npm run llave): vive fuera del repositorio, en ~/.mirador/. Si existe, firma
+// también la versión de prueba: así la de prueba y la publicada son la misma app y una se instala
+// encima de la otra sin perder el vínculo con la PC (con llaves distintas Android las rechaza).
+def llaveProps = new Properties()
+def llaveArchivo = new File(System.getenv('MIRADOR_LLAVE') ?: "${System.getProperty('user.home')}/.mirador/llave.properties")
+def hayLlave = llaveArchivo.exists()
+if (hayLlave) llaveArchivo.withInputStream { llaveProps.load(it) }
 
 android {
     namespace = "io.github.luisnajm26creator.mirador"
@@ -7,8 +22,8 @@ android {
         applicationId "io.github.luisnajm26creator.mirador"
         minSdkVersion rootProject.ext.minSdkVersion
         targetSdkVersion rootProject.ext.targetSdkVersion
-        versionCode 1
-        versionName "1.0"
+        versionCode vMayor * 10000 + vMenor * 100 + vParche
+        versionName miradorVersion
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.
@@ -16,8 +31,22 @@ android {
             ignoreAssetsPattern = '!.svn:!.git:!.ds_store:!*.scc:.*:!CVS:!thumbs.db:!picasa.ini:!*~'
         }
     }
+    signingConfigs {
+        if (hayLlave) {
+            release {
+                storeFile file(llaveProps['storeFile'])
+                storePassword llaveProps['storePassword']
+                keyAlias llaveProps['keyAlias']
+                keyPassword llaveProps['keyPassword']
+            }
+        }
+    }
     buildTypes {
+        debug {
+            if (hayLlave) signingConfig signingConfigs.release
+        }
         release {
+            if (hayLlave) signingConfig signingConfigs.release
             minifyEnabled false
             proguardFiles getDefaultProguardFile('proguard-android.txt'), 'proguard-rules.pro'
         }

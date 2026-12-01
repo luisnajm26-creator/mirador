@@ -32,7 +32,11 @@ Convierte una tablet en un panel junto a tu PC: el rendimiento y las temperatura
 
 La tablet nunca manda órdenes libres: solo pide «el botón con este id» o «pausa», y la PC hace lo que tiene guardado. Por Wi-Fi, antes de ver nada, la tablet firma un reto con la llave de su vínculo; después, cada conexión usa su propia llave (AES-256-GCM).
 
-## Probarlo
+## Instalarlo
+
+En [Releases](https://github.com/luisnajm26-creator/mirador/releases): `Mirador-Setup-x.y.z.exe` para la PC (Windows 10/11, no pide administrador ni .NET) y `Mirador-x.y.z.apk` para la tablet (Android 7 o más nuevo). Abre Mirador en la PC (queda en la bandeja y arranca con Windows), abre la app en la tablet y vincúlala con el código que muestra la PC (bandeja → «Vincular una tablet por Wi-Fi…»). Windows puede avisar que el instalador no está firmado: «Más información» → «Ejecutar de todas formas».
+
+## Compilarlo
 
 Requisitos: Windows 11, Node 24, .NET 8, y para el APK, Java 21 y el Android SDK.
 

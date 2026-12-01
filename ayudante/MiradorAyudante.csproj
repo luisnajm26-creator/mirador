@@ -16,6 +16,9 @@
     <InvariantGlobalization>true</InvariantGlobalization>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="NAudio" Version="2.2.1" />
+    <!-- solo lo que se usa: el paquete «NAudio» completo trae NAudio.WinForms, que arrastra WPF y
+         WinForms (~100 MB más en el instalador) -->
+    <PackageReference Include="NAudio.Wasapi" Version="2.2.1" />
+    <PackageReference Include="NAudio.Core" Version="2.2.1" />
   </ItemGroup>
 </Project>

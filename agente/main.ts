@@ -2,6 +2,7 @@
  * Agente de Mirador: vive en la bandeja de Windows (sin ventana) y le manda a los paneles
  * los datos de esta PC.
  */
+import { spawnSync } from 'node:child_process'
 import { app, Menu, nativeImage, shell, Tray } from 'electron'
 import path from 'node:path'
 import { deckVisible, PUERTO, textoQr, type Notificacion } from '../shared/protocolo.js'
@@ -24,7 +25,28 @@ import { direccionesLocales, iniciarVinculos } from './vinculos.js'
 
 let bandeja: Tray | null = null
 
-if (!app.requestSingleInstanceLock()) {
+// El id de la app en Windows: agrupa sus avisos y es el nombre de su entrada en «Iniciar con
+// Windows». Va antes de todo: si --desinstalar no lo pone, busca la entrada con otro nombre y no la quita.
+if (process.platform === 'win32') app.setAppUserModelId('io.github.luisnajm26creator.mirador')
+
+if (process.argv.includes('--desinstalar')) {
+  // Lo corre el desinstalador antes de borrar los archivos (resources/instalador.nsh): deja la PC
+  // como estaba. Va antes del candado de «una sola copia» porque el agente puede seguir abierto.
+  void app.whenReady().then(() => {
+    try {
+      const claude = iniciarClaudeCode(app.getPath('userData'))
+      if (claude.conectado()) claude.desconectar()
+    } catch (e) {
+      console.error('No se pudo desconectar Claude Code:', e)
+    }
+    app.setLoginItemSettings({ openAtLogin: false })
+    iniciarAjustes(app.getPath('userData')).olvidarInicioConfigurado()
+    // la tarea de los sensores se creó con administrador: si Windows no deja quitarla así, se queda
+    // (no hace nada sin el programa); se quita desde la bandeja antes de desinstalar
+    spawnSync('schtasks', ['/Delete', '/TN', 'Mirador Sensores', '/F'], { windowsHide: true })
+    app.exit(0)
+  })
+} else if (!app.requestSingleInstanceLock()) {
   // ya hay un agente abierto: este se cierra
   app.quit()
 } else {
@@ -32,13 +54,31 @@ if (!app.requestSingleInstanceLock()) {
 }
 
 async function arrancar() {
-  if (process.platform === 'win32') app.setAppUserModelId('io.github.luisnajm26creator.mirador')
   const raiz = app.getAppPath()
+  // Los programas en C#. En desarrollo, junto al código (npm run ayudante / sensores). Instalada,
+  // en resources/programas: dentro de app.asar Windows no puede ejecutar nada.
+  const programas = app.isPackaged
+    ? {
+        ayudante: path.join(process.resourcesPath, 'programas', 'ayudante', 'MiradorAyudante.exe'),
+        sensores: path.join(process.resourcesPath, 'programas', 'sensores', 'MiradorSensores.exe'),
+        tareaSensores: path.join(process.resourcesPath, 'tarea-sensores.ps1'),
+      }
+    : {
+        ayudante: path.join(raiz, 'dist-ayudante', 'MiradorAyudante.exe'),
+        sensores: path.join(raiz, 'dist-sensores', 'MiradorSensores.exe'),
+        tareaSensores: path.join(raiz, 'agente', 'tarea-sensores.ps1'),
+      }
 
   const equipo = await leerEquipo()
   const vinculos = iniciarVinculos(app.getPath('userData'))
   const deck = iniciarDeck(app.getPath('userData'))
   const ajustes = iniciarAjustes(app.getPath('userData'))
+  // Instalada, la primera vez arranca con Windows (un panel que hay que abrir a mano no sirve de
+  // mucho). Se quita desde la bandeja: «Iniciar con Windows».
+  if (app.isPackaged && !ajustes.inicioConfigurado()) {
+    app.setLoginItemSettings({ openAtLogin: true })
+    ajustes.marcarInicioConfigurado()
+  }
 
   // vincular una tablet sin cable: un código que vale 10 minutos y 5 intentos
   const ventanaVincular = crearVentanaVincular(raiz)
@@ -154,7 +194,7 @@ async function arrancar() {
       }
     },
   })
-  const ayudante = iniciarAyudante(raiz, {
+  const ayudante = iniciarAyudante(programas.ayudante, {
     musica: m => servidor.enviarMusica(m),
     portada: p => servidor.enviarPortada(p),
     espectro: cuadro => servidor.enviarEspectro(cuadro),
@@ -189,7 +229,7 @@ async function arrancar() {
   if (process.argv.includes('--editor')) editor.abrir()
   if (process.argv.includes('--vincular')) empezarEmparejamiento()
   const usb = vigilarUsb(PUERTO, () => actualizarMenu())
-  const sensores = iniciarSensores(raiz, () => actualizarMenu())
+  const sensores = iniciarSensores(programas.sensores, programas.tareaSensores, () => actualizarMenu())
   const lector = crearLector()
 
   // Cada segundo exacto (sin que el error del reloj se acumule) y solo si hay alguien mirando.

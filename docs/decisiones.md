@@ -78,6 +78,14 @@ Pruebas desechables en `pruebas/fase0/` para saber, antes de construir, qué fun
 - **Conectar** cambia `~/.claude/settings.json` sin tocar lo demás (copia `.antes-de-mirador` la primera vez, escritura atómica, y si el JSON está roto no escribe). Probado en una carpeta de prueba (`CLAUDE_CONFIG_DIR`): respeta hooks propios, no duplica, desconectar deja el archivo idéntico.
 - **Espectro de una sola app** (pedido del autor, jugando con música): ver la trampa en CLAUDE.md.
 
+## Instalador (versión 1.1.0)
+
+- **NSIS por usuario** con electron-builder (como Mitzi): sin administrador, en `%LOCALAPPDATA%\Programs\Mirador`. Sin acceso directo en el escritorio (vive en la bandeja); arranca con Windows desde la primera vez (se quita en la bandeja).
+- **.NET adentro**: el ayudante y sensores se publican autocontenidos (`npm run programas`), para que funcionen en PCs sin .NET 8. Cada uno en su carpeta (juntos chocaban las versiones de `System.Threading.AccessControl`). Instalador: ~160 MB.
+- **Sensores y las actualizaciones**: con «todas las temperaturas», sensores corre con administrador y tiene tomados sus archivos; el instalador, sin administrador, no lo puede cerrar. Solución: el instalador deja un archivo `salir-sensores` y el programa se cierra solo al verlo (probado: 86 ms); después el agente vuelve a correr la tarea.
+- **Probado**: instalar en silencio (`/S`), abrir (escucha en 47200, ayudante desde `resources/programas`, tablet por USB, página IA con la sesión real), instalar encima y desinstalar (archivos, acceso directo, inicio con Windows y hooks de Claude fuera; con `CLAUDE_CONFIG_DIR` de prueba para no tocar el real). Dos errores encontrados así: faltaba `qrcode-generator` en app.asar (lo vio el autor en un cuadro de error; ahora lo revisa `scripts/revisar-asar.mjs`) y `--desinstalar` no quitaba el inicio con Windows (sin `setAppUserModelId`, Electron buscaba la entrada con otro nombre).
+- **APK firmado**: llave en `~/.mirador/` (`npm run llave`), versión de package.json (versionCode = mayor·10000 + menor·100 + parche). La de prueba también se firma con ella (si existe), así se instalan una encima de la otra sin perder el vínculo.
+
 ## Notas
 
 - La latencia «ida y vuelta» de la prueba 1 no sirve: los relojes de la PC y la tablet están desfasados ~4,4 s. En la app hay que medirla con un ping que vaya y vuelva, sin comparar relojes.

@@ -7,7 +7,6 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
-import path from 'node:path'
 import readline from 'node:readline'
 import { BANDAS, ESPECTRO, type AccionMusica, type EstadoAudio, type Musica, type Notificacion } from '../shared/protocolo.js'
 
@@ -24,8 +23,8 @@ export interface EventosAyudante {
 /** Lo que tarda como mucho un pedido (un ícono de un programa grande puede tardar un poco). */
 const PLAZO_MS = 8000
 
-export function iniciarAyudante(raiz: string, eventos: EventosAyudante) {
-  const exe = path.join(raiz, 'dist-ayudante', 'MiradorAyudante.exe')
+/** `exe`: la ruta de MiradorAyudante.exe (ver `programas` en main.ts). */
+export function iniciarAyudante(exe: string, eventos: EventosAyudante) {
   let hijo: ChildProcess | null = null
   let cerrando = false
   let espectroActivo = false
