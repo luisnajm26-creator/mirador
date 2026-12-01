@@ -4,8 +4,9 @@
  */
 import { app, Menu, nativeImage, shell, Tray } from 'electron'
 import path from 'node:path'
-import { deckVisible, PUERTO } from '../shared/protocolo.js'
+import { deckVisible, PUERTO, type Notificacion } from '../shared/protocolo.js'
 import { ejecutar } from './acciones.js'
+import { iniciarAjustes } from './ajustes.js'
 import { iniciarAyudante } from './ayudante.js'
 import { crearLector, leerEquipo } from './datos.js'
 import { iniciarDeck } from './deck.js'
@@ -31,6 +32,17 @@ async function arrancar() {
   const equipo = await leerEquipo()
   const vinculos = iniciarVinculos(app.getPath('userData'))
   const deck = iniciarDeck(app.getPath('userData'))
+  const ajustes = iniciarAjustes(app.getPath('userData'))
+  // las notificaciones tal cual las lee el ayudante; a la tablet van sin las apps silenciadas
+  let notificaciones: { permitido: boolean; lista: Notificacion[] } = { permitido: true, lista: [] }
+  const mandarNotificaciones = () => {
+    const silenciadas = ajustes.silenciadas()
+    servidor.enviarNotificaciones({
+      permitido: notificaciones.permitido,
+      lista: notificaciones.lista.filter(n => !silenciadas.some(s => s.app === n.app)),
+      silenciadas,
+    })
+  }
   const servidor = iniciarServidor({
     carpetaPanel: path.join(raiz, 'dist'),
     version: app.getVersion(),
@@ -43,6 +55,16 @@ async function arrancar() {
     },
     alControlarMusica: (accion, posicion) => ayudante.controlar(accion, posicion),
     deckVisible: () => deckVisible(deck.actual()),
+    alNotificacion: a => {
+      // si falla, que quede anotado (antes se tragaba el error y no se sabía por qué no borraba)
+      if (a.accion === 'descartar') void ayudante.descartar(a.id).catch(e => console.warn('No se pudo descartar:', e.message))
+      else if (a.accion === 'descartarTodas') void ayudante.descartar().catch(e => console.warn('No se pudieron borrar todas:', e.message))
+      else {
+        if (a.accion === 'silenciarApp') ajustes.silenciar(a.app, a.nombre)
+        else ajustes.mostrar(a.app)
+        mandarNotificaciones()
+      }
+    },
     alTocarBoton: async id => {
       const boton = deck.buscar(id)
       if (!boton) return { ok: false, error: 'Ese botón ya no existe' }
@@ -59,6 +81,11 @@ async function arrancar() {
     portada: p => servidor.enviarPortada(p),
     espectro: cuadro => servidor.enviarEspectro(cuadro),
     audio: estado => servidor.enviarAudio(estado),
+    notificaciones: (permitido, lista) => {
+      notificaciones = { permitido, lista }
+      mandarNotificaciones()
+    },
+    iconoApp: (app, icono) => servidor.enviarIconoApp(app, icono),
   })
   const editor = prepararEditor({ raiz, deck, ayudante, alGuardar: () => servidor.enviarDeck(deckVisible(deck.actual())) })
   // los botones de programas sin ícono (como los del deck inicial) lo reciben solos, en 256 px

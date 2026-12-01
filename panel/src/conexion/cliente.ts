@@ -6,13 +6,15 @@
  * se quedan en pantalla. En el navegador de desarrollo, si a los 2,5 s no apareció el agente,
  * se usan datos inventados; en cuanto el agente aparece, se pasa a los reales.
  */
-import { ESPECTRO, leerMensaje, PROTOCOLO, type AccionMusica, type DeAgente, type DePanel, type Sistema } from '../../../shared/protocolo'
+import { ESPECTRO, leerMensaje, PROTOCOLO, type AccionMusica, type AccionNotificacion, type DeAgente, type DePanel, type Sistema } from '../../../shared/protocolo'
+import { recibirIconoApp, recibirNotificaciones } from '../estado/avisos'
 import { historial, vaciarHistorial } from '../estado/historial'
 import { recibirEspectro, recibirMusica, recibirPortada, useMusica } from '../estado/musica'
 import { usePanel } from '../estado/panel'
 import { forzarSimulador, type Platform } from '../platform'
 import { marcarResultado, useDeck } from '../estado/deck'
-import { crearSimulador, equipoDePrueba, simularBoton, simularControl } from './simulador'
+import { crearSimulador, equipoDePrueba, simularBoton, simularControl, simularNotificacion } from './simulador'
+import { BINARIO, crearSesion, TEXTO, type Sesion } from './cifrado'
 import { firmar, guardarVinculo, leerVinculo } from './vinculo'
 
 let iniciada = false
@@ -46,6 +48,12 @@ export function tocarBoton(id: string) {
   setTimeout(() => {
     if (useDeck.getState().resultados[id]?.estado === 'enviando') marcarResultado(id, 'error', 'La PC no respondió')
   }, 8000)
+}
+
+/** Descartar notificaciones o silenciar apps. */
+export function accionNotificacion(a: AccionNotificacion) {
+  if (usePanel.getState().conexion === 'simulador') return simularNotificacion(a)
+  enviarAlAgente?.({ tipo: 'notificacion', ...a })
 }
 
 function posicionAhora() {
@@ -87,6 +95,7 @@ export function iniciarConexion(platform: Platform) {
       alDeck: deck => useDeck.setState({ deck }),
       alAudio: audio => useDeck.setState({ audio }),
       alResultado: (id, ok, error) => marcarResultado(id, ok ? 'hecho' : 'error', error),
+      alNotificaciones: recibirNotificaciones,
     })
   }
 
@@ -110,28 +119,63 @@ export function iniciarConexion(platform: Platform) {
       siguiente()
       return
     }
-    const enviar = (m: DePanel) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify(m))
+    // Por Wi-Fi, después de firmar el reto todo va cifrado (ver cifrado.ts). Las colas mantienen
+    // el orden: cifrar y descifrar con WebCrypto es asíncrono y los mensajes no deben cruzarse.
+    let sesion: Promise<Sesion> | null = null
+    let salida = Promise.resolve()
+    let entrada = Promise.resolve()
+    const enviar = (m: DePanel) => {
+      if (ws.readyState !== WebSocket.OPEN) return
+      const texto = JSON.stringify(m)
+      if (!sesion) return void ws.send(texto)
+      const s = sesion
+      salida = salida.then(async () => {
+        const paquete = await (await s).cifrar(TEXTO, texto)
+        if (ws.readyState === WebSocket.OPEN) ws.send(paquete)
+      })
+    }
     // el espectro llega en binario: como ArrayBuffer se lee directo, sin convertir
     ws.binaryType = 'arraybuffer'
     // una IP que no responde puede tardar mucho en dar error: a los 3 s se pasa a la siguiente
     const plazo = setTimeout(() => ws.readyState === WebSocket.CONNECTING && ws.close(), 3000)
+    const saludar = () => enviar({ tipo: 'hola', protocolo: PROTOCOLO, version: __MIRADOR_VERSION__, dispositivo: platform.nombre })
 
     ws.onopen = () => {
       clearTimeout(plazo)
       espera = 1000
       ronda = []
       enviarAlAgente = enviar
-      enviar({ tipo: 'hola', protocolo: PROTOCOLO, version: __MIRADOR_VERSION__, dispositivo: platform.nombre })
+      // por Wi-Fi el saludo va después de entrar (antes de la firma la PC no escucha nada más)
+      if (via !== 'wifi') saludar()
+    }
+
+    const recibirBinario = (cuadro: Uint8Array) => {
+      if (cuadro[0] === ESPECTRO && usePanel.getState().conexion === 'conectada') recibirEspectro(cuadro)
     }
     ws.onmessage = e => {
-      if (e.data instanceof ArrayBuffer) {
-        const cuadro = new Uint8Array(e.data)
-        if (cuadro[0] === ESPECTRO && usePanel.getState().conexion === 'conectada') recibirEspectro(cuadro)
+      if (sesion) {
+        // ya dentro por Wi-Fi: todo llega cifrado (y en binario)
+        if (!(e.data instanceof ArrayBuffer)) return
+        const paquete = e.data
+        const s = sesion
+        entrada = entrada.then(async () => {
+          const claro = await (await s).descifrar(paquete)
+          if (!claro) return
+          if (claro.tipo === BINARIO) recibirBinario(claro.datos)
+          else {
+            const m = leerMensaje<DeAgente>(new TextDecoder().decode(claro.datos))
+            if (m) procesar(m)
+          }
+        })
         return
       }
+      if (e.data instanceof ArrayBuffer) return recibirBinario(new Uint8Array(e.data))
       if (typeof e.data !== 'string') return
       const m = leerMensaje<DeAgente>(e.data)
-      if (!m) return
+      if (m) procesar(m)
+    }
+
+    function procesar(m: DeAgente) {
       switch (m.tipo) {
         case 'hola':
           // datos reales: fuera el simulador y su historial inventado
@@ -141,13 +185,19 @@ export function iniciarConexion(platform: Platform) {
             vaciarHistorial()
           }
           usePanel.setState({ conexion: 'conectada', equipo: m.equipo, via })
+          if (via === 'wifi') saludar()
           // por el cable, la tablet pide (o renueva) su vínculo para cuando no haya cable
           if (via === 'usb' && platform.tipo === 'android') enviar({ tipo: 'vincular', id: leerVinculo()?.id, dispositivo: platform.nombre })
           break
         case 'reto': {
-          // por Wi-Fi: hay que firmar el reto para entrar
+          // por Wi-Fi: hay que firmar el reto para entrar; desde ahí, todo cifrado con la llave
+          // que sale del vínculo y de este reto
           const v = leerVinculo()
-          if (v) void firmar(v, m.reto).then(firma => enviar({ tipo: 'respuesta', id: v.id, firma }))
+          if (!v) break
+          void firmar(v, m.reto).then(firma => {
+            enviar({ tipo: 'respuesta', id: v.id, firma })
+            sesion = crearSesion(v.llave, m.reto)
+          })
           break
         }
         case 'vinculo':
@@ -178,8 +228,15 @@ export function iniciarConexion(platform: Platform) {
         case 'audio':
           useDeck.setState({ audio: m.estado })
           break
+        case 'notificaciones':
+          recibirNotificaciones(m.estado)
+          break
+        case 'iconoApp':
+          recibirIconoApp(m.app, m.icono)
+          break
       }
     }
+
     ws.onclose = () => {
       clearTimeout(plazo)
       if (enviarAlAgente === enviar) enviarAlAgente = null

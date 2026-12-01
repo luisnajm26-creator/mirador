@@ -1,0 +1,342 @@
+/* Página Avisos, aviso emergente y contador de arriba. */
+
+.avisos {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  height: 100%;
+}
+.avisos-cabeza {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 0 6px;
+  animation: entrar 600ms var(--curva) both;
+}
+.avisos-cabeza .etiqueta {
+  flex: 1;
+}
+.avisos-borrar {
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tarjeta);
+  box-shadow:
+    inset 0 0 0 1px var(--borde),
+    0 4px 14px rgba(25, 32, 48, 0.06);
+  color: var(--rojo);
+  font-family: var(--letra);
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 250ms var(--curva);
+}
+.avisos-borrar:active {
+  transform: scale(0.95);
+}
+
+/* las tarjetas de cada app en columnas tipo mosaico (cada una sigue bajo la anterior, sin los
+   huecos que deja una rejilla por filas); la lista se desplaza hacia abajo si no cabe */
+.avisos-lista {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  /* solo se desplaza en vertical: el gesto horizontal es del paginador. Con «auto» el navegador
+     se quedaba con el deslizamiento y no se podía salir de esta página */
+  touch-action: pan-y;
+  columns: 340px 3;
+  column-gap: var(--hueco);
+  padding: 2px 2px 18px;
+}
+.grupo-avisos {
+  gap: 4px;
+  margin-bottom: var(--hueco);
+  padding: 16px 16px 10px;
+  break-inside: avoid;
+}
+.grupo-cabeza {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 4px 8px;
+}
+.grupo-cabeza b {
+  font-size: 16px;
+  font-weight: 850;
+}
+.grupo-silenciar {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  margin-left: auto;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--tinta-3);
+  cursor: pointer;
+}
+.grupo-silenciar svg {
+  width: 19px;
+  height: 19px;
+}
+.grupo-silenciar:active {
+  background: var(--pista);
+}
+
+.icono-app {
+  flex: none;
+  border-radius: 24%;
+  object-fit: contain;
+}
+.icono-app.inicial {
+  display: grid;
+  place-items: center;
+  border-radius: 30%;
+  background: hsl(var(--h) 70% 55%);
+  color: #fff;
+  font-weight: 900;
+}
+
+/* cada notificación; al descartarla se encoge y se desvanece */
+.aviso {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  padding: 10px 6px 10px 8px;
+  border-top: 1px solid var(--pista);
+  max-height: 200px;
+  overflow: hidden;
+  animation: entrar 500ms var(--curva) both;
+  transition:
+    opacity 320ms ease,
+    transform 320ms var(--curva),
+    max-height 320ms ease,
+    padding 320ms ease;
+}
+.aviso.saliendo {
+  opacity: 0;
+  transform: translateX(30px);
+  max-height: 0;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+.aviso-texto {
+  flex: 1;
+  min-width: 0;
+}
+.aviso-titulo {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+.aviso-titulo b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--tinta);
+}
+.aviso-hora {
+  flex: none;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--tinta-3);
+}
+.aviso p {
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 3px 0 0;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 1.4;
+  color: var(--tinta-2);
+  white-space: pre-line;
+}
+.aviso-cerrar {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pista);
+  color: var(--tinta-2);
+  cursor: pointer;
+  transition: transform 200ms var(--curva);
+}
+.aviso-cerrar svg {
+  width: 15px;
+  height: 15px;
+}
+.aviso-cerrar:active {
+  transform: scale(0.88);
+}
+
+.avisos-nada,
+.avisos-vacio {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--tinta-3);
+  animation: entrar 600ms var(--curva) both;
+}
+.avisos-nada b {
+  font-size: 20px;
+  font-weight: 850;
+  color: var(--tinta);
+}
+.avisos-nada-icono {
+  display: grid;
+  place-items: center;
+  width: 74px;
+  height: 74px;
+  margin-bottom: 6px;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--acento) 14%, transparent);
+  color: var(--acento);
+}
+.avisos-nada-icono svg {
+  width: 34px;
+  height: 34px;
+}
+
+.avisos-silenciadas {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding: 0 6px;
+}
+.chip-app {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px 5px 6px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tarjeta);
+  box-shadow: inset 0 0 0 1px var(--borde);
+  color: var(--tinta-2);
+  font-family: var(--letra);
+  font-size: 13px;
+  font-weight: 750;
+  cursor: pointer;
+}
+.chip-app-accion {
+  color: var(--acento);
+}
+
+/* ---------- aviso emergente ---------- */
+
+.emergente {
+  position: fixed;
+  top: 64px;
+  left: 50%;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: min(520px, calc(100vw - 48px));
+  padding: 14px 18px 14px 14px;
+  border: 0;
+  border-radius: 22px;
+  /* encima de todo, casi sólido: con la transparencia de una tarjeta normal estorbaba lo de abajo */
+  background: color-mix(in srgb, var(--tinta-fondo, #ffffff) 94%, transparent);
+  box-shadow:
+    inset 0 0 0 1px var(--borde),
+    0 18px 50px rgba(20, 24, 36, 0.28);
+  color: var(--tinta);
+  text-align: left;
+  font-family: var(--letra);
+  cursor: pointer;
+  transform: translateX(-50%);
+  animation: emergente 5000ms var(--curva) both;
+}
+@media (prefers-color-scheme: dark) {
+  .emergente {
+    --tinta-fondo: #262a33;
+  }
+}
+@keyframes emergente {
+  0% {
+    opacity: 0;
+    transform: translate(-50%, -40px) scale(0.96);
+  }
+  8%,
+  90% {
+    opacity: 1;
+    transform: translate(-50%, 0) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(-50%, -24px) scale(0.98);
+  }
+}
+.emergente-texto {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.emergente-app {
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--tinta-3);
+}
+.emergente-texto b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15.5px;
+  font-weight: 850;
+}
+.emergente-cuerpo {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--tinta-2);
+}
+
+/* ---------- contador de notificaciones (arriba) ---------- */
+
+.contador-avisos {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 13px 7px 11px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--tarjeta);
+  box-shadow:
+    inset 0 0 0 1px var(--borde),
+    0 4px 14px rgba(25, 32, 48, 0.06);
+  color: var(--tinta-2);
+  font-family: var(--numeros);
+  font-size: 14px;
+  cursor: pointer;
+  animation: entrar 500ms var(--curva) both;
+}
+.contador-avisos svg {
+  width: 16px;
+  height: 16px;
+  color: var(--acento);
+}

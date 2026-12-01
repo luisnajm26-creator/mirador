@@ -1,12 +1,13 @@
 // Ayudante de Mirador (sin administrador). Lo abre el agente y habla con él por la entrada y la
 // salida estándar, una línea JSON por mensaje.
-//   Manda:   musica, portada, espectro, audio, y las respuestas: hecho, icono
+//   Manda:   musica, portada, espectro, audio, notificaciones, iconoApp, y las respuestas: hecho, icono
 //   Recibe:  { "tipo": "control", "accion": "reproducir-pausa" | "siguiente" | "anterior" | "buscar", "posicion": s }
 //            { "tipo": "espectro", "activo": true | false }
 //            { "tipo": "teclas", "id": "...", "teclas": ["ctrl", "shift", "m"] }      → hecho
 //            { "tipo": "volumen", "id": "...", "accion": "subir" | "bajar" | "silenciar" } → hecho
 //            { "tipo": "microfono", "id": "..." }                                    → hecho
 //            { "tipo": "icono", "id": "...", "ruta": "C:\\...\\app.exe" }              → icono
+//            { "tipo": "descartar", "id": "...", "notificacion": 123 }  (sin número: todas) → hecho
 // Cuando el agente se cierra (se acaba la entrada), el ayudante termina.
 using System.Text.Json;
 using Mirador.Ayudante;
@@ -15,7 +16,9 @@ var salida = new Salida();
 var musica = new Musica(salida);
 var audio = new Audio(salida);
 var volumen = new Volumen(salida);
+var notificaciones = new Notificaciones(salida);
 await musica.IniciarAsync();
+await notificaciones.IniciarAsync();
 
 string? linea;
 while ((linea = Console.In.ReadLine()) != null)
@@ -44,6 +47,11 @@ while ((linea = Console.In.ReadLine()) != null)
                 break;
             case "microfono":
                 Hecho(volumen.AlternarMicrofono());
+                break;
+            case "descartar":
+                // con id: esa notificación; sin id: todas
+                uint? cual = raiz.TryGetProperty("notificacion", out var n) && n.ValueKind == JsonValueKind.Number ? n.GetUInt32() : null;
+                Hecho(await notificaciones.DescartarAsync(cual));
                 break;
             case "icono":
                 var png = Iconos.Png(raiz.GetProperty("ruta").GetString() ?? "");

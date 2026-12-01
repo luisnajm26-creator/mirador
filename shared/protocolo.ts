@@ -192,6 +192,37 @@ export interface EstadoAudio {
   microfono: { silenciado: boolean } | null
 }
 
+// ---------- notificaciones ----------
+
+/** Una notificación de Windows (la lee el ayudante, ver ayudante/Notificaciones.cs). */
+export interface Notificacion {
+  /** id de Windows (sirve para descartarla) */
+  id: number
+  /** id de la app («5319275A.WhatsAppDesktop_…!App») */
+  app: string
+  /** nombre de la app («WhatsApp») */
+  nombre: string
+  titulo: string
+  texto: string
+  /** cuándo llegó (ms desde 1970) */
+  hora: number
+}
+
+export interface EstadoNotificaciones {
+  /** false: Windows no dejó leerlas */
+  permitido: boolean
+  /** sin las de las apps silenciadas */
+  lista: Notificacion[]
+  /** apps que el usuario no quiere ver en la tablet */
+  silenciadas: { app: string; nombre: string }[]
+}
+
+export type AccionNotificacion =
+  | { accion: 'descartar'; id: number }
+  | { accion: 'descartarTodas' }
+  | { accion: 'silenciarApp'; app: string; nombre: string }
+  | { accion: 'mostrarApp'; app: string }
+
 /**
  * Vínculo para conectarse por Wi-Fi. Se pide por el cable USB (que ya es de confianza): la PC
  * le da a la tablet una llave secreta. Por Wi-Fi, la PC manda un `reto` al azar y la tablet
@@ -209,6 +240,8 @@ export interface Vinculo {
   equipo: string
 }
 export const FIRMA_PREFIJO = 'mirador-wifi-1|'
+/** Para derivar la llave de cada conexión por Wi-Fi (HKDF): ver agente/cifrado.ts. */
+export const SESION_INFO = 'mirador-sesion-1'
 
 /** Mensajes de la PC al panel. */
 export type DeAgente =
@@ -225,6 +258,9 @@ export type DeAgente =
   /** cómo le fue a un botón que tocó el panel */
   | { tipo: 'deckHecho'; id: string; ok: boolean; error?: string }
   | { tipo: 'audio'; estado: EstadoAudio }
+  | { tipo: 'notificaciones'; estado: EstadoNotificaciones }
+  /** el logo de una app (data URL); llega una vez por app */
+  | { tipo: 'iconoApp'; app: string; icono: string }
   /** el panel responde con `pong` y el mismo id; así se mide la ida y vuelta sin comparar relojes */
   | { tipo: 'ping'; id: number }
   /** lo que tardó el último ping, para que el panel lo muestre */
@@ -241,6 +277,7 @@ export type DePanel =
   | { tipo: 'respuesta'; id: string; firma: string }
   /** tocaron un botón del deck: solo el id; la PC sabe qué hacer */
   | { tipo: 'deck'; id: string }
+  | ({ tipo: 'notificacion' } & AccionNotificacion)
 
 /** Para leer un mensaje que llegó por la red sin confiar en él a ciegas. */
 export function leerMensaje<T extends { tipo: string }>(texto: string): T | null {

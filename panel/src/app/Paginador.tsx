@@ -8,6 +8,7 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Muelle } from '../anim/muelle'
 import { ahora, marcarPaginando } from '../anim/tiempo'
+import { useNavegacion } from '../estado/navegacion'
 
 interface Pagina {
   id: string
@@ -65,6 +66,15 @@ export function Paginador({ paginas }: { paginas: Pagina[] }) {
     cancelAnimationFrame(animacion.current)
     animacion.current = 0
   }
+
+  // pedidos de ir a una página desde otra parte (el aviso emergente, el contador de arriba)
+  const pedido = useNavegacion(s => s.pedido)
+  useEffect(() => {
+    if (!pedido) return
+    const i = paginas.findIndex(p => p.id === pedido.id)
+    if (i >= 0) ir(i)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [pedido])
 
   useEffect(() => {
     const el = caja.current!

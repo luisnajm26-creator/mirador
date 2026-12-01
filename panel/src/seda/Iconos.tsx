@@ -177,6 +177,26 @@ export const IconoMicrofonoApagado = () => (
   </svg>
 )
 
+export const IconoCampana = () => (
+  <svg {...base}>
+    <path d="M6 9a6 6 0 0 1 12 0c0 6 2.5 7.5 2.5 7.5h-17S6 15 6 9Z" />
+    <path d="M10 20a2.2 2.2 0 0 0 4 0" />
+  </svg>
+)
+
+export const IconoCampanaApagada = () => (
+  <svg {...base}>
+    <path d="M8.6 4.1A6 6 0 0 1 18 9c0 3 .6 4.9 1.3 6M17 16.5H3.5S6 15 6 9c0-.6.1-1.2.3-1.8" />
+    <path d="M10 20a2.2 2.2 0 0 0 4 0M3 3l18 18" />
+  </svg>
+)
+
+export const IconoCerrar = () => (
+  <svg {...base}>
+    <path d="m6 6 12 12M18 6 6 18" />
+  </svg>
+)
+
 export const IconoPalomita = () => (
   <svg {...base} strokeWidth={3}>
     <path d="m5 12.5 4.5 4.5L19 7.5" />

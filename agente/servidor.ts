@@ -7,7 +7,9 @@
  *     llave de su vínculo (ver vinculos.ts). Sin firma, no recibe datos ni puede mandar controles.
  * - HTTP: sirve el panel compilado (dist/) solo a esta misma PC, para verlo en su navegador.
  *
- * Pendiente (fase 6): cifrar los mensajes del Wi-Fi y vincular sin cable (código o QR).
+ *     Después de la firma, todo va cifrado con una llave propia de esa conexión (cifrado.ts).
+ *
+ * Pendiente (fase 6): vincular sin cable (código o QR).
  */
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -18,6 +20,8 @@ import { CSP } from '../shared/csp.js'
 import {
   ACCIONES_MUSICA,
   leerMensaje,
+  type AccionNotificacion,
+  type EstadoNotificaciones,
   PROTOCOLO,
   PUERTO,
   type AccionMusica,
@@ -29,6 +33,7 @@ import {
   type Musica,
   type Sistema,
 } from '../shared/protocolo.js'
+import { BINARIO, crearSesion, TEXTO } from './cifrado.js'
 import { direccionesLocales, type iniciarVinculos } from './vinculos.js'
 
 export interface Panel {
@@ -105,6 +110,8 @@ export function iniciarServidor(opciones: {
   alTocarBoton: (id: string) => Promise<{ ok: boolean; error?: string }>
   /** el deck (sin acciones) para mandarle a cada panel que entra */
   deckVisible: () => DeckVisible
+  /** descartar notificaciones o silenciar apps (ya validado) */
+  alNotificacion: (accion: AccionNotificacion) => void
 }) {
   const carpeta = path.resolve(opciones.carpetaPanel)
   // solo los paneles ya aceptados (por USB, el navegador de la PC, o Wi-Fi con firma correcta)
@@ -113,6 +120,8 @@ export function iniciarServidor(opciones: {
   let musica: Musica = { activa: false }
   let portada: Extract<DeAgente, { tipo: 'portada' }> | null = null
   let audio: EstadoAudio | null = null
+  let notificaciones: EstadoNotificaciones | null = null
+  const iconosApps = new Map<string, string>()
   const fallos = new Map<string, { cuantos: number; hasta: number }>()
 
   const servidor = http.createServer((pedido, respuesta) => servirArchivo(carpeta, pedido, respuesta))
@@ -129,9 +138,17 @@ export function iniciarServidor(opciones: {
     },
   })
 
-  const enviar = (ws: WebSocket, m: DeAgente) => {
-    if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(m))
+  // por Wi-Fi, cada conexión tiene su llave (ver cifrado.ts); por USB y en la PC, sin cifrar
+  const sesiones = new Map<WebSocket, ReturnType<typeof crearSesion>>()
+
+  /** Manda algo a un panel: cifrado si llegó por Wi-Fi. */
+  const mandar = (ws: WebSocket, tipo: number, datos: string | Buffer) => {
+    if (ws.readyState !== WebSocket.OPEN) return
+    const sesion = sesiones.get(ws)
+    if (sesion) ws.send(sesion.cifrar(tipo, datos))
+    else ws.send(datos)
   }
+  const enviar = (ws: WebSocket, m: DeAgente) => mandar(ws, TEXTO, JSON.stringify(m))
 
   wss.on('connection', (ws, pedido) => {
     const ip = pedido.socket.remoteAddress ?? ''
@@ -153,6 +170,8 @@ export function iniciarServidor(opciones: {
       enviar(ws, { tipo: 'musica', datos: musica })
       enviar(ws, { tipo: 'deck', deck: opciones.deckVisible() })
       if (audio) enviar(ws, { tipo: 'audio', estado: audio })
+      for (const [app, icono] of iconosApps) enviar(ws, { tipo: 'iconoApp', app, icono })
+      if (notificaciones) enviar(ws, { tipo: 'notificaciones', estado: notificaciones })
     }
 
     // por Wi-Fi: primero el reto; si en 5 s no llega una firma correcta, se cierra
@@ -177,8 +196,19 @@ export function iniciarServidor(opciones: {
     }, 3000)
 
     ws.on('message', (datos, binario) => {
-      if (binario) return
-      const m = leerMensaje<DePanel>(datos.toString())
+      let texto: string
+      const sesion = sesiones.get(ws)
+      if (sesion) {
+        // ya entró por Wi-Fi: todo tiene que venir cifrado con su llave; lo demás se ignora
+        if (!binario) return
+        const claro = sesion.descifrar(Buffer.isBuffer(datos) ? datos : Buffer.from(datos as ArrayBuffer))
+        if (!claro || claro.tipo !== TEXTO) return
+        texto = claro.datos.toString()
+      } else {
+        if (binario) return
+        texto = datos.toString()
+      }
+      const m = leerMensaje<DePanel>(texto)
       if (!m) return
 
       if (!aceptado) {
@@ -196,6 +226,8 @@ export function iniciarServidor(opciones: {
         clearTimeout(plazo)
         fallos.delete(ip)
         panel.dispositivo = vinculo.nombre
+        // desde aquí, todo cifrado con la llave de esta conexión
+        sesiones.set(ws, crearSesion(vinculo.llave, reto))
         aceptar()
         return
       }
@@ -221,6 +253,12 @@ export function iniciarServidor(opciones: {
         // solo un id: qué hace ese botón lo sabe la PC
         const id = String(m.id).slice(0, 100)
         void opciones.alTocarBoton(id).then(r => enviar(ws, { tipo: 'deckHecho', id, ...r }))
+      } else if (m.tipo === 'notificacion') {
+        // solo estas acciones, con datos de la forma correcta
+        if (m.accion === 'descartar' && Number.isInteger(m.id)) opciones.alNotificacion({ accion: 'descartar', id: m.id })
+        else if (m.accion === 'descartarTodas') opciones.alNotificacion({ accion: 'descartarTodas' })
+        else if (m.accion === 'silenciarApp' && typeof m.app === 'string') opciones.alNotificacion({ accion: 'silenciarApp', app: m.app, nombre: String(m.nombre ?? '') })
+        else if (m.accion === 'mostrarApp' && typeof m.app === 'string') opciones.alNotificacion({ accion: 'mostrarApp', app: m.app })
       } else if (m.tipo === 'vincular') {
         // el vínculo solo se da por el cable (la app de la tablet por USB), nunca por la red
         if (panel.via !== 'usb') return
@@ -236,6 +274,7 @@ export function iniciarServidor(opciones: {
       clearInterval(latido)
       clearTimeout(plazo)
       paneles.delete(ws)
+      sesiones.delete(ws)
       opciones.alCambiar()
     })
     ws.on('error', () => ws.terminate())
@@ -245,8 +284,8 @@ export function iniciarServidor(opciones: {
   // en todas las interfaces: la tablet puede llegar por Wi-Fi (con firma)
   servidor.listen(PUERTO, '0.0.0.0')
 
-  const aTodos = (texto: string | Buffer) => {
-    for (const ws of paneles.keys()) if (ws.readyState === WebSocket.OPEN) ws.send(texto)
+  const aTodos = (texto: string) => {
+    for (const ws of paneles.keys()) mandar(ws, TEXTO, texto)
   }
 
   return {
@@ -264,7 +303,7 @@ export function iniciarServidor(opciones: {
     },
     /** el espectro, 60 por segundo: binario y sin esperar (si un panel va lento, se salta cuadros) */
     enviarEspectro(cuadro: Buffer) {
-      for (const ws of paneles.keys()) if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 64 * 1024) ws.send(cuadro)
+      for (const ws of paneles.keys()) if (ws.bufferedAmount < 64 * 1024) mandar(ws, BINARIO, cuadro)
     },
     enviarDeck(deck: DeckVisible) {
       aTodos(JSON.stringify({ tipo: 'deck', deck } satisfies DeAgente))
@@ -272,6 +311,14 @@ export function iniciarServidor(opciones: {
     enviarAudio(estado: EstadoAudio) {
       audio = estado
       aTodos(JSON.stringify({ tipo: 'audio', estado } satisfies DeAgente))
+    },
+    enviarNotificaciones(estado: EstadoNotificaciones) {
+      notificaciones = estado
+      aTodos(JSON.stringify({ tipo: 'notificaciones', estado } satisfies DeAgente))
+    },
+    enviarIconoApp(app: string, icono: string) {
+      iconosApps.set(app, icono)
+      aTodos(JSON.stringify({ tipo: 'iconoApp', app, icono } satisfies DeAgente))
     },
     /** Cierra las conexiones por Wi-Fi (al olvidar los vínculos). */
     cerrarWifi() {

@@ -2,14 +2,14 @@
 
 Panel para la tablet: monitoreo de la PC, música, deck de botones, notificaciones y, después, una sección para Claude y otras IAs. Un **agente** en la PC (Electron, en la bandeja) le manda datos a un **panel** (React + Vite, empaquetado con Capacitor para Android) por WebSocket. Se hizo con ayuda de Claude: el autor define la idea, el diseño y las pruebas. Este archivo es el mapa del proyecto.
 
-El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase 0** (pruebas de que se puede, `docs/decisiones.md`), **fase 1** (esqueleto, diseño *Seda*, USB), **fase 2** (temperaturas, GPU y gráficas en primer plano) **fase 3** (música: canción, portada, controles, espectro, espectrograma, sonoridad) y **fase 4** (deck con editor en la PC). Adelantado de la fase 6: **Wi-Fi con vínculo por cable y firma** (falta cifrar los mensajes y vincular sin cable). Lo siguiente: 5 (notificaciones), 6 (cifrado y vínculo por código/QR), 7 (IA). Pendiente opcional: letras sincronizadas.
+El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase 0** (pruebas de que se puede, `docs/decisiones.md`), **fase 1** (esqueleto, diseño *Seda*, USB), **fase 2** (temperaturas, GPU y gráficas en primer plano) **fase 3** (música: canción, portada, controles, espectro, espectrograma, sonoridad), **fase 4** (deck con editor en la PC) y **fase 5** (notificaciones). Adelantado de la fase 6: **Wi-Fi con vínculo por cable, firma y cifrado AES-GCM** (falta vincular sin cable, con código o QR). Lo siguiente: 6 (vínculo sin cable), 7 (IA). Pendiente opcional: letras sincronizadas.
 
 ## Reglas
 
 - **Español** en respuestas, comentarios y commits. Los comentarios explican el porqué.
 - **Sin servicios de Google**: la tablet es una Huawei MatePad 11.5 (BTK-W09, Android 12, WebView de Huawei **114**). Nada de Firebase, Play Services, etc. Antes de usar una API reciente de JS o CSS, revisar que exista en Chrome 114 (polyfills en `panel/src/lib/polyfills.ts`).
 - **Fluidez**: animaciones que dependen del tiempo (`anim/tiempo.ts`), y en cada cuadro solo `transform`/`opacity`. Nada aparece ni desaparece de golpe.
-- **Seguridad**: el agente escucha en la red, pero desde fuera de la PC solo acepta la app de la tablet (`Origin: http://localhost`) y, antes de darle nada, le exige firmar un reto con la llave de su vínculo (`agente/vinculos.ts`). El vínculo solo se entrega por USB. El HTTP (el panel para el navegador) solo responde a la propia PC. Revisa el `Origin` de cada WebSocket. El panel nunca manda comandos libres: en la fase 4 mandará acciones por id y el agente solo ejecuta las de su lista.
+- **Seguridad**: el agente escucha en la red, pero desde fuera de la PC solo acepta la app de la tablet (`Origin: http://localhost`) y, antes de darle nada, le exige firmar un reto con la llave de su vínculo (`agente/vinculos.ts`); después todo va cifrado (`agente/cifrado.ts` y su par en la tablet). El vínculo solo se entrega por USB. El HTTP (el panel para el navegador) solo responde a la propia PC. Revisa el `Origin` de cada WebSocket. El panel nunca manda comandos libres: en la fase 4 mandará acciones por id y el agente solo ejecuta las de su lista.
 - El diseño se **inspira** en el fondo Cosmo Media Player (cosmolabs-kr/Wallpaper), que no tiene licencia: no se copia nada de su código ni de sus imágenes.
 - Repo público (cuando se publique la versión 1) `luisnajm26-creator/mirador`, MIT, con correo noreply. Commits con la línea `Co-Authored-By` de Claude.
 
@@ -38,7 +38,8 @@ El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase
 shared/protocolo.ts     mensajes agente ↔ panel (DeAgente, DePanel), PUERTO 47200, PROTOCOLO
 shared/csp.ts           CSP del panel (connect-src: solo el agente)
 agente/                 main.ts (bandeja, ciclo de 1 s), servidor.ts (HTTP + WebSocket, orígenes, reto del Wi-Fi),
-                        vinculos.ts (llaves de las tablets vinculadas, firma HMAC),
+                        vinculos.ts (llaves de las tablets vinculadas, firma HMAC), cifrado.ts (AES-GCM del Wi-Fi),
+                        ajustes.ts (ajustes.json: apps silenciadas),
                         datos.ts (CPU/RAM con os, red con netstat -e, discos con systeminformation),
                         usb.ts (adb reverse automático), sensores.ts (tubería con el programa de sensores,
                         lo abre sin administrador o corre la tarea), tarea-sensores.ps1 (crea/quita la tarea)
@@ -47,14 +48,17 @@ agente/                 main.ts (bandeja, ciclo de 1 s), servidor.ts (HTTP + Web
                         editor.ts + preload.cts (ventana «Editar el deck» y su puente seguro)
 ayudante/               C#, sin administrador, hijo del agente (stdin/stdout JSON): Musica.cs (SMTC, portada,
                         controles), Audio.cs (loopback NAudio, FFT, 64 bandas por canal y nivel, 60/s), Salida.cs,
-                        Teclas.cs (SendInput), Volumen.cs (volumen y micrófono con avisos), Iconos.cs (256 px → PNG)
+                        Teclas.cs (SendInput), Volumen.cs (volumen y micrófono con avisos), Iconos.cs (256 px → PNG),
+                        Notificaciones.cs (centro de actividades cada 1,5 s, logos, descartar)
 sensores/               programa en C# con LibreHardwareMonitorLib: Program.cs (bucle y tubería),
                         Lectura.cs (qué sensores se eligen; nombres = Sensores de shared/protocolo.ts)
 panel/index.html        pantalla de inicio (dentro del HTML para verse al instante)
 panel/src/
   app/                  App, Paginador (muelle + arrastre), Arriba (píldora de conexión), Buscando, inicio.ts
-  conexion/             cliente.ts (prueba USB y luego Wi-Fi, 3 s por dirección; reto, ping/pong), simulador.ts,
-                        vinculo.ts (el vínculo guardado y la firma con WebCrypto)
+  conexion/             cliente.ts (prueba USB y luego Wi-Fi, 3 s por dirección; reto, cifrado en orden, ping/pong),
+                        simulador.ts, vinculo.ts (el vínculo guardado y la firma), cifrado.ts (AES-GCM con WebCrypto)
+  avisos/               PaginaAvisos (grupos por app en mosaico, descartar, silenciar), Emergente, IconoDeApp
+  estado/avisos.ts      notificaciones, logos y el aviso emergente; estado/navegacion.ts (irAPagina)
   estado/               panel.ts (zustand), historial.ts (series, fuera de React; cada una con su periodo),
                         musica.ts (canción y portada en zustand; espectro y sonoridad fuera de React)
   musica/               AhoraSuena (portada, vinilo, avance, controles), Visuales (espectro, espectrograma,
@@ -69,7 +73,7 @@ panel/src/
   editor/               Editor (ventana de la PC, modo #editor), teclas.ts (nombres = ayudante/Teclas.cs),
                         simulado.ts (puente de mentira con ?simulador#editor)
   estado/deck.ts        deck visible, estado del audio y resultado de cada toque
-  paginas/Paginas.tsx   Inicio, Música y Rendimiento (App.tsx las ordena: Inicio, Música, Deck, Rendimiento)
+  paginas/Paginas.tsx   Inicio, Música y Rendimiento (App.tsx las ordena: Inicio, Música, Deck, Avisos, Rendimiento)
   platform/             web o android: direcciones del agente y si se permite el simulador
 android/.../MainActivity.java   pantalla encendida, pantalla completa, pide 120 Hz
 pruebas/fase0/          pruebas desechables (C#, Capacitor, hooks); ver docs/decisiones.md
@@ -90,6 +94,10 @@ docs/pruebas/           listas de pruebas para el autor
 - **Firewall de Windows**: si la ventana de permiso se cierra sin aceptar (o la red es «Pública»), Windows crea reglas que BLOQUEAN a ese electron.exe; la tablet no entra por Wi-Fi aunque todo lo demás esté bien. Revisar con `Get-NetFirewallApplicationFilter` y usar `scripts/firewall-wifi.ps1`.
 - **Con las temperaturas completas activas**, la tarea «Mirador Sensores» corre con administrador y tiene tomado `dist-sensores/`: `npm run build` falla al copiarlo. Si `sensores/` no cambió, compilar lo demás por separado; si cambió, «Quitar las temperaturas completas» en la bandeja, compilar y volver a activar.
 - **Canvas que se corre sobre sí mismo** (espectrograma): `drawImage(canvas, -x, 0)` con el modo normal acumula transparencia; usar `globalCompositeOperation = 'copy'`.
+- **Listas con desplazamiento propio dentro de una página** necesitan `touch-action: pan-y`: con `auto` el navegador se queda con el gesto horizontal (manda `pointercancel`) y el paginador no se mueve. Pasó en Avisos: no se podía salir de la página.
+- **Notificaciones**: `ClearNotifications` no borra nada desde una app sin paquete; `RemoveNotification` (una por una) sí. Y nunca ocultar algo «borrado» sin confirmar: la página Avisos lo vuelve a mostrar si la PC lo sigue informando a los 3 s.
+- **Privacidad al probar**: la página Avisos muestra mensajes reales del autor. Revisarla con `scripts/cdp.mjs` (contar grupos y avisos), no con capturas; para descartar, crear un aviso propio con `ToastNotificationManager` desde PowerShell (ver docs/decisiones.md).
+- **Un panel viejo por Wi-Fi no entiende el cifrado**: tras cambiar el protocolo del Wi-Fi hay que reinstalar el APK (por adb inalámbrico basta).
 - **Scripts de prueba con rutas de Windows**: escribirlos como archivo, no con heredoc en Git Bash (las `\\` se vuelven `\` y JavaScript las borra). Con PowerShell, `echo`/`printf` también las alteran.
 - **El agente vuelve a abrir el ayudante** a los 3 s si se cierra: para recompilar `ayudante/`, cerrar antes el agente (si no, `dotnet publish` encuentra el .dll tomado).
 - **Íconos del Shell**: `IShellItemImageFactory` necesita un hilo STA (Iconos.cs abre uno por pedido) y la llamada a `SHCreateItemFromParsingName` va declarada «a mano» (GUID por referencia, puntero crudo).

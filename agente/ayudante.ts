@@ -9,7 +9,7 @@ import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
 import readline from 'node:readline'
-import { BANDAS, ESPECTRO, type AccionMusica, type EstadoAudio, type Musica } from '../shared/protocolo.js'
+import { BANDAS, ESPECTRO, type AccionMusica, type EstadoAudio, type Musica, type Notificacion } from '../shared/protocolo.js'
 
 export interface EventosAyudante {
   musica(m: Musica): void
@@ -17,6 +17,8 @@ export interface EventosAyudante {
   /** ya armado en el formato binario del protocolo (131 bytes) */
   espectro(cuadro: Buffer): void
   audio(estado: EstadoAudio): void
+  notificaciones(permitido: boolean, lista: Notificacion[]): void
+  iconoApp(app: string, icono: string): void
 }
 
 /** Lo que tarda como mucho un pedido (un ícono de un programa grande puede tardar un poco). */
@@ -54,6 +56,10 @@ export function iniciarAyudante(raiz: string, eventos: EventosAyudante) {
         eventos.portada(m as unknown as { id: string; mime: string; datos: string })
       } else if (m.tipo === 'audio') {
         eventos.audio(m.estado as EstadoAudio)
+      } else if (m.tipo === 'notificaciones') {
+        eventos.notificaciones(m.permitido !== false, Array.isArray(m.lista) ? (m.lista as Notificacion[]) : [])
+      } else if (m.tipo === 'iconoApp' && typeof m.app === 'string' && typeof m.icono === 'string') {
+        eventos.iconoApp(m.app, m.icono)
       } else if (m.tipo === 'espectro') {
         const izquierda = Buffer.from(String(m.izquierda), 'base64')
         const derecha = Buffer.from(String(m.derecha), 'base64')
@@ -116,6 +122,8 @@ export function iniciarAyudante(raiz: string, eventos: EventosAyudante) {
     teclas: (teclas: string[]) => hecho({ tipo: 'teclas', teclas }),
     volumen: (accion: string) => hecho({ tipo: 'volumen', accion }),
     microfono: () => hecho({ tipo: 'microfono' }),
+    /** Quita una notificación de Windows (o todas, sin id). */
+    descartar: (notificacion?: number) => hecho({ tipo: 'descartar', notificacion }),
     /** El ícono de un programa en 256 px como data URL, o null. */
     async icono(ruta: string) {
       const r = await pedir({ tipo: 'icono', ruta })

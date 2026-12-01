@@ -23,7 +23,7 @@ export function guardarVinculo(v: Vinculo) {
   }
 }
 
-const aBytes = (b64: string) => Uint8Array.from(atob(b64), c => c.charCodeAt(0))
+export const aBytes = (b64: string) => Uint8Array.from(atob(b64), c => c.charCodeAt(0))
 const aBase64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes))
 
 /** La firma del reto: HMAC-SHA256 con la llave del vínculo. La llave nunca sale de la tablet. */

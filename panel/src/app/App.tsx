@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import { Emergente } from '../avisos/Emergente'
+import { PaginaAvisos } from '../avisos/PaginaAvisos'
 import { iniciarConexion } from '../conexion/cliente'
 import { PaginaDeck } from '../deck/PaginaDeck'
 import { usePanel } from '../estado/panel'
@@ -31,6 +33,7 @@ const PAGINAS = [
   { id: 'inicio', titulo: 'Inicio', contenido: <Inicio /> },
   { id: 'musica', titulo: 'Música', contenido: <Musica /> },
   { id: 'deck', titulo: 'Deck', contenido: <PaginaDeck /> },
+  { id: 'avisos', titulo: 'Avisos', contenido: <PaginaAvisos /> },
   { id: 'rendimiento', titulo: 'Rendimiento', contenido: <Rendimiento /> },
 ]
 
@@ -56,6 +59,7 @@ export function App() {
           <Arriba />
           {hayDatos && <Paginador paginas={PAGINAS} />}
           {buscando.montado && <Buscando saliendo={buscando.saliendo} />}
+          <Emergente />
         </div>
       )}
     </>

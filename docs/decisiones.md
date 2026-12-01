@@ -48,6 +48,16 @@ Pruebas desechables en `pruebas/fase0/` para saber, antes de construir, qué fun
 - **Lección**: el primer intento de íconos «fallaba» con E_INVALIDARG… pero el error era del script de prueba: escrito desde la consola de Git Bash, las barras dobles de la ruta se volvieron sencillas y JavaScript las borró («C:Windowsexplorer.exe»). Los scripts de prueba con rutas de Windows van en archivo (herramienta de escritura), no en heredoc.
 - Límites de Windows: SendInput no llega a ventanas de administrador ni manda Win+L (para bloquear, un comando `rundll32.exe user32.dll,LockWorkStation`, que viene en el deck inicial).
 
+## Fase 5 (notificaciones) y Wi-Fi cifrado
+
+- **Primero el cifrado**: las notificaciones traen mensajes privados y el Wi-Fi viajaba en claro por la red de casa. Se adelantó de la fase 6: tras la firma, cada conexión deriva su llave con HKDF-SHA256(llave del vínculo, reto) y todo va con AES-256-GCM ([12 de azar][cifrado + 16 de sello]; primer byte adentro: 0 JSON, 1 binario). Node (`agente/cifrado.ts`) y WebCrypto (`panel/src/conexion/cifrado.ts`) usan el mismo formato; probado en los dos sentidos (mensajes, 354 cuadros de espectro y un pong cifrado que la PC entendió). En la tablet, colas para que cifrar/descifrar (asíncrono) no cruce mensajes.
+- **Notificaciones**: el ayudante lee el centro de actividades cada 1,5 s (el evento de «nueva» pide paquete) y avisa solo si cambió; manda el logo de cada app una vez (las de escritorio no tienen: la tablet pone la inicial con un color estable por nombre). Descartar quita también de Windows.
+- **«Borrar todas» no borraba**: `ClearNotifications` no hace nada desde una app sin paquete (y el agente se tragaba el error). Ahora se borran una por una con `RemoveNotification`, que sí funciona, y los errores quedan anotados. La tablet, además, ocultaba todo con la animación aunque no se hubiera borrado: ahora lo vuelve a mostrar si la PC lo sigue informando a los 3 s.
+- **Atascado en Avisos**: la lista con desplazamiento propio tenía `touch-action: auto` y el navegador se quedaba con el deslizamiento horizontal; con `pan-y` el gesto vuelve al paginador (comprobado en la tablet: entra y sale de Avisos deslizando sobre la lista).
+- **Apps silenciadas** se guardan en `ajustes.json` del agente y no se mandan a la tablet; en Windows siguen normal.
+- **Emergente** solo para lo que llega después de conectar (la primera lista no cuenta como nueva).
+- **Privacidad al probar**: revisar la página Avisos con `scripts/cdp.mjs` contando grupos y avisos, no con capturas (una captura en esa página mostró mensajes reales). Para probar descartar, usar un aviso propio (`ToastNotificationManager` desde PowerShell), nunca los del usuario.
+
 ## Notas
 
 - La latencia «ida y vuelta» de la prueba 1 no sirve: los relojes de la PC y la tablet están desfasados ~4,4 s. En la app hay que medirla con un ping que vaya y vuelva, sin comparar relojes.

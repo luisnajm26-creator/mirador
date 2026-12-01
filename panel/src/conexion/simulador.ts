@@ -2,7 +2,19 @@
  * Datos inventados con la misma forma que los del agente, para diseñar el panel en el
  * navegador sin la PC. Cambian poco a poco (como los reales), no a saltos.
  */
-import { BANDAS, ESPECTRO, type AccionMusica, type DeckVisible, type Equipo, type EstadoAudio, type Musica, type Sistema } from '../../../shared/protocolo'
+import {
+  BANDAS,
+  ESPECTRO,
+  type AccionMusica,
+  type AccionNotificacion,
+  type DeckVisible,
+  type Equipo,
+  type EstadoAudio,
+  type EstadoNotificaciones,
+  type Musica,
+  type Notificacion,
+  type Sistema,
+} from '../../../shared/protocolo'
 
 const GB = 1024 ** 3
 
@@ -80,6 +92,30 @@ let audio: EstadoAudio = { volumen: 40, silenciado: false, microfono: { silencia
 let alAudio: ((a: EstadoAudio) => void) | null = null
 let alResultado: ((id: string, ok: boolean, error?: string) => void) | null = null
 
+// ---------- notificaciones de mentira ----------
+
+const minutos = (m: number) => Date.now() - m * 60_000
+let notificaciones: Notificacion[] = [
+  { id: 1, app: 'whatsapp', nombre: 'WhatsApp', titulo: 'Mamá', texto: '¿Ya comiste? Te guardé de la sopa que te gusta', hora: minutos(2) },
+  { id: 2, app: 'whatsapp', nombre: 'WhatsApp', titulo: 'Equipo de fútbol', texto: 'Carlos: ¿Quién lleva el balón el sábado?', hora: minutos(14) },
+  { id: 3, app: 'discord', nombre: 'Discord', titulo: '#general', texto: 'Ana: ya subí el video, avísenme qué tal quedó', hora: minutos(31) },
+  { id: 4, app: 'claude', nombre: 'Claude', titulo: 'Claude terminó', texto: 'La tarea «Mirador · fase 5» está lista para revisar', hora: minutos(48) },
+  { id: 5, app: 'windows', nombre: 'Seguridad de Windows', titulo: 'Análisis completado', texto: 'No se encontraron amenazas', hora: minutos(95) },
+]
+let silenciadas: { app: string; nombre: string }[] = []
+let alNotificacionesSim: ((e: EstadoNotificaciones) => void) | null = null
+const mandarNotificaciones = () =>
+  alNotificacionesSim?.({ permitido: true, lista: notificaciones.filter(n => !silenciadas.some(s => s.app === n.app)), silenciadas })
+
+/** Las acciones de la página Avisos, cuando se usa el simulador. */
+export function simularNotificacion(a: AccionNotificacion) {
+  if (a.accion === 'descartar') notificaciones = notificaciones.filter(n => n.id !== a.id)
+  if (a.accion === 'descartarTodas') notificaciones = []
+  if (a.accion === 'silenciarApp') silenciadas = [...silenciadas, { app: a.app, nombre: a.nombre }]
+  if (a.accion === 'mostrarApp') silenciadas = silenciadas.filter(s => s.app !== a.app)
+  mandarNotificaciones()
+}
+
 /** Un botón del deck, cuando se usa el simulador: responde como la PC (y el volumen cambia de verdad). */
 export function simularBoton(id: string) {
   setTimeout(() => {
@@ -103,12 +139,25 @@ export function crearSimulador(
   alMusica: (m: Musica) => void,
   alPortada: (id: string, url: string) => void,
   alEspectro: (cuadro: Uint8Array) => void,
-  deck: { alDeck: (d: DeckVisible) => void; alAudio: (a: EstadoAudio) => void; alResultado: (id: string, ok: boolean, error?: string) => void },
+  deck: {
+    alDeck: (d: DeckVisible) => void
+    alAudio: (a: EstadoAudio) => void
+    alResultado: (id: string, ok: boolean, error?: string) => void
+    alNotificaciones: (e: EstadoNotificaciones) => void
+  },
 ) {
   alAudio = deck.alAudio
   alResultado = deck.alResultado
   deck.alDeck(deckDePrueba)
   deck.alAudio(audio)
+  alNotificacionesSim = deck.alNotificaciones
+  mandarNotificaciones()
+  // cada 25 s llega una nueva, para ver el aviso emergente
+  let siguienteId = 100
+  const relojAvisos = setInterval(() => {
+    notificaciones = [{ id: siguienteId++, app: 'discord', nombre: 'Discord', titulo: '#juegos', texto: 'Luis: ¿una partida en 10 min?', hora: Date.now() }, ...notificaciones]
+    mandarNotificaciones()
+  }, 25_000)
   const cpu = caminante(24, 3, 96, 14)
   const ram = caminante(0.58, 0.4, 0.9, 0.02)
   const bajada = caminante(1.2e6, 0, 9e6, 1.4e6)
@@ -235,6 +284,7 @@ export function crearSimulador(
     clearInterval(reloj)
     clearInterval(relojCancion)
     clearInterval(relojEspectro)
+    clearInterval(relojAvisos)
     controlar = null
   }
 }

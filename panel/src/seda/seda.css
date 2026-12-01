@@ -373,9 +373,12 @@ body {
   color: var(--tinta-3);
 }
 
+/* el contador de avisos (si lo hay) y la píldora de conexión van juntos a la derecha */
+.marca {
+  margin-right: auto;
+}
 .conexion {
   --c: var(--ambar);
-  margin-left: auto;
   display: flex;
   align-items: center;
   gap: 9px;
