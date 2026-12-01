@@ -1,0 +1,74 @@
+{
+    "hooks":  {
+                  "SessionStart":  [
+                                       {
+                                           "hooks":  [
+                                                         {
+                                                             "command":  "node \"C:/Users/Luis/Documents/Mirador/pruebas/fase0/claude-hook/enviar.mjs\"",
+                                                             "type":  "command"
+                                                         }
+                                                     ]
+                                       }
+                                   ],
+                  "UserPromptSubmit":  [
+                                           {
+                                               "hooks":  [
+                                                             {
+                                                                 "command":  "node \"C:/Users/Luis/Documents/Mirador/pruebas/fase0/claude-hook/enviar.mjs\"",
+                                                                 "type":  "command"
+                                                             }
+                                                         ]
+                                           }
+                                       ],
+                  "PreToolUse":  [
+                                     {
+                                         "hooks":  [
+                                                       {
+                                                           "command":  "node \"C:/Users/Luis/Documents/Mirador/pruebas/fase0/claude-hook/enviar.mjs\"",
+                                                           "type":  "command"
+                                                       }
+                                                   ]
+                                     }
+                                 ],
+                  "PostToolUse":  [
+                                      {
+                                          "hooks":  [
+                                                        {
+                                                            "command":  "node \"C:/Users/Luis/Documents/Mirador/pruebas/fase0/claude-hook/enviar.mjs\"",
+                                                            "type":  "command"
+                                                        }
+                                                    ]
+                                      }
+                                  ],
+                  "Notification":  [
+                                       {
+                                           "hooks":  [
+                                                         {
+                                                             "command":  "node \"C:/Users/Luis/Documents/Mirador/pruebas/fase0/claude-hook/enviar.mjs\"",
+                                                             "type":  "command"
+                                                         }
+                                                     ]
+                                       }
+                                   ],
+                  "Stop":  [
+                               {
+                                   "hooks":  [
+                                                 {
+                                                     "command":  "node \"C:/Users/Luis/Documents/Mirador/pruebas/fase0/claude-hook/enviar.mjs\"",
+                                                     "type":  "command"
+                                                 }
+                                             ]
+                               }
+                           ],
+                  "SessionEnd":  [
+                                     {
+                                         "hooks":  [
+                                                       {
+                                                           "command":  "node \"C:/Users/Luis/Documents/Mirador/pruebas/fase0/claude-hook/enviar.mjs\"",
+                                                           "type":  "command"
+                                                       }
+                                                   ]
+                                     }
+                                 ]
+              }
+}

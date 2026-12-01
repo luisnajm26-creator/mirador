@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mirador · prueba 0</title>
+<style>
+  /* Prueba desechable: se parece en peso a lo que dibujará la app (fondo, tarjeta con sombras, 64 barras, vinilo) */
+  :root { color-scheme: light; }
+  html, body { margin: 0; height: 100%; font-family: system-ui, sans-serif; color: #1d1f24; }
+  body {
+    background: radial-gradient(120% 90% at 20% 10%, #ffffff 0%, #e9ebef 45%, #d9dce2 100%);
+    display: grid; place-items: center; overflow: hidden;
+  }
+  .tarjeta {
+    width: min(92vw, 900px); padding: 28px; border-radius: 30px;
+    background: rgba(255,255,255,.82);
+    box-shadow: inset 0 0 0 1px rgba(255,255,255,.9), 0 2px 6px rgba(20,30,50,.06), 0 24px 60px rgba(20,30,50,.12);
+    display: grid; grid-template-columns: 180px 1fr; gap: 28px; align-items: center;
+  }
+  .vinilo {
+    width: 180px; height: 180px; border-radius: 50%;
+    background: repeating-radial-gradient(circle, #111 0 2px, #1c1c1c 2px 4px);
+    position: relative; will-change: transform;
+  }
+  .vinilo::after { content: ''; position: absolute; inset: 70px; border-radius: 50%; background: #4f7cff; }
+  .vinilo::before { content: ''; position: absolute; left: 50%; top: 8px; width: 4px; height: 30px; background: #fff7; }
+  .etiqueta { font-size: 11px; letter-spacing: .14em; font-weight: 700; color: #6b7280; text-transform: uppercase; }
+  .etiqueta b { color: #3b82f6; }
+  .cifras { display: flex; gap: 28px; margin: 10px 0 18px; }
+  .cifra { font-size: 44px; font-weight: 300; font-variant-numeric: tabular-nums; }
+  .cifra small { display: block; font-size: 11px; letter-spacing: .12em; color: #6b7280; font-weight: 700; }
+  .barras { display: flex; align-items: flex-end; gap: 3px; height: 120px; }
+  .barras i { flex: 1; height: 100%; background: linear-gradient(#3b82f6, #93c5fd); border-radius: 3px;
+              transform-origin: bottom; transform: scaleY(.02); will-change: transform; }
+  #estado { margin-top: 14px; font-size: 13px; color: #6b7280; }
+</style>
+</head>
+<body>
+  <div class="tarjeta">
+    <div class="vinilo" id="vinilo"></div>
+    <div>
+      <div class="etiqueta"><b>▮▮</b> PRUEBA 0 · <span id="modo">—</span></div>
+      <div class="cifras">
+        <div class="cifra" id="fps">—<small>CUADROS/S</small></div>
+        <div class="cifra" id="msgs">—<small>MENSAJES/S</small></div>
+        <div class="cifra" id="rtt">—<small>IDA Y VUELTA MS</small></div>
+      </div>
+      <div class="barras" id="barras"></div>
+      <div id="estado">Conectando…</div>
+    </div>
+  </div>
+<script>
+  // Primero 12 s por USB (adb reverse → localhost) y después 12 s por Wi-Fi (la IP de la PC).
+  const RUTAS = [
+    { modo: 'USB', url: 'ws://localhost:47201' },
+    { modo: 'WIFI', url: 'ws://192.168.1.151:47201' },
+  ];
+  const $ = (id) => document.getElementById(id);
+  const barras = [];
+  for (let i = 0; i < 64; i++) barras.push($('barras').appendChild(document.createElement('i')));
+
+  let objetivo = new Float32Array(64), actual = new Float32Array(64);
+  let msgs = 0, rtt = '—', modo = '—', ws = null;
+
+  function conectar(i) {
+    if (i >= RUTAS.length) { $('estado').textContent = 'Listo: ya se probaron las dos rutas.'; return; }
+    const ruta = RUTAS[i];
+    modo = ruta.modo; $('modo').textContent = modo;
+    $('estado').textContent = `Conectando por ${modo} a ${ruta.url}…`;
+    ws = new WebSocket(ruta.url);
+    ws.binaryType = 'arraybuffer';
+    const siguiente = () => { if (ws) { ws.onclose = null; ws.close(); ws = null; } setTimeout(() => conectar(i + 1), 500); };
+    const limite = setTimeout(siguiente, 12000);
+    ws.onopen = () => { $('estado').textContent = `Conectada por ${modo}. Midiendo 12 s…`; };
+    ws.onerror = () => { $('estado').textContent = `No se pudo por ${modo}.`; };
+    ws.onclose = () => { clearTimeout(limite); siguiente(); };
+    ws.onmessage = (e) => {
+      msgs++;
+      if (e.data instanceof ArrayBuffer) {
+        const v = new Uint8Array(e.data);
+        for (let b = 0; b < 64; b++) objetivo[b] = v[b] / 255;
+      } else {
+        const m = JSON.parse(e.data);
+        if (m.tipo === 'sensores') rtt = Math.max(0, Date.now() - m.enviado); // relojes de PC y tablet: solo aproximado
+      }
+    };
+  }
+  conectar(0);
+
+  // Medición de cuadros: cuántos por segundo, el peor (percentil 99) y tirones (cuadros que tardaron
+  // más de 1,5 veces lo normal para 120 Hz).
+  let ultimo = performance.now(), cuadros = 0, tiempos = [], giro = 0;
+  function cuadro(ahora) {
+    const dt = ahora - ultimo; ultimo = ahora;
+    cuadros++; tiempos.push(dt);
+    // animación que depende del tiempo, no de los cuadros
+    giro = (giro + dt * 0.09) % 360; // ~33 rpm
+    $('vinilo').style.transform = `rotate(${giro}deg)`;
+    const suave = 1 - Math.exp(-dt / 40);
+    for (let b = 0; b < 64; b++) {
+      actual[b] += (objetivo[b] - actual[b]) * suave;
+      barras[b].style.transform = `scaleY(${0.02 + actual[b] * 0.98})`;
+    }
+    requestAnimationFrame(cuadro);
+  }
+  requestAnimationFrame(cuadro);
+
+  setInterval(() => {
+    const orden = tiempos.slice().sort((a, b) => a - b);
+    const p99 = orden.length ? orden[Math.floor(orden.length * 0.99)].toFixed(1) : '—';
+    const tirones = tiempos.filter((t) => t > 12.5).length;
+    $('fps').firstChild.textContent = cuadros;
+    $('msgs').firstChild.textContent = msgs;
+    $('rtt').firstChild.textContent = rtt;
+    if (ws && ws.readyState === 1) {
+      ws.send(JSON.stringify({ tipo: 'estadistica', modo, fps: cuadros, p99, tirones, msgs, rtt }));
+    }
+    cuadros = 0; msgs = 0; tiempos = [];
+  }, 1000);
+</script>
+</body>
+</html>

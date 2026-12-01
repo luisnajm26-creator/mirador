@@ -1,0 +1,368 @@
+/* Acomodo de las páginas y detalles de cada tarjeta. */
+
+/* ---------- rejillas: horizontal (por defecto) y vertical ---------- */
+
+.inicio {
+  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-rows: 1.1fr 1fr;
+  grid-template-areas:
+    'reloj cpu gpu'
+    'ram red discos';
+}
+.rendimiento {
+  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  grid-template-areas:
+    'nucleos nucleos temps'
+    'cpu2 gpu2 temps';
+}
+@media (orientation: portrait) {
+  .inicio {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 0.8fr 1.15fr 1fr 0.6fr;
+    grid-template-areas:
+      'reloj reloj'
+      'cpu gpu'
+      'ram red'
+      'discos discos';
+  }
+  .rendimiento {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 1fr 1fr;
+    grid-template-areas:
+      'nucleos nucleos'
+      'temps temps'
+      'cpu2 gpu2';
+  }
+}
+
+.espacio-arriba {
+  margin-top: 12px;
+}
+
+/* la gráfica de orilla a orilla: ocupa todo lo de abajo de la tarjeta, sin sus márgenes */
+.grafica.al-borde {
+  width: calc(100% + 44px);
+  margin: 10px -22px -20px;
+  min-height: 80px;
+}
+
+/* ---------- datos chicos en píldora ---------- */
+
+.datos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 4px;
+}
+.dato {
+  --c: var(--tinta-2);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 4px;
+  padding: 5px 11px;
+  border-radius: 999px;
+  background: var(--pista);
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--c);
+  transition: color 600ms ease;
+}
+.dato[data-calor='fresco'] {
+  --c: var(--verde);
+}
+.dato[data-calor='tibio'] {
+  --c: var(--ambar);
+}
+.dato[data-calor='caliente'] {
+  --c: var(--rojo);
+}
+.dato-valor {
+  font-family: var(--numeros);
+  font-weight: 500;
+  font-size: 16px;
+  line-height: 1;
+}
+.dato-unidad,
+.dato-nombre {
+  font-size: 12px;
+  opacity: 0.85;
+}
+
+.aviso {
+  margin: 12px 0 0;
+  font-size: 13px;
+  font-weight: 650;
+  line-height: 1.45;
+  color: var(--tinta-3);
+}
+
+.leyenda {
+  display: flex;
+  gap: 16px;
+  margin-top: 10px;
+  font-size: 12px;
+  font-weight: 800;
+}
+.leyenda span::before {
+  content: '';
+  display: inline-block;
+  width: 10px;
+  height: 3px;
+  margin: 0 6px 3px 0;
+  border-radius: 2px;
+  background: currentColor;
+}
+.color-ambar {
+  color: var(--ambar);
+}
+
+/* ---------- reloj ---------- */
+
+.reloj-dia {
+  margin-top: 12px;
+  font-size: 17px;
+  font-weight: 750;
+  color: var(--tinta-2);
+}
+.reloj-hora {
+  display: flex;
+  align-items: baseline;
+  margin: auto 0 14px;
+  font-size: 100px;
+  font-weight: 200;
+  letter-spacing: -0.03em;
+}
+.reloj-dos {
+  margin: 0 0.03em;
+  animation: parpadeo 2s ease-in-out infinite;
+}
+@keyframes parpadeo {
+  50% {
+    opacity: 0.25;
+  }
+}
+.reloj-segundos {
+  height: 3px;
+  margin-bottom: 12px;
+}
+.reloj-segundos .barra-relleno {
+  transition: transform 1000ms linear;
+}
+@media (orientation: portrait) {
+  .reloj-hora {
+    font-size: 84px;
+  }
+}
+
+/* ---------- procesador y gráfica ---------- */
+
+.fila-numero {
+  display: flex;
+  align-items: flex-end;
+  gap: 16px;
+  margin: 14px 0 10px;
+}
+.nucleos-mini {
+  flex: 1;
+  display: flex;
+  align-items: flex-end;
+  gap: 3px;
+  max-width: 200px;
+  height: 44px;
+  margin-left: auto;
+}
+.nucleos-mini i {
+  flex: 1;
+  height: 100%;
+  border-radius: 3px;
+  background: linear-gradient(to top, var(--acento), var(--acento-2));
+  transform-origin: bottom;
+  transition: transform 800ms var(--curva);
+}
+.fps {
+  margin-left: auto;
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  animation: entrar 600ms var(--curva) both;
+}
+.fps-nombre {
+  font-size: 12px;
+  font-weight: 850;
+  letter-spacing: 0.12em;
+  color: var(--violeta);
+}
+
+/* ---------- red ---------- */
+
+.red-filas {
+  display: flex;
+  gap: 24px;
+  margin-top: 14px;
+}
+.red-nombre {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+.red-nombre::before {
+  content: '';
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: currentColor;
+}
+.color-acento {
+  color: var(--acento);
+}
+.color-violeta {
+  color: var(--violeta);
+}
+
+/* ---------- discos ---------- */
+
+.discos {
+  display: grid;
+  gap: 14px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.disco-fila {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.disco-fila b {
+  font-family: var(--numeros);
+  font-size: 19px;
+  font-weight: 500;
+}
+
+/* ---------- temperaturas ---------- */
+
+.termos {
+  display: grid;
+  gap: 16px;
+  margin: 16px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.termo {
+  --c: var(--verde);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: baseline;
+  row-gap: 7px;
+}
+.termo[data-calor='tibio'] {
+  --c: var(--ambar);
+}
+.termo[data-calor='caliente'] {
+  --c: var(--rojo);
+}
+.termo-nombre {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--tinta-2);
+}
+.termo-valor {
+  font-size: 26px;
+  color: var(--c);
+  transition: color 600ms ease;
+}
+.termo-barra {
+  grid-column: 1 / -1;
+  position: relative;
+  height: 6px;
+  border-radius: 6px;
+  background: var(--pista);
+  overflow: hidden;
+}
+.termo-relleno {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  /* un solo color, el del nivel de calor (un degradado se encogería con la barra y mostraría rojo de más) */
+  background: var(--c);
+  transform-origin: left;
+  transition:
+    transform 900ms var(--curva),
+    background-color 600ms ease;
+}
+.ventiladores {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: auto;
+  padding-top: 14px;
+}
+.ventiladores-lista {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 6px 12px;
+  font-family: var(--numeros);
+  font-size: 15px;
+  color: var(--tinta-2);
+}
+.ventiladores-lista b {
+  font-family: var(--letra);
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--tinta-3);
+}
+
+/* ---------- hilos ---------- */
+
+.nucleos {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(30px, 1fr));
+  gap: 10px;
+  min-height: 0;
+  margin-top: 16px;
+}
+.nucleo {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  min-height: 0;
+}
+.nucleo-columna {
+  position: relative;
+  flex: 1;
+  width: 100%;
+  max-width: 34px;
+  min-height: 40px;
+  border-radius: 10px;
+  background: var(--pista);
+  overflow: hidden;
+}
+.nucleo-relleno {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(to top, var(--acento), var(--acento-2));
+  transform-origin: bottom;
+  transition: transform 800ms var(--curva);
+}
+.nucleo-valor {
+  font-family: var(--numeros);
+  font-size: 15px;
+  color: var(--tinta-2);
+}
+.nucleo-nombre {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--tinta-3);
+}

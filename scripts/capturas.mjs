@@ -1,0 +1,61 @@
+// Captura el panel en una ventana real de Electron puesta fuera de la pantalla, para revisar el
+// diseño en tamaño de tablet (horizontal y vertical) sin depender de nada más.
+// Uso (con `npm run dev` abierto):   npx electron scripts/capturas.mjs
+// Variables opcionales: URL (http://localhost:5173), CARPETA (capturas), ESPERA_MS (9000).
+// Deja horizontal.png y vertical.png (área útil de la MatePad 11.5: 1173×768 y 768×1173).
+//
+// Lecciones (las dos costaron un rato):
+// - La URL no puede ir como argumento: Chromium la toma como suya y Electron se cierra sin decir nada.
+// - Fuera de la pantalla, Windows da la ventana por tapada y deja de dibujarla (capturePage
+//   falla con UnknownVizError). Se apaga ese cálculo, igual que en gif-hoja.mjs de Mitzi.
+import { app, BrowserWindow, nativeTheme } from 'electron'
+import fs from 'node:fs'
+import path from 'node:path'
+
+app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
+// TEMA=light o TEMA=dark (si no, el de Windows)
+if (process.env.TEMA) nativeTheme.themeSource = process.env.TEMA
+
+const url = process.env.URL || 'http://localhost:5173'
+const carpeta = path.resolve(process.env.CARPETA || 'capturas')
+const ESPERA_MS = Number(process.env.ESPERA_MS || 9000)
+const tamanos = { horizontal: [1173, 768], vertical: [768, 1173] }
+
+// sin esto, al cerrar la primera ventana Electron da por terminada la app
+app.on('window-all-closed', () => {})
+
+app.whenReady().then(async () => {
+  try {
+    fs.mkdirSync(carpeta, { recursive: true })
+    for (const [nombre, [w, h]] of Object.entries(tamanos)) {
+      const ventana = new BrowserWindow({
+        x: -w - 400,
+        y: 0,
+        width: w,
+        height: h,
+        useContentSize: true,
+        show: true,
+        frame: false,
+        skipTaskbar: true,
+        focusable: false,
+        webPreferences: { backgroundThrottling: false },
+      })
+      await ventana.loadURL(url)
+      await new Promise(r => setTimeout(r, ESPERA_MS))
+      const guardar = async sufijo => {
+        const archivo = path.join(carpeta, `${nombre}${sufijo}.png`)
+        fs.writeFileSync(archivo, (await ventana.webContents.capturePage()).toPNG())
+        console.log(archivo)
+      }
+      await guardar('')
+      // la segunda página: flecha derecha (el paginador la escucha)
+      ventana.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Right' })
+      await new Promise(r => setTimeout(r, 2500))
+      await guardar('-2')
+      ventana.destroy()
+    }
+  } catch (e) {
+    console.error('No se pudo capturar:', e)
+  }
+  app.quit()
+})

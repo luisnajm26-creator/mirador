@@ -1,0 +1,531 @@
+/*
+ * Seda: el sistema de diseño de Mirador. Inspirado en la idea del fondo Cosmo Media Player
+ * (tarjetas blancas suaves sobre una tela que se mueve); nada de su código.
+ *
+ * Reglas de movimiento: en cada cuadro solo cambian transform y opacity, y todo entra y sale
+ * con suavidad (nada aparece de golpe).
+ */
+
+@font-face {
+  font-family: 'Nunito Mirador';
+  src: url('/fonts/nunito.woff2') format('woff2');
+  font-weight: 200 1000;
+  font-display: block;
+}
+@font-face {
+  font-family: 'Outfit Mirador';
+  src: url('/fonts/outfit.woff2') format('woff2');
+  font-weight: 100 900;
+  font-display: block;
+}
+
+:root {
+  /* modo perla (claro) */
+  --tinta: #1b1e25;
+  --tinta-2: #5a606d;
+  --tinta-3: #8c919c;
+  --acento: #3a7afe;
+  --acento-2: #8db2ff;
+  --verde: #22b07d;
+  --ambar: #f0a020;
+  --violeta: #8d6bff;
+  --rojo: #ef4d5a;
+  --tarjeta: rgba(255, 255, 255, 0.74);
+  --borde: rgba(255, 255, 255, 0.95);
+  --sombra: 0 1px 1px rgba(25, 32, 48, 0.04), 0 8px 24px rgba(25, 32, 48, 0.07), 0 28px 64px rgba(25, 32, 48, 0.08);
+  --pista: rgba(27, 30, 37, 0.08);
+  --radio: 30px;
+  --hueco: 18px;
+  --letra: 'Nunito Mirador', system-ui, sans-serif;
+  --numeros: 'Outfit Mirador', 'Nunito Mirador', system-ui, sans-serif;
+  --curva: cubic-bezier(0.2, 0.8, 0.2, 1);
+  color-scheme: light;
+}
+
+/* modo noche: sigue al sistema */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --tinta: #eef0f5;
+    --tinta-2: #a3a9b6;
+    --tinta-3: #6f7684;
+    --acento: #5b8fff;
+    --acento-2: #3b5fae;
+    --tarjeta: rgba(30, 34, 43, 0.62);
+    --borde: rgba(255, 255, 255, 0.06);
+    --sombra: 0 1px 1px rgba(0, 0, 0, 0.2), 0 10px 30px rgba(0, 0, 0, 0.3), 0 30px 70px rgba(0, 0, 0, 0.25);
+    --pista: rgba(255, 255, 255, 0.08);
+    color-scheme: dark;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #e7e9ee;
+  color: var(--tinta);
+  font-family: var(--letra);
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  user-select: none;
+  overscroll-behavior: none;
+}
+@media (prefers-color-scheme: dark) {
+  html,
+  body {
+    background: #12141a;
+  }
+}
+
+#root {
+  height: 100%;
+}
+
+/* la tela: detrás de todo. Mientras carga WebGL (o si no hay), se ve el degradado */
+.fondo {
+  position: fixed;
+  inset: 0;
+  background: radial-gradient(120% 90% at 30% 15%, #fbfcfd 0%, #eceef2 45%, #dde1e7 100%);
+}
+.fondo canvas {
+  width: 100%;
+  height: 100%;
+  display: block;
+  opacity: 0;
+  transition: opacity 1200ms ease;
+}
+.fondo canvas.listo {
+  opacity: 1;
+}
+@media (prefers-color-scheme: dark) {
+  .fondo {
+    background: radial-gradient(120% 90% at 30% 15%, #2a2f3a 0%, #181b22 50%, #0e1015 100%);
+  }
+}
+
+.app {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  /* sin margen abajo: las páginas llegan al borde, así la sombra de las tarjetas no se corta a la vista */
+  padding: 18px 24px 0;
+}
+
+/* ---------- tarjeta ---------- */
+
+.tarjeta {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  padding: 20px 22px;
+  border-radius: var(--radio);
+  background: var(--tarjeta);
+  box-shadow:
+    inset 0 0 0 1px var(--borde),
+    var(--sombra);
+  overflow: hidden;
+  animation: entrar 760ms var(--curva) both;
+  animation-delay: calc(var(--i, 0) * 70ms + 80ms);
+}
+
+@keyframes entrar {
+  from {
+    opacity: 0;
+    transform: translateY(16px) scale(0.985);
+  }
+}
+
+/* sin datos nuevos (se perdió la PC): lo último se queda, pero apagado */
+.apagado .tarjeta {
+  opacity: 0.55;
+  transition: opacity 600ms ease;
+}
+
+.etiqueta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-size: 11px;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--tinta-2);
+  white-space: nowrap;
+}
+.etiqueta > svg {
+  flex: none;
+  width: 14px;
+  height: 14px;
+  color: var(--acento);
+}
+.etiqueta-extra {
+  margin-left: auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.02em;
+  text-transform: none;
+  color: var(--tinta-3);
+}
+
+/* ---------- números ---------- */
+
+.numero {
+  font-family: var(--numeros);
+  font-weight: 250;
+  line-height: 1;
+  letter-spacing: -0.02em;
+  color: var(--tinta);
+}
+.numero-grande {
+  font-size: 66px;
+}
+.numero-medio {
+  font-size: 40px;
+}
+.unidad {
+  margin-left: 0.1em;
+  font-size: 0.4em;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--tinta-2);
+}
+.detalle {
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--tinta-3);
+}
+
+/* cifra que rueda: cada dígito es una tira 0-9 que sube o baja (solo transform) */
+.cifra {
+  display: inline-flex;
+  align-items: baseline;
+  white-space: nowrap;
+}
+.digito {
+  display: inline-block;
+  height: 1em;
+  width: 0.6em;
+  /* recorta solo arriba y abajo: con overflow: hidden también se cortaban los lados del «0» */
+  clip-path: inset(0 -30%);
+  text-align: center;
+  vertical-align: baseline;
+}
+/* un dígito nuevo (de 9 a 10, por ejemplo) entra desvaneciéndose */
+.digito {
+  animation: entrar-digito 500ms var(--curva) both;
+}
+@keyframes entrar-digito {
+  from {
+    opacity: 0;
+    transform: translateY(0.15em);
+  }
+}
+.digito-tira {
+  display: flex;
+  flex-direction: column;
+  transition: transform 700ms var(--curva);
+}
+.digito-tira > span {
+  display: block;
+  height: 1em;
+  line-height: 1;
+}
+.cifra-signo {
+  display: inline-block;
+  line-height: 1;
+}
+
+/* ---------- barras ---------- */
+
+.barra {
+  position: relative;
+  height: 6px;
+  border-radius: 6px;
+  background: var(--pista);
+  overflow: hidden;
+}
+.barra-relleno {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--acento-2), var(--acento));
+  transform-origin: left;
+  transition: transform 800ms var(--curva);
+}
+
+.grafica {
+  display: block;
+  width: 100%;
+  flex: 1;
+  min-height: 48px;
+}
+
+/* ---------- barra de arriba ---------- */
+
+.arriba {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 36px;
+  animation: entrar 760ms var(--curva) both;
+}
+.marca {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+.marca-lente {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  border: 4px solid var(--acento);
+  position: relative;
+}
+.marca-lente::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: var(--acento);
+}
+.marca-nombre {
+  font-size: 15px;
+  font-weight: 850;
+  letter-spacing: 0.02em;
+}
+.marca-equipo {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--tinta-3);
+}
+
+.conexion {
+  --c: var(--ambar);
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 7px 14px 7px 12px;
+  border-radius: 999px;
+  background: var(--tarjeta);
+  box-shadow:
+    inset 0 0 0 1px var(--borde),
+    0 4px 14px rgba(25, 32, 48, 0.06);
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--tinta-2);
+  white-space: nowrap;
+}
+.conexion[data-estado='conectada'] {
+  --c: var(--verde);
+}
+.conexion[data-estado='simulador'] {
+  --c: var(--violeta);
+}
+.punto {
+  position: relative;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--c);
+  transition: background-color 400ms ease;
+}
+.punto::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: var(--c);
+  animation: latir 2s ease-out infinite;
+}
+@keyframes latir {
+  to {
+    transform: scale(2.8);
+    opacity: 0;
+  }
+}
+
+/* ---------- páginas que se deslizan ---------- */
+
+.paginas {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  /* las sombras de las tarjetas se salen de la página: se le da aire a los lados */
+  margin: 0 -24px;
+  overflow: hidden;
+  touch-action: pan-y;
+}
+.pista {
+  display: flex;
+  height: 100%;
+  will-change: transform;
+}
+.pagina {
+  flex: 0 0 100%;
+  height: 100%;
+  /* abajo deja lugar para los puntos, que flotan encima */
+  padding: 4px 24px 34px;
+  overflow: hidden;
+}
+
+.puntos {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+}
+.puntos button {
+  position: relative;
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: 0;
+  border-radius: 7px;
+  background: var(--pista);
+  cursor: pointer;
+}
+.puntos button::after {
+  /* el relleno azul: su opacidad la mueve el paginador, cuadro a cuadro */
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: var(--acento);
+  opacity: var(--activo, 0);
+}
+
+/* ---------- rejillas ---------- */
+
+.rejilla {
+  display: grid;
+  gap: var(--hueco);
+  height: 100%;
+}
+
+/* ---------- buscando la PC ---------- */
+
+.buscando {
+  /* encima de todo: así puede desvanecerse mientras las páginas entran */
+  position: absolute;
+  inset: 60px 24px 24px;
+  display: grid;
+  place-items: center;
+  transition: opacity 500ms ease;
+}
+.buscando.saliendo {
+  opacity: 0;
+}
+.buscando .tarjeta {
+  width: min(520px, 100%);
+  align-items: center;
+  gap: 10px;
+  padding: 36px 32px 30px;
+  text-align: center;
+}
+.radar {
+  position: relative;
+  width: 84px;
+  height: 84px;
+  margin-bottom: 10px;
+}
+.radar span {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 2px solid var(--acento);
+  opacity: 0;
+  animation: radar 2.6s ease-out infinite;
+  animation-delay: calc(var(--n) * 0.85s);
+}
+.radar::after {
+  content: '';
+  position: absolute;
+  inset: 30px;
+  border-radius: 50%;
+  background: var(--acento);
+}
+@keyframes radar {
+  from {
+    transform: scale(0.35);
+    opacity: 0.9;
+  }
+  to {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+.buscando h1 {
+  margin: 0;
+  font-size: 24px;
+  font-weight: 850;
+}
+.buscando p {
+  margin: 0;
+  max-width: 400px;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.5;
+  color: var(--tinta-2);
+}
+.pasos {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 8px;
+  text-align: left;
+  font-size: 14px;
+  font-weight: 650;
+  color: var(--tinta-2);
+}
+.pasos b {
+  display: inline-grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-right: 10px;
+  border-radius: 50%;
+  background: var(--pista);
+  font-size: 12px;
+  color: var(--tinta);
+}
+
+/* ---------- gancho de desarrollo: congelar todo para revisar capturas ---------- */
+
+html.congelado *,
+html.congelado *::before,
+html.congelado *::after {
+  animation-play-state: paused !important;
+  transition: none !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1ms !important;
+    animation-delay: 0ms !important;
+    transition-duration: 1ms !important;
+  }
+}

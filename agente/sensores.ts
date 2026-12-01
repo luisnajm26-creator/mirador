@@ -1,0 +1,154 @@
+/**
+ * Recibe las lecturas del programa `sensores` (C#) por una tubería con nombre y lo mantiene
+ * corriendo.
+ *
+ * Dos formas de correrlo:
+ * - Sin la tarea programada: el agente lo abre como proceso hijo, sin administrador. Así ya hay
+ *   GPU (temperatura, carga, VRAM, FPS) sin pedir nada.
+ * - Con la tarea «Mirador Sensores» (se activa desde la bandeja, con permiso de administrador una
+ *   vez): Windows lo corre con privilegios al iniciar sesión y se suman CPU, RAM, discos y
+ *   ventiladores. El agente solo la pone en marcha si no está corriendo.
+ */
+import { execFile, spawn, type ChildProcess } from 'node:child_process'
+import fs from 'node:fs'
+import net from 'node:net'
+import path from 'node:path'
+import { promisify } from 'node:util'
+import type { Sensores } from '../shared/protocolo.js'
+
+const ejecutar = promisify(execFile)
+const TUBERIA = '\\\\.\\pipe\\mirador-sensores'
+const TAREA = 'Mirador Sensores'
+/** una lectura más vieja que esto ya no se muestra */
+const VIGENCIA_MS = 5000
+
+export type EstadoSensores = 'completos' | 'solo-gpu' | 'sin-datos' | 'sin-compilar'
+
+export function iniciarSensores(raiz: string, alCambiar: () => void) {
+  const exe = path.join(raiz, 'dist-sensores', 'MiradorSensores.exe')
+  const script = path.join(raiz, 'agente', 'tarea-sensores.ps1')
+  let ultima: { datos: Sensores; t: number } | null = null
+  let estadoAnterior: EstadoSensores | null = null
+  let hijo: ChildProcess | null = null
+  let tareaActiva = false
+  let cerrando = false
+
+  // --- la tubería: el programa de sensores se conecta y manda una línea JSON por segundo ---
+  const servidor = net.createServer(socket => {
+    socket.setEncoding('utf8')
+    let pendiente = ''
+    socket.on('data', (trozo: string) => {
+      pendiente += trozo
+      if (pendiente.length > 1_000_000) return socket.destroy() // algo raro: no es nuestro programa
+      let fin: number
+      while ((fin = pendiente.indexOf('\n')) >= 0) {
+        const linea = pendiente.slice(0, fin)
+        pendiente = pendiente.slice(fin + 1)
+        try {
+          const datos = JSON.parse(linea) as Sensores
+          if (datos && typeof datos === 'object' && 'cpu' in datos) {
+            ultima = { datos, t: Date.now() }
+            revisarEstado()
+          }
+        } catch {
+          // línea incompleta o rota: se ignora
+        }
+      }
+    })
+    socket.on('error', () => socket.destroy())
+  })
+  servidor.on('error', e => console.error('Tubería de sensores:', e))
+  servidor.listen(TUBERIA)
+
+  function estado(): EstadoSensores {
+    if (!fs.existsSync(exe)) return 'sin-compilar'
+    if (!ultima || Date.now() - ultima.t > VIGENCIA_MS) return 'sin-datos'
+    return ultima.datos.administrador ? 'completos' : 'solo-gpu'
+  }
+  function revisarEstado() {
+    const ahora = estado()
+    if (ahora !== estadoAnterior) {
+      estadoAnterior = ahora
+      alCambiar()
+    }
+  }
+  const vigilante = setInterval(revisarEstado, 2000)
+
+  async function existeTarea() {
+    try {
+      await ejecutar('schtasks', ['/query', '/tn', TAREA], { windowsHide: true })
+      return true
+    } catch {
+      return false
+    }
+  }
+
+  function abrirHijo() {
+    if (hijo || cerrando || tareaActiva || !fs.existsSync(exe)) return
+    hijo = spawn(exe, [], { windowsHide: true, stdio: 'ignore' })
+    hijo.on('exit', () => {
+      hijo = null
+      // si se cayó (no porque lo cerramos), se vuelve a abrir en un rato
+      setTimeout(abrirHijo, 5000)
+    })
+  }
+
+  async function arrancar() {
+    tareaActiva = await existeTarea()
+    if (tareaActiva) {
+      // si ya corre, Windows ignora el pedido (la tarea está como «IgnoreNew»)
+      await ejecutar('schtasks', ['/run', '/tn', TAREA], { windowsHide: true }).catch(() => {})
+    } else {
+      abrirHijo()
+    }
+    alCambiar()
+  }
+  void arrancar()
+
+  /** Corre tarea-sensores.ps1 con administrador (Windows muestra su ventana de permiso). */
+  async function comoAdministrador(accion: 'activar' | 'desactivar') {
+    const argumentos = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', `"${script}"`, '-Accion', accion]
+    if (accion === 'activar') argumentos.push('-Exe', `"${exe}"`)
+    const lista = argumentos.map(a => `'${a.replace(/'/g, "''")}'`).join(',')
+    await ejecutar(
+      'powershell.exe',
+      ['-NoProfile', '-Command', `Start-Process -FilePath powershell.exe -Verb RunAs -WindowStyle Hidden -Wait -ArgumentList @(${lista})`],
+      { windowsHide: true },
+    )
+  }
+
+  return {
+    actuales: (): Sensores | null => (ultima && Date.now() - ultima.t <= VIGENCIA_MS ? ultima.datos : null),
+    estado,
+    tareaActiva: () => tareaActiva,
+    /** Crea la tarea programada (pide permiso de administrador). Devuelve false si se canceló. */
+    async activar() {
+      try {
+        await comoAdministrador('activar')
+      } catch {
+        return false
+      }
+      tareaActiva = await existeTarea()
+      if (tareaActiva) hijo?.kill() // ahora lo corre la tarea, con administrador
+      alCambiar()
+      return tareaActiva
+    },
+    async desactivar() {
+      try {
+        await comoAdministrador('desactivar')
+      } catch {
+        return false
+      }
+      tareaActiva = await existeTarea()
+      if (!tareaActiva) abrirHijo()
+      alCambiar()
+      return !tareaActiva
+    },
+    cerrar() {
+      cerrando = true
+      clearInterval(vigilante)
+      hijo?.kill()
+      servidor.close()
+    },
+  }
+}

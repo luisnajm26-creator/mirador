@@ -1,0 +1,70 @@
+// Sensores de Mirador: cada segundo lee temperaturas, GPU, consumo y ventiladores con
+// LibreHardwareMonitor y se los manda al agente por la tubería \\.\pipe\mirador-sensores
+// (una línea JSON por lectura). Si el agente no está, espera y vuelve a intentar; mientras
+// no hay nadie escuchando no lee nada (no gasta).
+//
+// Uso normal: lo arranca el agente (sin administrador: solo GPU) o la tarea programada
+// «Mirador Sensores» (con administrador: todo). Para probar: MiradorSensores.exe --una
+// escribe una lectura en la salida estándar y termina.
+using System.Diagnostics;
+using System.IO.Pipes;
+using System.Text;
+using System.Text.Json;
+using LibreHardwareMonitor.Hardware;
+using Mirador.Sensores;
+
+const string Tuberia = "mirador-sensores";
+
+var pc = new Computer
+{
+    IsCpuEnabled = true,
+    IsGpuEnabled = true,
+    IsMemoryEnabled = true,
+    IsMotherboardEnabled = true,
+    IsStorageEnabled = true,
+};
+pc.Open();
+var opciones = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
+
+if (args.Contains("--una"))
+{
+    Actualizar(pc);
+    Thread.Sleep(1000); // la carga necesita dos lecturas
+    Actualizar(pc);
+    Console.WriteLine(JsonSerializer.Serialize(Lectura.Tomar(pc), opciones));
+    pc.Close();
+    return;
+}
+
+while (true)
+{
+    try
+    {
+        using var tubo = new NamedPipeClientStream(".", Tuberia, PipeDirection.Out);
+        tubo.Connect(3000); // si el agente no está, TimeoutException
+        using var escritor = new StreamWriter(tubo, new UTF8Encoding(false)) { AutoFlush = true, NewLine = "\n" };
+        var reloj = Stopwatch.StartNew();
+        long vuelta = 0;
+        while (tubo.IsConnected)
+        {
+            Actualizar(pc);
+            escritor.WriteLine(JsonSerializer.Serialize(Lectura.Tomar(pc), opciones));
+            // cada segundo exacto, sin que el error se acumule
+            vuelta++;
+            var espera = vuelta * 1000 - reloj.ElapsedMilliseconds;
+            if (espera > 0) Thread.Sleep((int)espera);
+        }
+    }
+    catch (TimeoutException) { /* el agente no está abierto: se reintenta */ }
+    catch (IOException) { /* el agente se cerró: se reintenta */ Thread.Sleep(2000); }
+}
+
+static void Actualizar(Computer pc)
+{
+    foreach (var h in pc.Hardware) Actualizar1(h);
+    static void Actualizar1(IHardware h)
+    {
+        h.Update();
+        foreach (var s in h.SubHardware) Actualizar1(s);
+    }
+}

@@ -1,0 +1,43 @@
+{
+  "name": "mirador",
+  "productName": "Mirador",
+  "version": "0.1.0",
+  "description": "Panel para la tablet: monitoreo de la PC, música, deck de botones y notificaciones en un solo lugar.",
+  "license": "MIT",
+  "author": "Luis Angel Lopez",
+  "private": true,
+  "type": "module",
+  "main": "dist-agente/agente/main.js",
+  "scripts": {
+    "postinstall": "node scripts/copiar-letras.mjs && node node_modules/electron/install.js",
+    "dev": "vite",
+    "agente": "tsc -p agente/tsconfig.json && electron .",
+    "sensores": "dotnet publish sensores -c Release -o dist-sensores",
+    "build": "tsc -b && vite build && tsc -p agente/tsconfig.json && npm run sensores",
+    "typecheck": "tsc -b && tsc -p agente/tsconfig.json --noEmit",
+    "android": "node scripts/android.mjs",
+    "iconos": "electron scripts/generar-iconos.mjs"
+  },
+  "dependencies": {
+    "@capacitor/android": "^8.6.0",
+    "@capacitor/core": "^8.6.0",
+    "@fontsource-variable/nunito": "^5.3.0",
+    "@fontsource-variable/outfit": "^5.3.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "systeminformation": "^5.27.0",
+    "ws": "^8.18.0",
+    "zustand": "^5.0.15"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^8.6.0",
+    "@types/node": "^26.6.5",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0",
+    "@types/ws": "^8.18.0",
+    "@vitejs/plugin-react": "^6.1.2",
+    "electron": "^44.10.1",
+    "typescript": "^7.0.2",
+    "vite": "^8.3.4"
+  }
+}

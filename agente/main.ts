@@ -1,0 +1,134 @@
+/**
+ * Agente de Mirador: vive en la bandeja de Windows (sin ventana) y le manda a los paneles
+ * los datos de esta PC.
+ */
+import { app, Menu, nativeImage, shell, Tray } from 'electron'
+import path from 'node:path'
+import { PUERTO } from '../shared/protocolo.js'
+import { crearLector, leerEquipo } from './datos.js'
+import { iniciarSensores } from './sensores.js'
+import { iniciarServidor } from './servidor.js'
+import { vigilarUsb } from './usb.js'
+
+let bandeja: Tray | null = null
+
+if (!app.requestSingleInstanceLock()) {
+  // ya hay un agente abierto: este se cierra
+  app.quit()
+} else {
+  app.whenReady().then(arrancar)
+}
+
+async function arrancar() {
+  if (process.platform === 'win32') app.setAppUserModelId('io.github.luisnajm26creator.mirador')
+  const raiz = app.getAppPath()
+
+  const equipo = await leerEquipo()
+  const servidor = iniciarServidor({
+    carpetaPanel: path.join(raiz, 'dist'),
+    version: app.getVersion(),
+    equipo,
+    alCambiar: () => actualizarMenu(),
+  })
+  const usb = vigilarUsb(PUERTO, () => actualizarMenu())
+  const sensores = iniciarSensores(raiz, () => actualizarMenu())
+  const lector = crearLector()
+
+  // Cada segundo exacto (sin que el error del reloj se acumule) y solo si hay alguien mirando.
+  const inicio = performance.now()
+  let vuelta = 0
+  const ciclo = async () => {
+    try {
+      if (servidor.paneles().length > 0) servidor.enviarSistema(await lector.leer(sensores.actuales()))
+    } catch (e) {
+      console.error('No se pudieron leer los datos:', e)
+    }
+    vuelta++
+    setTimeout(ciclo, Math.max(0, inicio + vuelta * 1000 - performance.now()))
+  }
+  void ciclo()
+
+  bandeja = new Tray(nativeImage.createFromPath(path.join(raiz, 'resources', 'bandeja.png')))
+  bandeja.on('click', () => bandeja?.popUpContextMenu())
+
+  function actualizarMenu() {
+    if (!bandeja) return
+    const paneles = servidor.paneles()
+    const tablets = usb.tablets()
+    const estado =
+      paneles.length === 0
+        ? 'Ningún panel conectado'
+        : paneles
+            .map(p => `${p.dispositivo} · ${p.via === 'usb' ? 'USB' : 'navegador'}${p.latencia !== null ? ` · ${p.latencia} ms` : ''}`)
+            .join('\n')
+    const lineaUsb = !usb.disponible
+      ? 'USB: no encontré adb (Android SDK)'
+      : tablets.length === 0
+        ? 'USB: ninguna tablet con depuración'
+        : `USB: ${tablets.map(t => t.modelo).join(', ')}`
+
+    const lineaSensores = {
+      completos: 'Temperaturas: todas',
+      'solo-gpu': 'Temperaturas: solo la gráfica',
+      'sin-datos': 'Temperaturas: esperando al programa de sensores…',
+      'sin-compilar': 'Temperaturas: falta compilar (npm run sensores)',
+    }[sensores.estado()]
+
+    bandeja.setToolTip(`Mirador · ${paneles.length === 1 ? '1 panel conectado' : `${paneles.length} paneles conectados`}`)
+    bandeja.setContextMenu(
+      Menu.buildFromTemplate([
+        { label: `Mirador ${app.getVersion()} · ${equipo.nombre}`, enabled: false },
+        { type: 'separator' },
+        ...estado.split('\n').map(label => ({ label, enabled: false })),
+        { label: lineaUsb, enabled: false },
+        { label: lineaSensores, enabled: false },
+        { type: 'separator' },
+        // la temperatura de la CPU (y RAM, discos, ventiladores) necesita administrador
+        sensores.tareaActiva()
+          ? {
+              label: 'Quitar las temperaturas completas…',
+              click: () => void sensores.desactivar(),
+            }
+          : {
+              label: 'Activar todas las temperaturas… (pide permiso una vez)',
+              enabled: sensores.estado() !== 'sin-compilar',
+              click: async () => {
+                const listo = await sensores.activar()
+                if (!listo)
+                  bandeja?.displayBalloon({
+                    title: 'Mirador',
+                    content: 'No se activaron: hace falta aceptar el permiso de administrador.',
+                  })
+              },
+            },
+        { label: 'Abrir el panel en el navegador', click: () => shell.openExternal(`http://localhost:${PUERTO}`) },
+        // solo en la app instalada: en desarrollo registraría electron.exe sin la app
+        ...(app.isPackaged
+          ? [
+              {
+                label: 'Iniciar con Windows',
+                type: 'checkbox' as const,
+                checked: app.getLoginItemSettings().openAtLogin,
+                click: (item: Electron.MenuItem) => app.setLoginItemSettings({ openAtLogin: item.checked }),
+              },
+            ]
+          : []),
+        { type: 'separator' },
+        {
+          label: 'Salir',
+          click: () => {
+            usb.parar()
+            sensores.cerrar()
+            servidor.cerrar()
+            app.quit()
+          },
+        },
+      ]),
+    )
+  }
+  actualizarMenu()
+  console.log(`Mirador escuchando en 127.0.0.1:${PUERTO} · ${equipo.cpu} · ${equipo.gpus.join(', ')}`)
+}
+
+// sin ventanas: que cerrar una (si algún día hay) no cierre el agente
+app.on('window-all-closed', () => {})

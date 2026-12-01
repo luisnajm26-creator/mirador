@@ -1,0 +1,12 @@
+{
+  "appId": "io.github.luisnajm26creator.mirador.prueba0",
+  "appName": "Mirador Prueba 0",
+  "webDir": "www",
+  "server": {
+    "androidScheme": "http",
+    "cleartext": true
+  },
+  "android": {
+    "webContentsDebuggingEnabled": true
+  }
+}

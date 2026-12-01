@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108">
+  <!-- capa de fondo del ícono adaptable de Android: tela perla con un pliegue de luz -->
+  <defs>
+    <linearGradient id="tela" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#fbfcfd"/>
+      <stop offset="0.55" stop-color="#e8ebf0"/>
+      <stop offset="1" stop-color="#cfd5de"/>
+    </linearGradient>
+    <linearGradient id="pliegue" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#ffffff" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#ffffff" stop-opacity="0.95"/>
+      <stop offset="1" stop-color="#ffffff" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="sombra" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0" stop-color="#aeb6c3" stop-opacity="0"/>
+      <stop offset="0.5" stop-color="#aeb6c3" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#aeb6c3" stop-opacity="0"/>
+    </linearGradient>
+  </defs>
+  <rect width="108" height="108" fill="url(#tela)"/>
+  <path d="M-12 82 C 18 58, 46 104, 120 60 L120 72 C 58 112, 20 70, -12 96 Z" fill="url(#sombra)"/>
+  <path d="M-12 66 C 22 38, 52 92, 120 44 L120 56 C 60 100, 24 52, -12 80 Z" fill="url(#pliegue)"/>
+</svg>

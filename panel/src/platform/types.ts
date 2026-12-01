@@ -1,0 +1,12 @@
+/** Lo que cambia según dónde corre el panel (la tablet o un navegador de la PC). */
+export interface Platform {
+  tipo: 'web' | 'android'
+  /** Cómo se llama este aparato, para que el agente lo muestre («BTK-W09», «Navegador»). */
+  nombre: string
+  /** Por dónde llega al agente: en la tablet es el USB (`adb reverse`). */
+  via: 'usb' | 'navegador'
+  /** Direcciones del agente, en el orden en que se prueban. */
+  direcciones(): string[]
+  /** Si puede usar datos inventados cuando no hay agente (para diseñar sin la PC). */
+  permiteSimulador: boolean
+}
