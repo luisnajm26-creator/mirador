@@ -4,7 +4,7 @@
                                        {
                                            "hooks":  [
                                                          {
-                                                             "command":  "node \"C:/Users/Luis/Documents/Mirador/pruebas/fase0/claude-hook/enviar.mjs\"",
+                                                             "command":  "node \"$CLAUDE_PROJECT_DIR/pruebas/fase0/claude-hook/enviar.mjs\"",
                                                              "type":  "command"
                                                          }
                                                      ]
@@ -14,7 +14,7 @@
                                            {
                                                "hooks":  [
                                                              {
-                                                                 "command":  "node \"C:/Users/Luis/Documents/Mirador/pruebas/fase0/claude-hook/enviar.mjs\"",
+                                                                 "command":  "node \"$CLAUDE_PROJECT_DIR/pruebas/fase0/claude-hook/enviar.mjs\"",
                                                                  "type":  "command"
                                                              }
                                                          ]
@@ -24,7 +24,7 @@
                                      {
                                          "hooks":  [
                                                        {
-                                                           "command":  "node \"C:/Users/Luis/Documents/Mirador/pruebas/fase0/claude-hook/enviar.mjs\"",
+                                                           "command":  "node \"$CLAUDE_PROJECT_DIR/pruebas/fase0/claude-hook/enviar.mjs\"",
                                                            "type":  "command"
                                                        }
                                                    ]
@@ -34,7 +34,7 @@
                                       {
                                           "hooks":  [
                                                         {
-                                                            "command":  "node \"C:/Users/Luis/Documents/Mirador/pruebas/fase0/claude-hook/enviar.mjs\"",
+                                                            "command":  "node \"$CLAUDE_PROJECT_DIR/pruebas/fase0/claude-hook/enviar.mjs\"",
                                                             "type":  "command"
                                                         }
                                                     ]
@@ -44,7 +44,7 @@
                                        {
                                            "hooks":  [
                                                          {
-                                                             "command":  "node \"C:/Users/Luis/Documents/Mirador/pruebas/fase0/claude-hook/enviar.mjs\"",
+                                                             "command":  "node \"$CLAUDE_PROJECT_DIR/pruebas/fase0/claude-hook/enviar.mjs\"",
                                                              "type":  "command"
                                                          }
                                                      ]
@@ -54,7 +54,7 @@
                                {
                                    "hooks":  [
                                                  {
-                                                     "command":  "node \"C:/Users/Luis/Documents/Mirador/pruebas/fase0/claude-hook/enviar.mjs\"",
+                                                     "command":  "node \"$CLAUDE_PROJECT_DIR/pruebas/fase0/claude-hook/enviar.mjs\"",
                                                      "type":  "command"
                                                  }
                                              ]
@@ -64,7 +64,7 @@
                                      {
                                          "hooks":  [
                                                        {
-                                                           "command":  "node \"C:/Users/Luis/Documents/Mirador/pruebas/fase0/claude-hook/enviar.mjs\"",
+                                                           "command":  "node \"$CLAUDE_PROJECT_DIR/pruebas/fase0/claude-hook/enviar.mjs\"",
                                                            "type":  "command"
                                                        }
                                                    ]
