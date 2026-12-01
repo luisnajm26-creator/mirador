@@ -50,20 +50,30 @@ public sealed class Notificaciones(Salida salida)
             var datos = new List<object>();
             foreach (var n in lista.OrderByDescending(n => n.CreationTime))
             {
-                var app = n.AppInfo?.AppUserModelId ?? n.AppInfo?.Id ?? "desconocida";
-                var nombre = n.AppInfo?.DisplayInfo?.DisplayName ?? "App";
-                var textos = n.Notification?.Visual?.GetBinding(KnownNotificationBindings.ToastGeneric)?.GetTextElements()
-                    .Select(t => t.Text).Where(t => !string.IsNullOrWhiteSpace(t)).ToList() ?? [];
-                datos.Add(new
+                // cada una por separado: si una no se puede leer, las demás igual llegan (antes una
+                // sola mala dejaba a la tablet sin ninguna)
+                try
                 {
-                    id = n.Id,
-                    app,
-                    nombre,
-                    titulo = textos.FirstOrDefault() ?? "",
-                    texto = string.Join("\n", textos.Skip(1)),
-                    hora = n.CreationTime.ToUnixTimeMilliseconds(),
-                });
-                if (iconosMandados.Add(app)) _ = MandarIcono(app, n.AppInfo);
+                    var info = AppDe(n);
+                    var app = info?.AppUserModelId ?? info?.Id ?? "desconocida";
+                    var nombre = NombreDe(info) ?? "Otra app";
+                    var textos = n.Notification?.Visual?.GetBinding(KnownNotificationBindings.ToastGeneric)?.GetTextElements()
+                        .Select(t => t.Text).Where(t => !string.IsNullOrWhiteSpace(t)).ToList() ?? [];
+                    datos.Add(new
+                    {
+                        id = n.Id,
+                        app,
+                        nombre,
+                        titulo = textos.FirstOrDefault() ?? "",
+                        texto = string.Join("\n", textos.Skip(1)),
+                        hora = n.CreationTime.ToUnixTimeMilliseconds(),
+                    });
+                    if (iconosMandados.Add(app)) _ = MandarIcono(app, info);
+                }
+                catch (Exception e)
+                {
+                    Console.Error.WriteLine($"notificaciones: no se pudo leer una ({e.Message})");
+                }
             }
             // solo se avisa si cambió algo (ids y textos)
             var huella = System.Text.Json.JsonSerializer.Serialize(datos);
@@ -74,6 +84,34 @@ public sealed class Notificaciones(Salida salida)
         catch (Exception e)
         {
             Console.Error.WriteLine($"notificaciones: {e.Message}");
+        }
+    }
+
+    /// <summary>
+    /// De qué app es. Si la app no está registrada en Windows (una app de escritorio sin acceso
+    /// directo, como Mirador en desarrollo), solo pedir `AppInfo` lanza NotImplementedException.
+    /// </summary>
+    static Windows.ApplicationModel.AppInfo? AppDe(UserNotification n)
+    {
+        try
+        {
+            return n.AppInfo;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    static string? NombreDe(Windows.ApplicationModel.AppInfo? info)
+    {
+        try
+        {
+            return info?.DisplayInfo?.DisplayName;
+        }
+        catch
+        {
+            return null;
         }
     }
 
