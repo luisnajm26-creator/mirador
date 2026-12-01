@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { Emergente } from '../avisos/Emergente'
 import { PaginaAvisos } from '../avisos/PaginaAvisos'
 import { iniciarConexion } from '../conexion/cliente'
+import { Vincular } from '../vincular/Vincular'
 import { PaginaDeck } from '../deck/PaginaDeck'
 import { usePanel } from '../estado/panel'
 import { Inicio, Musica, Rendimiento } from '../paginas/Paginas'
@@ -60,6 +61,7 @@ export function App() {
           {hayDatos && <Paginador paginas={PAGINAS} />}
           {buscando.montado && <Buscando saliendo={buscando.saliendo} />}
           <Emergente />
+          <Vincular />
         </div>
       )}
     </>

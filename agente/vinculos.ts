@@ -50,6 +50,13 @@ export function iniciarVinculos(carpeta: string) {
       guardar()
       return v
     },
+    /** Vínculo nuevo con una llave ya acordada (el emparejamiento por código). */
+    crear(nombre: string, llave: string) {
+      const v: Guardado = { id: crypto.randomUUID(), nombre: nombre.slice(0, 60), llave, creado: new Date().toISOString() }
+      vinculos.push(v)
+      guardar()
+      return v
+    },
     /** Por Wi-Fi: ¿esta firma corresponde a este reto con la llave del vínculo `id`? */
     comprobar(id: string, reto: string, firma: string) {
       const v = vinculos.find(x => x.id === id)

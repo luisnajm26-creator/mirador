@@ -21,6 +21,7 @@ public class MainActivity extends BridgeActivity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        registerPlugin(MiradorPlugin.class);
         super.onCreate(savedInstanceState);
         Window ventana = getWindow();
         ventana.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

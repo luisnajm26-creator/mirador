@@ -1,10 +1,10 @@
-import { Capacitor } from '@capacitor/core'
+import { Capacitor, registerPlugin } from '@capacitor/core'
 import { Haptics, ImpactStyle } from '@capacitor/haptics'
 import { PUERTO } from '../../../shared/protocolo'
 import { leerVinculo } from '../conexion/vinculo'
-import type { Platform } from './types'
+import type { PcEncontrada, Platform } from './types'
 
-export type { Platform } from './types'
+export type { PcEncontrada, Platform } from './types'
 
 /** `?simulador` en la dirección: datos inventados aunque el agente esté abierto (para diseñar) */
 export const forzarSimulador = new URLSearchParams(location.search).has('simulador')
@@ -23,8 +23,12 @@ function crearAndroid(): Platform {
     permiteSimulador: pideSimulador,
     // el vibrador de Android directo (no usa servicios de Google: sirve en Huawei)
     vibrar: fuerte => void Haptics.impact({ style: fuerte ? ImpactStyle.Medium : ImpactStyle.Light }).catch(() => {}),
+    buscarPcs: async () => (await PluginMirador.buscar({ puerto: PUERTO })).pcs,
   }
 }
+
+/** El plugin nativo (android/…/MiradorPlugin.java). */
+const PluginMirador = registerPlugin<{ buscar(o: { puerto: number }): Promise<{ pcs: PcEncontrada[] }> }>('Mirador')
 
 function crearWeb(): Platform {
   // si el panel lo sirve el agente, se habla con ese mismo servidor; si no (Vite), con el de la PC

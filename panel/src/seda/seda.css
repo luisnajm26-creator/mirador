@@ -379,6 +379,9 @@ body {
 }
 .conexion {
   --c: var(--ambar);
+  border: 0;
+  font-family: var(--letra);
+  cursor: pointer;
   display: flex;
   align-items: center;
   gap: 9px;

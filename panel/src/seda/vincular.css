@@ -1,0 +1,177 @@
+/* Ventana «Vincular por Wi-Fi» (encima de todo). */
+
+.vincular-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 60;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgba(10, 12, 18, 0.35);
+  animation: aparecer-fondo 300ms ease both;
+}
+@keyframes aparecer-fondo {
+  from {
+    opacity: 0;
+  }
+}
+.vincular {
+  width: min(520px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  gap: 14px;
+  padding: 22px 24px 24px;
+  background: color-mix(in srgb, var(--tinta-fondo, #ffffff) 96%, transparent);
+}
+@media (prefers-color-scheme: dark) {
+  .vincular {
+    --tinta-fondo: #23272f;
+  }
+}
+.vincular-cabeza {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.vincular-cabeza h2 {
+  margin: 0;
+  font-size: 22px;
+  font-weight: 850;
+}
+.vincular-ayuda {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 650;
+  line-height: 1.5;
+  color: var(--tinta-2);
+}
+.vincular-pcs {
+  display: grid;
+  gap: 8px;
+}
+.vincular-buscando {
+  padding: 18px;
+  border-radius: 16px;
+  background: var(--pista);
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--tinta-2);
+}
+.vincular-pc {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 0;
+  border-radius: 16px;
+  background: var(--pista);
+  color: var(--tinta);
+  font-family: var(--letra);
+  font-size: 16px;
+  text-align: left;
+  cursor: pointer;
+  animation: entrar 500ms var(--curva) both;
+  transition: transform 200ms var(--curva);
+}
+.vincular-pc:active {
+  transform: scale(0.98);
+}
+.vincular-pc .detalle {
+  margin-left: auto;
+}
+.vincular-fila {
+  display: flex;
+  gap: 8px;
+}
+.vincular-fila .boton-editor {
+  flex: 1;
+  padding: 12px 14px;
+  font-size: 14.5px;
+}
+.vincular-ip {
+  flex: 1.4;
+  min-width: 0;
+  padding: 11px 13px;
+  border: 1px solid var(--pista);
+  border-radius: 12px;
+  background: transparent;
+  color: var(--tinta);
+  font-family: var(--letra);
+  font-size: 15px;
+  font-weight: 650;
+}
+.vincular-codigo {
+  width: 100%;
+  padding: 14px;
+  border: 2px solid var(--pista);
+  border-radius: 16px;
+  background: transparent;
+  color: var(--tinta);
+  text-align: center;
+  font-family: var(--numeros);
+  font-size: 38px;
+  font-weight: 300;
+  letter-spacing: 0.08em;
+  outline: none;
+}
+.vincular-codigo:focus {
+  border-color: var(--acento);
+}
+.vincular-error {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--rojo) 14%, transparent);
+  color: var(--rojo);
+  font-size: 13.5px;
+  font-weight: 750;
+  animation: entrar 400ms var(--curva) both;
+}
+.vincular-video {
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  border-radius: 16px;
+  background: #000;
+  object-fit: cover;
+}
+.vincular-listo {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding: 18px 0 8px;
+  text-align: center;
+  animation: entrar 500ms var(--curva) both;
+}
+.vincular-listo b {
+  font-size: 20px;
+  font-weight: 850;
+}
+.vincular-palomita {
+  display: grid;
+  place-items: center;
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--verde);
+  color: #fff;
+}
+.vincular-palomita svg {
+  width: 34px;
+  height: 34px;
+}
+@keyframes sello-fijo {
+  from {
+    transform: scale(0.4);
+    opacity: 0;
+  }
+}
+.vincular-palomita {
+  animation: sello-fijo 600ms cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+.buscando-vincular {
+  margin-top: 10px;
+  padding: 12px 18px;
+  font-size: 15px;
+}

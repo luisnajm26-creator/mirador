@@ -58,6 +58,15 @@ Pruebas desechables en `pruebas/fase0/` para saber, antes de construir, qué fun
 - **Emergente** solo para lo que llega después de conectar (la primera lista no cuenta como nueva).
 - **Privacidad al probar**: revisar la página Avisos con `scripts/cdp.mjs` contando grupos y avisos, no con capturas (una captura en esa página mostró mensajes reales). Para probar descartar, usar un aviso propio (`ToastNotificationManager` desde PowerShell), nunca los del usuario.
 
+## Fase 6 (vincular sin cable) y versión 1
+
+- **Vincular por código**, como en Mitzi: la tablet manda la parte pública de un par ECDH P-256 de un solo uso en un sobre AES-GCM con una llave que sale del código (PBKDF2, 150 000 vueltas); la PC hace lo mismo y cada una calcula la llave del vínculo (ECDH + HKDF con el código como sal). La llave nunca viaja: grabar todo y adivinar el código después no basta. Código de 8 caracteres sin letras confusas, 10 minutos, 5 intentos; cerrar la ventana lo anula.
+- **Probado**: con un código fijo de desarrollo (`MIRADOR_CODIGO`), un script con WebCrypto hizo de tablet: la búsqueda UDP encontró la PC, un código equivocado se rechazó (4005), el correcto vinculó y con ese vínculo entró por reto, firma y cifrado. Después, desde la tablet real (su propia ventana), se vinculó y se conectó por Wi-Fi.
+- **Búsqueda por UDP** («MIRADOR?» → «MIRADOR!» con id, nombre y puerto) en el mismo número de puerto. La tablet la usa para elegir la PC al vincular y, si no la encuentra en sus IPs guardadas, cada 3 rondas la busca por su id fijo (`equipoId` en ajustes.json) y guarda la IP nueva.
+- **QR** con qrcode-generator en la PC y jsQR + cámara en la tablet (como Mitzi): `MIRADOR1:ips:puerto:código`.
+- **Lección**: `Set-Content -Encoding utf8` de PowerShell 5.1 escribe BOM y `JSON.parse` del agente fallaría (perdería los vínculos). Archivos que lee Node: con `[IO.File]::WriteAllText` sin BOM o desde Node.
+- **Versión 1.0.0**: monitoreo, temperaturas, música, deck, notificaciones, USB y Wi-Fi vinculado y cifrado. Queda la fase 7 (IA) y, para quien no use el SDK de Android, un instalador.
+
 ## Notas
 
 - La latencia «ida y vuelta» de la prueba 1 no sirve: los relojes de la PC y la tablet están desfasados ~4,4 s. En la app hay que medirla con un ping que vaya y vuelva, sin comparar relojes.

@@ -18,6 +18,9 @@ import { BINARIO, crearSesion, TEXTO, type Sesion } from './cifrado'
 import { firmar, guardarVinculo, leerVinculo } from './vinculo'
 
 let iniciada = false
+/** Pide conectarse ya (por ejemplo, recién vinculada por Wi-Fi); lo pone `iniciarConexion`. */
+let alReconectar: (() => void) | null = null
+export const reconectarAhora = () => alReconectar?.()
 /** Manda un mensaje al agente si hay conexión (lo pone `conectar`). */
 let enviarAlAgente: ((m: DePanel) => void) | null = null
 
@@ -99,14 +102,42 @@ export function iniciarConexion(platform: Platform) {
     })
   }
 
+  let reloj: ReturnType<typeof setTimeout> | undefined
+  let enCurso = false
+  let rondasFallidas = 0
+
   /** Prueba la siguiente dirección; al terminar la ronda (USB y luego Wi-Fi), espera un poco. */
   function siguiente() {
-    if (ronda.length > 0) return void setTimeout(conectar, 150)
-    setTimeout(conectar, espera)
+    enCurso = false
+    if (ronda.length > 0) return void (reloj = setTimeout(conectar, 150))
+    // cada 3 rondas sin suerte, se busca la PC en la red por si cambió de IP
+    if (++rondasFallidas % 3 === 0) void buscarPcPerdida()
+    reloj = setTimeout(conectar, espera)
     espera = Math.min(4000, espera * 1.6)
   }
 
+  /** La PC vinculada no responde en sus IPs guardadas: se la busca por su id fijo (UDP). */
+  async function buscarPcPerdida() {
+    const v = leerVinculo()
+    if (!v?.equipoId || !platform.buscarPcs) return
+    const pc = (await platform.buscarPcs()).find(p => p.id === v.equipoId)
+    if (!pc || v.direcciones.includes(pc.host)) return
+    const nuevo = { ...v, direcciones: [pc.host, ...v.direcciones] }
+    guardarVinculo(nuevo)
+    usePanel.setState({ vinculo: nuevo.direcciones })
+    ronda = []
+  }
+
+  alReconectar = () => {
+    if (enCurso || usePanel.getState().conexion === 'conectada') return
+    clearTimeout(reloj)
+    espera = 1000
+    ronda = []
+    conectar()
+  }
+
   function conectar() {
+    enCurso = true
     if (ronda.length === 0) ronda = platform.direcciones()
     const url = ronda.shift()!
     // localhost = esta PC (USB con adb reverse, o el navegador); cualquier otra = Wi-Fi
@@ -143,6 +174,7 @@ export function iniciarConexion(platform: Platform) {
     ws.onopen = () => {
       clearTimeout(plazo)
       espera = 1000
+      rondasFallidas = 0
       ronda = []
       enviarAlAgente = enviar
       // por Wi-Fi el saludo va después de entrar (antes de la firma la PC no escucha nada más)

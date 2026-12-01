@@ -1,6 +1,7 @@
 import { usePanel } from '../estado/panel'
 import { platform } from '../platform'
 import { Tarjeta } from '../seda/Tarjeta'
+import { abrirVincular } from '../vincular/Vincular'
 
 /** Mientras no ha llegado ningún dato: qué hacer para conectar la tablet. */
 export function Buscando({ saliendo }: { saliendo: boolean }) {
@@ -30,6 +31,11 @@ export function Buscando({ saliendo }: { saliendo: boolean }) {
             </li>
           ))}
         </ol>
+        {platform.tipo === 'android' && (
+          <button className="boton-editor principal buscando-vincular" onClick={abrirVincular}>
+            Vincular por Wi-Fi, sin cable
+          </button>
+        )}
       </Tarjeta>
     </div>
   )

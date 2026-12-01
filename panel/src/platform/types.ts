@@ -11,4 +11,13 @@ export interface Platform {
   permiteSimulador: boolean
   /** Un toquecito de vibración (en la tablet; en el navegador no hace nada). */
   vibrar(fuerte?: boolean): void
+  /** Busca PCs con Mirador en la red (UDP, solo en la tablet). */
+  buscarPcs?(): Promise<PcEncontrada[]>
+}
+
+export interface PcEncontrada {
+  host: string
+  puerto: number
+  id: string
+  nombre: string
 }

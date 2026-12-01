@@ -32,6 +32,7 @@ import {
   type EstadoAudio,
   type Musica,
   type Sistema,
+  type Sobre,
 } from '../shared/protocolo.js'
 import { BINARIO, crearSesion, TEXTO } from './cifrado.js'
 import { direccionesLocales, type iniciarVinculos } from './vinculos.js'
@@ -112,6 +113,10 @@ export function iniciarServidor(opciones: {
   deckVisible: () => DeckVisible
   /** descartar notificaciones o silenciar apps (ya validado) */
   alNotificacion: (accion: AccionNotificacion) => void
+  /** id fijo de esta PC (va en el vínculo) */
+  equipoId: string
+  /** una tablet sin vínculo manda su sobre con el código; null si el código no sirve */
+  alEmparejar: (sobre: Sobre) => Sobre | null
 }) {
   const carpeta = path.resolve(opciones.carpetaPanel)
   // solo los paneles ya aceptados (por USB, el navegador de la PC, o Wi-Fi con firma correcta)
@@ -212,6 +217,24 @@ export function iniciarServidor(opciones: {
       if (!m) return
 
       if (!aceptado) {
+        // sin vínculo, por Wi-Fi: vincular con el código que muestra la PC. Un sobre que no abre
+        // cuenta como fallo (para la IP y para el código, que a los 5 deja de valer)
+        if (m.tipo === 'emparejar' && !local) {
+          clearTimeout(plazo)
+          const respuesta = m.sobre && typeof m.sobre === 'object' ? opciones.alEmparejar(m.sobre) : null
+          if (!respuesta) {
+            const f = fallos.get(ip) ?? { cuantos: 0, hasta: 0 }
+            f.cuantos++
+            f.hasta = Date.now() + BLOQUEO_MS
+            fallos.set(ip, f)
+            ws.close(4005, 'código incorrecto o vencido')
+            return
+          }
+          enviar(ws, { tipo: 'emparejado', sobre: respuesta })
+          // listo: la tablet se vuelve a conectar, ya con su vínculo (reto y firma)
+          setTimeout(() => ws.close(4010, 'vinculada'), 500)
+          return
+        }
         // antes de entrar, lo único que se escucha es la firma
         if (m.tipo !== 'respuesta') return
         const vinculo = opciones.vinculos.comprobar(String(m.id), reto, String(m.firma))
@@ -265,7 +288,7 @@ export function iniciarServidor(opciones: {
         const v = opciones.vinculos.obtener(typeof m.id === 'string' ? m.id : undefined, String(m.dispositivo).slice(0, 60))
         enviar(ws, {
           tipo: 'vinculo',
-          vinculo: { id: v.id, llave: v.llave, direcciones: direccionesLocales(), puerto: PUERTO, equipo: opciones.equipo.nombre },
+          vinculo: { id: v.id, llave: v.llave, direcciones: direccionesLocales(), puerto: PUERTO, equipo: opciones.equipo.nombre, equipoId: opciones.equipoId },
         })
         opciones.alCambiar()
       }

@@ -238,7 +238,45 @@ export interface Vinculo {
   puerto: number
   /** nombre de la PC, para mostrarlo */
   equipo: string
+  /** id fijo de la PC: si cambia de IP, la tablet la vuelve a encontrar buscándola en la red */
+  equipoId?: string
 }
+
+/**
+ * Vincular sin cable, con el código que muestra la PC (como en Mitzi):
+ * 1. La tablet crea un par de llaves de un solo uso (ECDH P-256) y manda su parte pública en un
+ *    sobre cifrado con una llave que sale del código (PBKDF2): `emparejar`.
+ * 2. Si el código es el correcto, la PC hace lo mismo y responde con su parte pública: `emparejado`.
+ * 3. Cada lado calcula por su cuenta la llave del vínculo (ECDH + HKDF con el código como sal).
+ * La llave nunca viaja: aunque alguien grabe todo y algún día adivine el código, no la puede sacar.
+ * Un código vale 10 minutos y 5 intentos equivocados.
+ */
+export const EMPAREJAR_SAL = 'mirador-emparejar-1'
+export const EMPAREJAR_VUELTAS = 150_000
+export const VINCULO_INFO = 'mirador-vinculo-1'
+/** Sin 0, O, 1 ni I, que se confunden al escribirlos. */
+export const ALFABETO_CODIGO = '23456789ABCDEFGHJKLMNPQRSTUVWXYZ'
+export const LARGO_CODIGO = 8
+/** El código como lo escribió la persona: sin espacios ni guiones, en mayúsculas. */
+export const limpiarCodigo = (texto: string) => texto.toUpperCase().replace(/[^0-9A-Z]/g, '')
+/** Para mostrarlo: K7QM-3XPA */
+export const formatoCodigo = (codigo: string) => codigo.replace(/(.{4})(?=.)/g, '$1-')
+/** El QR: «MIRADOR1:192.168.1.151,10.0.0.5:47200:K7QM3XPA» */
+export const textoQr = (direcciones: string[], puerto: number, codigo: string) => `MIRADOR1:${direcciones.join(',')}:${puerto}:${codigo}`
+export function leerQr(texto: string) {
+  const m = /^MIRADOR1:([^:]+):(\d+):([0-9A-Z]+)$/.exec(texto.trim())
+  return m ? { direcciones: m[1].split(','), puerto: Number(m[2]), codigo: m[3] } : null
+}
+
+/** Sobre cifrado del emparejamiento (base64). */
+export interface Sobre {
+  iv: string
+  datos: string
+}
+
+/** Búsqueda en la red (UDP, mismo número de puerto): la tablet pregunta, las PCs responden. */
+export const PREGUNTA_UDP = 'MIRADOR?'
+export const RESPUESTA_UDP = 'MIRADOR!'
 export const FIRMA_PREFIJO = 'mirador-wifi-1|'
 /** Para derivar la llave de cada conexión por Wi-Fi (HKDF): ver agente/cifrado.ts. */
 export const SESION_INFO = 'mirador-sesion-1'
@@ -250,6 +288,8 @@ export type DeAgente =
   | { tipo: 'reto'; reto: string }
   /** respuesta a `vincular` (solo por USB) */
   | { tipo: 'vinculo'; vinculo: Vinculo }
+  /** respuesta a `emparejar`: la parte pública de la PC y los datos del vínculo, en un sobre con el código */
+  | { tipo: 'emparejado'; sobre: Sobre }
   | { tipo: 'sistema'; datos: Sistema }
   | { tipo: 'musica'; datos: Musica }
   /** la imagen en base64; `id` es su huella, para no mandarla dos veces */
@@ -275,6 +315,8 @@ export type DePanel =
   | { tipo: 'vincular'; id?: string; dispositivo: string }
   /** por Wi-Fi: la firma del reto con la llave del vínculo `id` */
   | { tipo: 'respuesta'; id: string; firma: string }
+  /** por Wi-Fi, sin vínculo: la parte pública de la tablet en un sobre con el código de la PC */
+  | { tipo: 'emparejar'; sobre: Sobre }
   /** tocaron un botón del deck: solo el id; la PC sabe qué hacer */
   | { tipo: 'deck'; id: string }
   | ({ tipo: 'notificacion' } & AccionNotificacion)

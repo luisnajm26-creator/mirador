@@ -2,6 +2,7 @@ import { useAvisos } from '../estado/avisos'
 import { irAPagina } from '../estado/navegacion'
 import { usePanel } from '../estado/panel'
 import { IconoCampana } from '../seda/Iconos'
+import { abrirVincular } from '../vincular/Vincular'
 import { platform } from '../platform'
 
 /** La barra de arriba: la marca, qué PC es y el estado de la conexión. */
@@ -38,10 +39,11 @@ export function Arriba() {
           {avisos}
         </button>
       )}
-      <div className="conexion" data-estado={conexion}>
+      {/* en la tablet, tocarla abre «Vincular por Wi-Fi» (para vincular otra PC o volver a hacerlo) */}
+      <button className="conexion" data-estado={conexion} onClick={() => platform.tipo === 'android' && abrirVincular()}>
         <span className="punto" />
         {texto}
-      </div>
+      </button>
     </header>
   )
 }

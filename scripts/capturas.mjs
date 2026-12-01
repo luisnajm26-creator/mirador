@@ -49,9 +49,12 @@ app.whenReady().then(async () => {
         await ventana.webContents.executeJavaScript(process.env.JS)
         await new Promise(r => setTimeout(r, 1200))
       }
+      // FORMATO=jpg: más liviano (para el README)
+      const jpg = process.env.FORMATO === 'jpg'
       const guardar = async sufijo => {
-        const archivo = path.join(carpeta, `${nombre}${sufijo}.png`)
-        fs.writeFileSync(archivo, (await ventana.webContents.capturePage()).toPNG())
+        const archivo = path.join(carpeta, `${nombre}${sufijo}.${jpg ? 'jpg' : 'png'}`)
+        const imagen = await ventana.webContents.capturePage()
+        fs.writeFileSync(archivo, jpg ? imagen.toJPEG(86) : imagen.toPNG())
         console.log(archivo)
       }
       await guardar('')

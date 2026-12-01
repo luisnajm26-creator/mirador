@@ -7,8 +7,8 @@ dist-ayudante/
 release/
 *.tsbuildinfo
 
-# Capturas de revisión (scripts/capturas.mjs)
-capturas/
+# Capturas de revisión (scripts/capturas.mjs). Solo la de la raíz: docs/capturas (el README) sí va
+/capturas/
 
 # Letras copiadas al instalar (scripts/copiar-letras.mjs)
 panel/public/fonts/

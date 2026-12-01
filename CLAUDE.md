@@ -2,7 +2,7 @@
 
 Panel para la tablet: monitoreo de la PC, música, deck de botones, notificaciones y, después, una sección para Claude y otras IAs. Un **agente** en la PC (Electron, en la bandeja) le manda datos a un **panel** (React + Vite, empaquetado con Capacitor para Android) por WebSocket. Se hizo con ayuda de Claude: el autor define la idea, el diseño y las pruebas. Este archivo es el mapa del proyecto.
 
-El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase 0** (pruebas de que se puede, `docs/decisiones.md`), **fase 1** (esqueleto, diseño *Seda*, USB), **fase 2** (temperaturas, GPU y gráficas en primer plano) **fase 3** (música: canción, portada, controles, espectro, espectrograma, sonoridad), **fase 4** (deck con editor en la PC) y **fase 5** (notificaciones). Adelantado de la fase 6: **Wi-Fi con vínculo por cable, firma y cifrado AES-GCM** (falta vincular sin cable, con código o QR). Lo siguiente: 6 (vínculo sin cable), 7 (IA). Pendiente opcional: letras sincronizadas.
+El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase 0** (pruebas de que se puede, `docs/decisiones.md`), **fase 1** (esqueleto, diseño *Seda*, USB), **fase 2** (temperaturas, GPU y gráficas en primer plano) **fase 3** (música: canción, portada, controles, espectro, espectrograma, sonoridad), **fase 4** (deck con editor en la PC), **fase 5** (notificaciones) y **fase 6** (Wi-Fi: vínculo por cable o por código/QR, firma, cifrado AES-GCM y búsqueda UDP). Eso es la **versión 1.0.0**. Lo siguiente: fase 7 (IA) y un instalador. Pendiente opcional: letras sincronizadas.
 
 ## Reglas
 
@@ -18,7 +18,7 @@ El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase
 | Comando | Qué hace |
 |---|---|
 | `npm run dev` | El panel en el navegador (Vite, puerto 5173). Sin agente, a los 2,5 s usa el **simulador** (datos inventados) |
-| `npm run agente` | Compila y abre el agente (ícono azul en la bandeja). Para no chocar con otra copia: `npx electron . --user-data-dir=<carpeta aparte>`. Con `-- --editor` abre también el editor del deck; con `MIRADOR_CAPTURA=<png>` guarda una captura del editor (desarrollo) |
+| `npm run agente` | Compila y abre el agente (ícono azul en la bandeja). Para no chocar con otra copia: `npx electron . --user-data-dir=<carpeta aparte>`. Con `-- --editor` abre el editor del deck y con `-- --vincular` el código para vincular. Desarrollo: `MIRADOR_CAPTURA=<png>` captura esa ventana, `MIRADOR_CODIGO=<8 caracteres>` fija el código, `MIRADOR_SIN_USB=1` fuerza el Wi-Fi |
 | `npm run build` | `tsc -b` + `vite build` (→ `dist/`) + compila el agente (→ `dist-agente/`) + `npm run sensores` |
 | `npm run ayudante` | Compila el ayudante (C#, .NET 8, sin administrador: música y espectro) en `dist-ayudante/`. El agente lo abre solo |
 | `npm run sensores` | Compila el programa de sensores (C#, .NET 8) en `dist-sensores/`. Probar una lectura: `dist-sensores\MiradorSensores.exe --una` |
@@ -39,7 +39,8 @@ shared/protocolo.ts     mensajes agente ↔ panel (DeAgente, DePanel), PUERTO 47
 shared/csp.ts           CSP del panel (connect-src: solo el agente)
 agente/                 main.ts (bandeja, ciclo de 1 s), servidor.ts (HTTP + WebSocket, orígenes, reto del Wi-Fi),
                         vinculos.ts (llaves de las tablets vinculadas, firma HMAC), cifrado.ts (AES-GCM del Wi-Fi),
-                        ajustes.ts (ajustes.json: apps silenciadas),
+                        ajustes.ts (ajustes.json: apps silenciadas, equipoId), emparejar.ts (vínculo por código:
+                        PBKDF2 + ECDH + HKDF), ventanaVincular.ts (código y QR), busqueda.ts (responde por UDP),
                         datos.ts (CPU/RAM con os, red con netstat -e, discos con systeminformation),
                         usb.ts (adb reverse automático), sensores.ts (tubería con el programa de sensores,
                         lo abre sin administrador o corre la tarea), tarea-sensores.ps1 (crea/quita la tarea)
@@ -56,7 +57,9 @@ panel/index.html        pantalla de inicio (dentro del HTML para verse al instan
 panel/src/
   app/                  App, Paginador (muelle + arrastre), Arriba (píldora de conexión), Buscando, inicio.ts
   conexion/             cliente.ts (prueba USB y luego Wi-Fi, 3 s por dirección; reto, cifrado en orden, ping/pong),
-                        simulador.ts, vinculo.ts (el vínculo guardado y la firma), cifrado.ts (AES-GCM con WebCrypto)
+                        simulador.ts, vinculo.ts (el vínculo guardado y la firma), cifrado.ts (AES-GCM con WebCrypto),
+                        emparejar.ts (vínculo por código, el par de agente/emparejar.ts)
+  vincular/Vincular.tsx ventana «Vincular por Wi-Fi»: PCs encontradas por UDP, código, QR con la cámara (jsQR)
   avisos/               PaginaAvisos (grupos por app en mosaico, descartar, silenciar), Emergente, IconoDeApp
   estado/avisos.ts      notificaciones, logos y el aviso emergente; estado/navegacion.ts (irAPagina)
   estado/               panel.ts (zustand), historial.ts (series, fuera de React; cada una con su periodo),
@@ -75,7 +78,9 @@ panel/src/
   estado/deck.ts        deck visible, estado del audio y resultado de cada toque
   paginas/Paginas.tsx   Inicio, Música y Rendimiento (App.tsx las ordena: Inicio, Música, Deck, Avisos, Rendimiento)
   platform/             web o android: direcciones del agente y si se permite el simulador
-android/.../MainActivity.java   pantalla encendida, pantalla completa, pide 120 Hz
+android/.../MainActivity.java   pantalla encendida, pantalla completa, pide 120 Hz; registra MiradorPlugin
+android/.../MiradorPlugin.java  `buscar`: PCs con Mirador en la red (UDP, como syncDiscover de Mitzi)
+docs/capturas/          capturas del README, hechas con el simulador (FORMATO=jpg en scripts/capturas.mjs)
 pruebas/fase0/          pruebas desechables (C#, Capacitor, hooks); ver docs/decisiones.md
 docs/pruebas/           listas de pruebas para el autor
 ```
@@ -97,6 +102,7 @@ docs/pruebas/           listas de pruebas para el autor
 - **Listas con desplazamiento propio dentro de una página** necesitan `touch-action: pan-y`: con `auto` el navegador se queda con el gesto horizontal (manda `pointercancel`) y el paginador no se mueve. Pasó en Avisos: no se podía salir de la página.
 - **Notificaciones**: `ClearNotifications` no borra nada desde una app sin paquete; `RemoveNotification` (una por una) sí. Y nunca ocultar algo «borrado» sin confirmar: la página Avisos lo vuelve a mostrar si la PC lo sigue informando a los 3 s.
 - **Privacidad al probar**: la página Avisos muestra mensajes reales del autor. Revisarla con `scripts/cdp.mjs` (contar grupos y avisos), no con capturas; para descartar, crear un aviso propio con `ToastNotificationManager` desde PowerShell (ver docs/decisiones.md).
+- **Archivos que lee Node desde PowerShell 5.1**: `Set-Content -Encoding utf8` escribe BOM y `JSON.parse` falla (el agente perdería los vínculos). Usar `[IO.File]::WriteAllText(..., UTF8Encoding $false)` o editarlos desde Node. Y los `.ps1` sin BOM se leen como ANSI: sin acentos en textos que importen.
 - **Un panel viejo por Wi-Fi no entiende el cifrado**: tras cambiar el protocolo del Wi-Fi hay que reinstalar el APK (por adb inalámbrico basta).
 - **Scripts de prueba con rutas de Windows**: escribirlos como archivo, no con heredoc en Git Bash (las `\\` se vuelven `\` y JavaScript las borra). Con PowerShell, `echo`/`printf` también las alteran.
 - **El agente vuelve a abrir el ayudante** a los 3 s si se cierra: para recompilar `ayudante/`, cerrar antes el agente (si no, `dotnet publish` encuentra el .dll tomado).

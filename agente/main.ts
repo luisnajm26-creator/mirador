@@ -4,9 +4,12 @@
  */
 import { app, Menu, nativeImage, shell, Tray } from 'electron'
 import path from 'node:path'
-import { deckVisible, PUERTO, type Notificacion } from '../shared/protocolo.js'
+import { deckVisible, PUERTO, textoQr, type Notificacion } from '../shared/protocolo.js'
 import { ejecutar } from './acciones.js'
 import { iniciarAjustes } from './ajustes.js'
+import { responderBusquedas } from './busqueda.js'
+import { abrirSobre, acordarLlave, cerrarSobre, codigoNuevo } from './emparejar.js'
+import { crearVentanaVincular } from './ventanaVincular.js'
 import { iniciarAyudante } from './ayudante.js'
 import { crearLector, leerEquipo } from './datos.js'
 import { iniciarDeck } from './deck.js'
@@ -33,6 +36,29 @@ async function arrancar() {
   const vinculos = iniciarVinculos(app.getPath('userData'))
   const deck = iniciarDeck(app.getPath('userData'))
   const ajustes = iniciarAjustes(app.getPath('userData'))
+
+  // vincular una tablet sin cable: un código que vale 10 minutos y 5 intentos
+  const ventanaVincular = crearVentanaVincular(raiz)
+  let emparejando: { codigo: string; hasta: number; fallos: number; reloj: ReturnType<typeof setTimeout> } | null = null
+  const terminarEmparejamiento = () => {
+    if (emparejando) clearTimeout(emparejando.reloj)
+    emparejando = null
+  }
+  const empezarEmparejamiento = () => {
+    terminarEmparejamiento()
+    // MIRADOR_CODIGO: un código fijo, solo para probar (desarrollo)
+    const codigo = process.env.MIRADOR_CODIGO || codigoNuevo()
+    const hasta = Date.now() + 10 * 60_000
+    const reloj = setTimeout(() => {
+      terminarEmparejamiento()
+      ventanaVincular.vencido('Pasaron 10 minutos.')
+    }, hasta - Date.now())
+    emparejando = { codigo, hasta, fallos: 0, reloj }
+    const direcciones = direccionesLocales()
+    // si la persona cierra la ventana, el código deja de valer
+    ventanaVincular.mostrar(codigo, textoQr(direcciones, PUERTO, codigo), direcciones, hasta, terminarEmparejamiento)
+  }
+  responderBusquedas(() => ({ id: ajustes.equipoId(), nombre: equipo.nombre }))
   // las notificaciones tal cual las lee el ayudante; a la tablet van sin las apps silenciadas
   let notificaciones: { permitido: boolean; lista: Notificacion[] } = { permitido: true, lista: [] }
   const mandarNotificaciones = () => {
@@ -55,6 +81,37 @@ async function arrancar() {
     },
     alControlarMusica: (accion, posicion) => ayudante.controlar(accion, posicion),
     deckVisible: () => deckVisible(deck.actual()),
+    equipoId: ajustes.equipoId(),
+    alEmparejar: sobre => {
+      // ¿hay un código vigente?
+      if (!emparejando || Date.now() > emparejando.hasta) return null
+      const codigo = emparejando.codigo
+      try {
+        const pedido = abrirSobre<{ publica: string; dispositivo: string }>(codigo, 'pedido', sobre)
+        const { llave, publica } = acordarLlave(String(pedido.publica), codigo)
+        const nombre = String(pedido.dispositivo || 'Tablet').slice(0, 60)
+        const v = vinculos.crear(nombre, llave)
+        terminarEmparejamiento()
+        ventanaVincular.exito(nombre)
+        actualizarMenu()
+        return cerrarSobre(codigo, 'respuesta', {
+          publica,
+          id: v.id,
+          direcciones: direccionesLocales(),
+          puerto: PUERTO,
+          equipo: equipo.nombre,
+          equipoId: ajustes.equipoId(),
+        })
+      } catch {
+        // código equivocado (el sobre no abre): a los 5 intentos el código deja de valer
+        emparejando.fallos++
+        if (emparejando.fallos >= 5) {
+          terminarEmparejamiento()
+          ventanaVincular.vencido('Hubo 5 intentos con un código equivocado.')
+        }
+        return null
+      }
+    },
     alNotificacion: a => {
       // si falla, que quede anotado (antes se tragaba el error y no se sabía por qué no borraba)
       if (a.accion === 'descartar') void ayudante.descartar(a.id).catch(e => console.warn('No se pudo descartar:', e.message))
@@ -107,8 +164,9 @@ async function arrancar() {
     }
   }, 2000)
 
-  // `npm run agente -- --editor`: abre el editor del deck al arrancar
+  // `npm run agente -- --editor`: abre el editor del deck al arrancar; `--vincular`, el código
   if (process.argv.includes('--editor')) editor.abrir()
+  if (process.argv.includes('--vincular')) empezarEmparejamiento()
   const usb = vigilarUsb(PUERTO, () => actualizarMenu())
   const sensores = iniciarSensores(raiz, () => actualizarMenu())
   const lector = crearLector()
@@ -199,6 +257,7 @@ async function arrancar() {
               },
             },
         { label: 'Editar el deck…', click: () => editor.abrir() },
+        { label: 'Vincular una tablet por Wi-Fi…', click: empezarEmparejamiento },
         { label: 'Abrir el panel en el navegador', click: () => shell.openExternal(`http://localhost:${PUERTO}`) },
         // solo en la app instalada: en desarrollo registraría electron.exe sin la app
         ...(app.isPackaged
