@@ -3,6 +3,7 @@ node_modules/
 dist/
 dist-agente/
 dist-sensores/
+dist-ayudante/
 release/
 *.tsbuildinfo
 

@@ -18,8 +18,12 @@ export class Serie {
   /**
    * @param rellenarConCero para datos a picos (la red): si la primera muestra es un pico,
    *   llenar con ella dibujaría una meseta falsa de dos minutos
+   * @param periodo cada cuántos ms llega una muestra (la gráfica se desliza a ese ritmo)
    */
-  constructor(private rellenarConCero = false) {}
+  constructor(
+    private rellenarConCero = false,
+    readonly periodo = 1000,
+  ) {}
 
   agregar(valor: number) {
     // la primera muestra llena toda la historia: la línea arranca pareja de lado a lado,

@@ -61,6 +61,57 @@ export const IconoTermometro = () => (
   </svg>
 )
 
+export const IconoOnda = () => (
+  <svg {...base}>
+    <path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4" />
+  </svg>
+)
+
+export const IconoNota = () => (
+  <svg {...base}>
+    <path d="M9 18V6l11-2v12" />
+    <circle cx="6.5" cy="18" r="2.5" />
+    <circle cx="17.5" cy="16" r="2.5" />
+  </svg>
+)
+
+export const IconoAltavoz = () => (
+  <svg {...base}>
+    <path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" />
+    <path d="M16 9a4.5 4.5 0 0 1 0 6M18.8 6.5a8 8 0 0 1 0 11" />
+  </svg>
+)
+
+// controles de la música: rellenos (se leen mejor a ese tamaño)
+const relleno: SVGProps<SVGSVGElement> = { viewBox: '0 0 24 24', fill: 'currentColor', 'aria-hidden': true }
+
+export const IconoPlay = () => (
+  <svg {...relleno}>
+    <path d="M8 5.6v12.8c0 .8.9 1.3 1.6.9l10-6.4a1.05 1.05 0 0 0 0-1.8l-10-6.4C8.9 4.3 8 4.8 8 5.6Z" />
+  </svg>
+)
+
+export const IconoPausa = () => (
+  <svg {...relleno}>
+    <rect x="6" y="5" width="4.2" height="14" rx="1.4" />
+    <rect x="13.8" y="5" width="4.2" height="14" rx="1.4" />
+  </svg>
+)
+
+export const IconoAnterior = () => (
+  <svg {...relleno}>
+    <rect x="4.5" y="5.5" width="2.6" height="13" rx="1.2" />
+    <path d="M19.5 6.6v10.8c0 .8-.9 1.3-1.6.9l-8.6-5.4a1.05 1.05 0 0 1 0-1.8l8.6-5.4c.7-.4 1.6.1 1.6.9Z" />
+  </svg>
+)
+
+export const IconoSiguiente = () => (
+  <svg {...relleno}>
+    <rect x="16.9" y="5.5" width="2.6" height="13" rx="1.2" />
+    <path d="M4.5 6.6v10.8c0 .8.9 1.3 1.6.9l8.6-5.4a1.05 1.05 0 0 0 0-1.8L6.1 5.7c-.7-.4-1.6.1-1.6.9Z" />
+  </svg>
+)
+
 export const IconoNucleos = () => (
   <svg {...base}>
     <path d="M4 20V10M9 20V4M14 20v-7M19 20V8" />

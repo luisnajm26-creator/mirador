@@ -4,7 +4,10 @@
  * suave, no se nota) para que cueste poco a 120 Hz. Si no hay WebGL, queda un degradado.
  */
 import { useEffect, useRef } from 'react'
+import { Muelle } from '../anim/muelle'
 import { ahora } from '../anim/tiempo'
+import { useMusica } from '../estado/musica'
+import { hexToRgb } from '../lib/color'
 
 const VERTICES = `
 attribute vec2 p;
@@ -105,14 +108,34 @@ export function Fondo() {
     const uBrillo = gl.getUniformLocation(programa, 'uBrillo')
 
     const oscuro = matchMedia('(prefers-color-scheme: dark)')
-    const ponerColores = () => {
+    // Mientras suena música con portada, la tela se tiñe de sus colores. El tinte entra y sale
+    // despacio (un muelle de 0 a 1), y los colores de la portada se cruzan suave al cambiar.
+    const tinte = new Muelle(0, 0, 6, 5)
+    const colorTinte = { principal: [0.5, 0.5, 0.5], oscuro: [0.2, 0.2, 0.2], claro: [0.9, 0.9, 0.9] }
+    const mezclar = (a: number[], b: number[], f: number) => a.map((v, i) => v + (b[i] - v) * f)
+    const ponerColores = (dt: number) => {
+      const { paleta, musica } = useMusica.getState()
+      tinte.destino = paleta && musica.activa && musica.estado === 'reproduciendo' ? 1 : 0
+      tinte.avanzar(dt)
+      if (paleta) {
+        const f = 1 - Math.exp(-dt / 900)
+        colorTinte.principal = mezclar(colorTinte.principal, hexToRgb(paleta.principal), f)
+        colorTinte.oscuro = mezclar(colorTinte.oscuro, hexToRgb(paleta.oscuro), f)
+        colorTinte.claro = mezclar(colorTinte.claro, hexToRgb(paleta.claro), f)
+      }
+      const k = Math.max(0, Math.min(1, tinte.valor))
       const c = oscuro.matches ? COLORES.noche : COLORES.perla
-      gl.uniform3fv(uSombra, c.sombra)
-      gl.uniform3fv(uBase, c.base)
-      gl.uniform3fv(uBrillo, c.brillo)
+      if (oscuro.matches) {
+        gl.uniform3fv(uSombra, mezclar(c.sombra, colorTinte.oscuro, 0.45 * k))
+        gl.uniform3fv(uBase, mezclar(c.base, colorTinte.principal, 0.28 * k))
+        gl.uniform3fv(uBrillo, mezclar(c.brillo, colorTinte.claro, 0.3 * k))
+      } else {
+        gl.uniform3fv(uSombra, mezclar(c.sombra, colorTinte.principal, 0.3 * k))
+        gl.uniform3fv(uBase, mezclar(c.base, colorTinte.claro, 0.35 * k))
+        gl.uniform3fv(uBrillo, c.brillo)
+      }
     }
-    ponerColores()
-    oscuro.addEventListener('change', ponerColores)
+    ponerColores(0)
 
     const medir = () => {
       const w = Math.max(1, Math.round(innerWidth * devicePixelRatio * ESCALA))
@@ -128,9 +151,13 @@ export function Fondo() {
     let cuadro = 0
     // arranca en un punto con forma bonita, no en t = 0
     const inicio = ahora() - 40_000
+    let antes = ahora()
     const dibujar = () => {
       medir()
-      gl.uniform1f(uT, (ahora() - inicio) / 1000)
+      const t = ahora()
+      ponerColores(t - antes)
+      antes = t
+      gl.uniform1f(uT, (t - inicio) / 1000)
       gl.drawArrays(gl.TRIANGLES, 0, 3)
       cuadro = requestAnimationFrame(dibujar)
     }
@@ -138,10 +165,7 @@ export function Fondo() {
     // cuando aparece la tela, el degradado de CSS que estaba detrás se desvanece
     canvas.classList.add('listo')
 
-    return () => {
-      cancelAnimationFrame(cuadro)
-      oscuro.removeEventListener('change', ponerColores)
-    }
+    return () => cancelAnimationFrame(cuadro)
   }, [])
 
   return (

@@ -2,7 +2,7 @@
 
 Convierte una tablet en un panel junto a tu PC: monitoreo del sistema, música, un deck de botones al estilo Stream Deck y notificaciones, todo en un solo lugar, con animaciones fluidas (hasta 120 Hz) y un diseño suave de tarjetas sobre una tela en movimiento.
 
-> **En desarrollo.** Hoy (versión 0.1) muestra el procesador, la memoria, la red y los discos de la PC en la tablet, conectada por USB. Lo que sigue: temperaturas y GPU, música con espectro, deck de botones, notificaciones, Wi-Fi y una sección para seguir el trabajo de asistentes de IA.
+> **En desarrollo.** Hoy muestra en la tablet (conectada por USB) el procesador, la gráfica, la memoria, la red, los discos y las temperaturas de la PC, y la música que suena: portada, controles, espectro estéreo, espectrograma y sonoridad. Lo que sigue: deck de botones, notificaciones, Wi-Fi y una sección para seguir el trabajo de asistentes de IA.
 
 ## Cómo funciona
 
@@ -28,6 +28,7 @@ Para diseñar sin la PC: `npm run dev` y abre http://localhost:5173 (sin agente,
 - Hecho con ayuda de Claude (Anthropic): el autor define la idea, el diseño y las pruebas.
 - La idea visual se inspira en el fondo «Cosmo Media Player» de cosmolabs; no usa nada de su código ni de sus imágenes.
 - Letras Nunito y Outfit (SIL Open Font License), React, Vite, Electron, Capacitor, ws, systeminformation y zustand (MIT).
+- LibreHardwareMonitorLib (MPL-2.0) para los sensores y NAudio (MIT) para el audio.
 
 ## Licencia
 

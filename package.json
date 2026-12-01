@@ -13,7 +13,8 @@
     "dev": "vite",
     "agente": "tsc -p agente/tsconfig.json && electron .",
     "sensores": "dotnet publish sensores -c Release -o dist-sensores",
-    "build": "tsc -b && vite build && tsc -p agente/tsconfig.json && npm run sensores",
+    "ayudante": "dotnet publish ayudante -c Release -o dist-ayudante",
+    "build": "tsc -b && vite build && tsc -p agente/tsconfig.json && npm run sensores && npm run ayudante",
     "typecheck": "tsc -b && tsc -p agente/tsconfig.json --noEmit",
     "android": "node scripts/android.mjs",
     "iconos": "electron scripts/generar-iconos.mjs"

@@ -19,6 +19,7 @@ if (process.env.TEMA) nativeTheme.themeSource = process.env.TEMA
 const url = process.env.URL || 'http://localhost:5173'
 const carpeta = path.resolve(process.env.CARPETA || 'capturas')
 const ESPERA_MS = Number(process.env.ESPERA_MS || 9000)
+const PAGINAS = Number(process.env.PAGINAS || 3)
 const tamanos = { horizontal: [1173, 768], vertical: [768, 1173] }
 
 // sin esto, al cerrar la primera ventana Electron da por terminada la app
@@ -48,10 +49,12 @@ app.whenReady().then(async () => {
         console.log(archivo)
       }
       await guardar('')
-      // la segunda página: flecha derecha (el paginador la escucha)
-      ventana.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Right' })
-      await new Promise(r => setTimeout(r, 2500))
-      await guardar('-2')
+      // las demás páginas: flecha derecha (el paginador la escucha)
+      for (let pagina = 2; pagina <= PAGINAS; pagina++) {
+        ventana.webContents.sendInputEvent({ type: 'keyDown', keyCode: 'Right' })
+        await new Promise(r => setTimeout(r, 2500))
+        await guardar(`-${pagina}`)
+      }
       ventana.destroy()
     }
   } catch (e) {

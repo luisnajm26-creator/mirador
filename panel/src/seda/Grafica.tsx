@@ -58,6 +58,7 @@ export function Grafica(props: Propiedades) {
     let colores: string[] = []
     let tinta = '#8c919c'
     let anteriorTema = ''
+    let colorLeido = -Infinity
     const tope = new Muelle(0, 0, 60, 16)
     let antes = ahora()
     let cuadro = 0
@@ -69,7 +70,9 @@ export function Grafica(props: Propiedades) {
       const dt = t - antes
       antes = t
       const { lineas, segundos = 60, tope: topeFijo, topeMinimo = 1, topeMaximo = Infinity, etiqueta } = config.current
-      const n = Math.min(LARGO, segundos)
+      // cuántas muestras caben en esos segundos (casi todas las series van a una por segundo)
+      const periodo = lineas[0]?.serie.periodo ?? 1000
+      const n = Math.min(LARGO, Math.round((segundos * 1000) / periodo))
 
       // tamaño real en píxeles de la pantalla (nítido en la tablet)
       const dpr = devicePixelRatio || 1
@@ -81,13 +84,15 @@ export function Grafica(props: Propiedades) {
         canvas.height = h
       }
 
-      // colores del tema (se vuelven a leer si cambia claro/oscuro)
+      // colores del tema: se vuelven a leer si cambia claro/oscuro, y cada medio segundo (los de la
+      // música cambian con la portada); leer estilos en cada cuadro costaría de más
       const tema = matchMedia('(prefers-color-scheme: dark)').matches ? 'noche' : 'perla'
-      if (tema !== anteriorTema || colores.length !== lineas.length) {
+      if (tema !== anteriorTema || colores.length !== lineas.length || t - colorLeido > 500) {
         const estilo = getComputedStyle(canvas)
         colores = lineas.map(l => estilo.getPropertyValue(l.color).trim() || '#3a7afe')
         tinta = estilo.getPropertyValue('--tinta-3').trim() || tinta
         anteriorTema = tema
+        colorLeido = t
       }
 
       // escala
@@ -132,7 +137,7 @@ export function Grafica(props: Propiedades) {
       lineas.forEach(({ serie, soloLinea }, k) => {
         if (serie.cuenta < 2) return
         // de 0 (acaba de llegar una muestra) a 1 (ya pasó un segundo)
-        const avance = Math.min(1, Math.max(0, (t - serie.llegada) / 1000))
+        const avance = Math.min(1, Math.max(0, (t - serie.llegada) / serie.periodo))
         const desplazamiento = paso * (1 - avance)
         const visibles = Math.min(serie.cuenta, n + 1)
         // la muestra más nueva entra desde fuera del borde derecho: así nunca aparece de golpe

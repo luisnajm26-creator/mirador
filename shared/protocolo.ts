@@ -83,10 +83,45 @@ export interface Sistema {
   sensores: Sensores | null
 }
 
+/** Lo que suena en la PC (el control de medios de Windows). Lo lee el ayudante (ayudante/Musica.cs). */
+export type Musica =
+  | { activa: false }
+  | {
+      activa: true
+      /** «Spotify», «Metrolist» */
+      app: string
+      titulo: string
+      artista: string
+      album: string
+      estado: 'reproduciendo' | 'pausa' | 'detenido'
+      /** segundos, al momento de mandarlo; el panel la avanza solo mientras suena */
+      posicion: number
+      duracion: number
+      /** qué deja hacer la app que suena */
+      controles: { anterior: boolean; siguiente: boolean; reproducirPausa: boolean; buscar: boolean }
+      /** id de la portada (llega antes en un mensaje `portada`), o null si no tiene */
+      portada: string | null
+    }
+
+/** Lo que el panel le puede pedir a la música. Nada más: el agente ignora cualquier otra cosa. */
+export const ACCIONES_MUSICA = ['reproducir-pausa', 'siguiente', 'anterior', 'buscar'] as const
+export type AccionMusica = (typeof ACCIONES_MUSICA)[number]
+
+/**
+ * El espectro viaja en binario (60 por segundo, 131 bytes):
+ *   [0] = ESPECTRO · [1..64] bandas izquierda · [65..128] bandas derecha · [129] nivel izq · [130] nivel der
+ * Bandas: 0 = -72 dB, 255 = 0 dB (30 Hz a 16 kHz, escala logarítmica). Niveles: 0 = -60 dB, 255 = 0 dB.
+ */
+export const ESPECTRO = 1
+export const BANDAS = 64
+
 /** Mensajes de la PC al panel. */
 export type DeAgente =
   | { tipo: 'hola'; protocolo: number; version: string; equipo: Equipo }
   | { tipo: 'sistema'; datos: Sistema }
+  | { tipo: 'musica'; datos: Musica }
+  /** la imagen en base64; `id` es su huella, para no mandarla dos veces */
+  | { tipo: 'portada'; id: string; mime: string; datos: string }
   /** el panel responde con `pong` y el mismo id; así se mide la ida y vuelta sin comparar relojes */
   | { tipo: 'ping'; id: number }
   /** lo que tardó el último ping, para que el panel lo muestre */
@@ -96,6 +131,7 @@ export type DeAgente =
 export type DePanel =
   | { tipo: 'hola'; protocolo: number; version: string; dispositivo: string }
   | { tipo: 'pong'; id: number }
+  | { tipo: 'musica'; accion: AccionMusica; posicion?: number }
 
 /** Para leer un mensaje que llegó por la red sin confiar en él a ciegas. */
 export function leerMensaje<T extends { tipo: string }>(texto: string): T | null {

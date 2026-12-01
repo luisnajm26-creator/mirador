@@ -6,13 +6,37 @@
  * se quedan en pantalla. En el navegador de desarrollo, si a los 2,5 s no apareció el agente,
  * se usan datos inventados; en cuanto el agente aparece, se pasa a los reales.
  */
-import { leerMensaje, PROTOCOLO, type DeAgente, type DePanel, type Sistema } from '../../../shared/protocolo'
+import { ESPECTRO, leerMensaje, PROTOCOLO, type AccionMusica, type DeAgente, type DePanel, type Sistema } from '../../../shared/protocolo'
 import { historial, vaciarHistorial } from '../estado/historial'
+import { recibirEspectro, recibirMusica, recibirPortada, useMusica } from '../estado/musica'
 import { usePanel } from '../estado/panel'
 import { forzarSimulador, type Platform } from '../platform'
-import { crearSimulador, equipoDePrueba } from './simulador'
+import { crearSimulador, equipoDePrueba, simularControl } from './simulador'
 
 let iniciada = false
+/** Manda un mensaje al agente si hay conexión (lo pone `conectar`). */
+let enviarAlAgente: ((m: DePanel) => void) | null = null
+
+/**
+ * Un botón de la música. La pantalla responde al instante (sin esperar a la PC): luego llega
+ * el estado real y lo corrige si hiciera falta.
+ */
+export function controlarMusica(accion: AccionMusica, posicion?: number) {
+  const { musica } = useMusica.getState()
+  if (musica.activa) {
+    if (accion === 'reproducir-pausa')
+      recibirMusica({ ...musica, posicion: posicionAhora(), estado: musica.estado === 'reproduciendo' ? 'pausa' : 'reproduciendo' })
+    if (accion === 'buscar' && posicion !== undefined) recibirMusica({ ...musica, posicion })
+  }
+  if (usePanel.getState().conexion === 'simulador') simularControl(accion, posicion)
+  else enviarAlAgente?.({ tipo: 'musica', accion, posicion })
+}
+
+function posicionAhora() {
+  const { musica, llegada } = useMusica.getState()
+  if (!musica.activa) return 0
+  return musica.posicion + (musica.estado === 'reproduciendo' ? (performance.now() - llegada) / 1000 : 0)
+}
 
 function guardarSistema(s: Sistema) {
   historial.cpu.agregar(s.cpu.carga)
@@ -43,7 +67,7 @@ export function iniciarConexion(platform: Platform) {
     if (pararSimulador || usePanel.getState().conexion === 'conectada') return
     vaciarHistorial()
     usePanel.setState({ conexion: 'simulador', equipo: equipoDePrueba, latencia: null })
-    pararSimulador = crearSimulador(guardarSistema)
+    pararSimulador = crearSimulador(guardarSistema, recibirMusica, recibirPortada, recibirEspectro)
   }
 
   function conectar() {
@@ -56,12 +80,20 @@ export function iniciarConexion(platform: Platform) {
       return
     }
     const enviar = (m: DePanel) => ws.readyState === WebSocket.OPEN && ws.send(JSON.stringify(m))
+    // el espectro llega en binario: como ArrayBuffer se lee directo, sin convertir
+    ws.binaryType = 'arraybuffer'
 
     ws.onopen = () => {
       espera = 1000
+      enviarAlAgente = enviar
       enviar({ tipo: 'hola', protocolo: PROTOCOLO, version: __MIRADOR_VERSION__, dispositivo: platform.nombre })
     }
     ws.onmessage = e => {
+      if (e.data instanceof ArrayBuffer) {
+        const cuadro = new Uint8Array(e.data)
+        if (cuadro[0] === ESPECTRO && usePanel.getState().conexion === 'conectada') recibirEspectro(cuadro)
+        return
+      }
       if (typeof e.data !== 'string') return
       const m = leerMensaje<DeAgente>(e.data)
       if (!m) return
@@ -84,9 +116,16 @@ export function iniciarConexion(platform: Platform) {
         case 'latencia':
           usePanel.setState({ latencia: m.ms })
           break
+        case 'musica':
+          recibirMusica(m.datos)
+          break
+        case 'portada':
+          recibirPortada(m.id, `data:${m.mime};base64,${m.datos}`)
+          break
       }
     }
     ws.onclose = () => {
+      if (enviarAlAgente === enviar) enviarAlAgente = null
       if (usePanel.getState().conexion === 'conectada') usePanel.setState({ conexion: 'buscando', latencia: null })
       setTimeout(conectar, espera)
       espera = Math.min(4000, espera * 1.6)

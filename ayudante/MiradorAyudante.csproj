@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!--
+    Ayudante de Mirador: corre SIN administrador, como hijo del agente (así las apps que abra en
+    la fase 4 no arrancan como administrador). Habla con el agente por la entrada y salida
+    estándar, una línea JSON por mensaje.
+    Fase 3: música de Windows (SMTC), portada, controles y espectro del audio (NAudio, MIT).
+  -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
+    <SupportedOSPlatformVersion>10.0.19041.0</SupportedOSPlatformVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <AssemblyName>MiradorAyudante</AssemblyName>
+    <RootNamespace>Mirador.Ayudante</RootNamespace>
+    <InvariantGlobalization>true</InvariantGlobalization>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="NAudio" Version="2.2.1" />
+  </ItemGroup>
+</Project>

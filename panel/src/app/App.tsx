@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { iniciarConexion } from '../conexion/cliente'
 import { usePanel } from '../estado/panel'
-import { Inicio, Rendimiento } from '../paginas/Paginas'
+import { Inicio, Musica, Rendimiento } from '../paginas/Paginas'
 import { platform } from '../platform'
 import { Fondo } from '../seda/Fondo'
 import { Arriba } from './Arriba'
@@ -28,6 +28,7 @@ function usePresencia(visible: boolean, ms: number) {
 
 const PAGINAS = [
   { id: 'inicio', titulo: 'Inicio', contenido: <Inicio /> },
+  { id: 'musica', titulo: 'Música', contenido: <Musica /> },
   { id: 'rendimiento', titulo: 'Rendimiento', contenido: <Rendimiento /> },
 ]
 

@@ -1,5 +1,8 @@
 import { historial } from '../estado/historial'
 import { usePanel } from '../estado/panel'
+import { AhoraSuena } from '../musica/AhoraSuena'
+import { useColoresMusica } from '../musica/colores'
+import { Espectro, Espectrograma, Sonoridad } from '../musica/Visuales'
 import { Grafica } from '../seda/Grafica'
 import { IconoChip, IconoGpu } from '../seda/Iconos'
 import { Etiqueta, Tarjeta } from '../seda/Tarjeta'
@@ -22,6 +25,19 @@ export function Inicio() {
       <Memoria orden={3} />
       <Red orden={4} />
       <Discos orden={5} />
+    </div>
+  )
+}
+
+/** Música: lo que suena y cómo suena. Los colores salen de la portada (--musica). */
+export function Musica() {
+  const colores = useColoresMusica()
+  return (
+    <div className="rejilla musica" style={colores as React.CSSProperties}>
+      <AhoraSuena orden={0} />
+      <Espectro orden={1} />
+      <Espectrograma orden={2} />
+      <Sonoridad orden={3} />
     </div>
   )
 }

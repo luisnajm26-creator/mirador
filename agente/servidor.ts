@@ -11,7 +11,18 @@ import http from 'node:http'
 import path from 'node:path'
 import { WebSocket, WebSocketServer } from 'ws'
 import { CSP } from '../shared/csp.js'
-import { leerMensaje, PROTOCOLO, PUERTO, type DeAgente, type DePanel, type Equipo, type Sistema } from '../shared/protocolo.js'
+import {
+  ACCIONES_MUSICA,
+  leerMensaje,
+  PROTOCOLO,
+  PUERTO,
+  type AccionMusica,
+  type DeAgente,
+  type DePanel,
+  type Equipo,
+  type Musica,
+  type Sistema,
+} from '../shared/protocolo.js'
 
 export interface Panel {
   dispositivo: string
@@ -68,9 +79,14 @@ export function iniciarServidor(opciones: {
   version: string
   equipo: Equipo
   alCambiar: () => void
+  /** un panel pidió un control de música (ya validado: solo acciones de la lista) */
+  alControlarMusica: (accion: AccionMusica, posicion?: number) => void
 }) {
   const carpeta = path.resolve(opciones.carpetaPanel)
   const paneles = new Map<WebSocket, Panel>()
+  // lo último de la música: se le manda a cada panel que se conecta
+  let musica: Musica = { activa: false }
+  let portada: Extract<DeAgente, { tipo: 'portada' }> | null = null
 
   const servidor = http.createServer((pedido, respuesta) => servirArchivo(carpeta, pedido, respuesta))
   const wss = new WebSocketServer({
@@ -92,6 +108,8 @@ export function iniciarServidor(opciones: {
     paneles.set(ws, panel)
     opciones.alCambiar()
     enviar(ws, { tipo: 'hola', protocolo: PROTOCOLO, version: opciones.version, equipo: opciones.equipo })
+    if (portada) enviar(ws, portada)
+    enviar(ws, { tipo: 'musica', datos: musica })
 
     // ping cada 3 s: mide la ida y vuelta, y si no contesta en 10 s se da por perdido
     let ultimoPong = Date.now()
@@ -120,6 +138,11 @@ export function iniciarServidor(opciones: {
           panel.latencia = Math.round(performance.now() - enviado)
           enviar(ws, { tipo: 'latencia', ms: panel.latencia })
         }
+      } else if (m.tipo === 'musica') {
+        // solo acciones conocidas, y la posición tiene que ser un número razonable
+        if (!(ACCIONES_MUSICA as readonly string[]).includes(m.accion)) return
+        const posicion = typeof m.posicion === 'number' && Number.isFinite(m.posicion) && m.posicion >= 0 ? m.posicion : undefined
+        opciones.alControlarMusica(m.accion, posicion)
       }
     })
     ws.on('close', () => {
@@ -138,6 +161,20 @@ export function iniciarServidor(opciones: {
     enviarSistema(datos: Sistema) {
       const texto = JSON.stringify({ tipo: 'sistema', datos } satisfies DeAgente)
       for (const ws of paneles.keys()) if (ws.readyState === WebSocket.OPEN) ws.send(texto)
+    },
+    enviarMusica(datos: Musica) {
+      musica = datos
+      const texto = JSON.stringify({ tipo: 'musica', datos } satisfies DeAgente)
+      for (const ws of paneles.keys()) if (ws.readyState === WebSocket.OPEN) ws.send(texto)
+    },
+    enviarPortada(p: { id: string; mime: string; datos: string }) {
+      portada = { tipo: 'portada', ...p }
+      const texto = JSON.stringify(portada)
+      for (const ws of paneles.keys()) if (ws.readyState === WebSocket.OPEN) ws.send(texto)
+    },
+    /** el espectro, 60 por segundo: binario y sin esperar (si un panel va lento, se salta cuadros) */
+    enviarEspectro(cuadro: Buffer) {
+      for (const ws of paneles.keys()) if (ws.readyState === WebSocket.OPEN && ws.bufferedAmount < 64 * 1024) ws.send(cuadro)
     },
     cerrar() {
       for (const ws of paneles.keys()) ws.terminate()

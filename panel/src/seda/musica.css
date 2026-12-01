@@ -1,0 +1,344 @@
+/* Página Música. Los colores vienen de la portada: --musica y --musica-2 (ver musica/colores.ts). */
+
+.musica {
+  --musica: var(--acento);
+  --musica-2: var(--acento-2);
+  grid-template-columns: 1fr 1fr 1fr;
+  grid-template-rows: 1.22fr 1fr;
+  grid-template-areas:
+    'ahora ahora ahora'
+    'espectro espectrograma sonoridad';
+}
+@media (orientation: portrait) {
+  .musica {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: 1fr 0.8fr 0.8fr;
+    grid-template-areas:
+      'ahora ahora'
+      'espectro espectro'
+      'espectrograma sonoridad';
+  }
+}
+
+/* ---------- ahora suena ---------- */
+
+.t-ahora {
+  /* tamaño de la portada: se acomoda a la altura de la pantalla */
+  --tam: clamp(170px, 31vh, 270px);
+  flex-direction: row;
+  align-items: center;
+  gap: 0;
+  padding: 22px 30px 22px 26px;
+}
+@media (orientation: portrait) {
+  .t-ahora {
+    --tam: clamp(170px, 22vh, 250px);
+  }
+}
+
+.disco {
+  position: relative;
+  flex: none;
+  width: var(--tam);
+  height: var(--tam);
+  /* el vinilo asoma hasta un 42 % a la derecha: se le guarda ese lugar */
+  margin-right: calc(var(--tam) * 0.42 + 26px);
+}
+.portada {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
+  border-radius: 22px;
+  overflow: hidden;
+  background: var(--pista);
+  box-shadow:
+    0 2px 4px rgba(20, 24, 36, 0.12),
+    0 18px 40px rgba(20, 24, 36, 0.22);
+}
+.portada img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  animation: portada-nueva 700ms var(--curva) both;
+}
+@keyframes portada-nueva {
+  from {
+    opacity: 0;
+    transform: scale(1.04);
+  }
+}
+.portada-vacia {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  color: var(--tinta-3);
+}
+.portada-vacia svg {
+  width: 34%;
+  height: 34%;
+}
+
+/* el vinilo: un contenedor que sale a la derecha (transición) y adentro el disco que gira (animación) */
+.vinilo {
+  position: absolute;
+  inset: 3%;
+  border-radius: 50%;
+  transform: translateX(0);
+  transition: transform 1100ms var(--curva);
+}
+.disco.sonando .vinilo {
+  transform: translateX(42%);
+}
+.vinilo-giro {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  /* surcos: anillos finos de dos negros */
+  background:
+    radial-gradient(circle, transparent 0 34%, rgba(255, 255, 255, 0.05) 34.5%, transparent 36%),
+    repeating-radial-gradient(circle, #121214 0 1.4px, #1c1c1f 1.4px 2.8px);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.4),
+    0 14px 36px rgba(10, 12, 20, 0.35);
+  animation: girar 1.8s linear infinite;
+  animation-play-state: paused;
+}
+.disco.sonando .vinilo-giro {
+  animation-play-state: running;
+}
+@keyframes girar {
+  to {
+    transform: rotate(360deg);
+  }
+}
+/* la etiqueta del centro lleva la portada; un hoyito al medio */
+.vinilo-etiqueta {
+  position: absolute;
+  inset: 33%;
+  border-radius: 50%;
+  background: var(--musica) center / cover;
+}
+.vinilo-etiqueta::after {
+  content: '';
+  position: absolute;
+  inset: 44%;
+  border-radius: 50%;
+  background: #e7e9ee;
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.4);
+}
+/* brillo de la luz sobre el vinilo: no gira (la luz está quieta) */
+.vinilo::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: conic-gradient(from 20deg, transparent 0deg, rgba(255, 255, 255, 0.09) 30deg, transparent 70deg, transparent 180deg, rgba(255, 255, 255, 0.07) 210deg, transparent 250deg);
+  pointer-events: none;
+}
+
+.ahora-info {
+  flex: 1;
+  min-width: 0;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  padding-top: 2px;
+}
+.ahora-texto {
+  margin-top: 16px;
+  animation: entrar 700ms var(--curva) both;
+}
+.ahora-titulo {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 0;
+  font-size: 34px;
+  font-weight: 850;
+  line-height: 1.12;
+  letter-spacing: -0.01em;
+}
+.ahora-artista {
+  margin-top: 8px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 19px;
+  font-weight: 750;
+  color: var(--tinta-2);
+}
+.ahora-album {
+  margin-top: 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 15px;
+  font-weight: 650;
+  color: var(--tinta-3);
+}
+@media (orientation: portrait) {
+  .ahora-titulo {
+    font-size: 28px;
+  }
+}
+
+/* ---------- avance ---------- */
+
+.avance {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: auto;
+}
+.avance-tiempo {
+  min-width: 38px;
+  font-family: var(--numeros);
+  font-size: 14px;
+  color: var(--tinta-3);
+  font-variant-numeric: tabular-nums;
+}
+.avance-tiempo:last-child {
+  text-align: right;
+}
+.avance-pista {
+  flex: 1;
+  /* zona de toque más alta que la barra: fácil de atinar con el dedo */
+  padding: 12px 0;
+  touch-action: none;
+}
+.avance-pista.se-puede {
+  cursor: pointer;
+}
+.avance-fondo {
+  position: relative;
+  height: 5px;
+  border-radius: 5px;
+  background: var(--pista);
+  overflow: hidden;
+}
+.avance-relleno {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--musica-2), var(--musica));
+  transform-origin: left;
+  transform: scaleX(0);
+}
+
+/* ---------- controles ---------- */
+
+.controles {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 8px;
+}
+.control {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pista);
+  color: var(--tinta);
+  cursor: pointer;
+  transition:
+    transform 260ms var(--curva),
+    opacity 300ms ease;
+}
+.control svg {
+  width: 22px;
+  height: 22px;
+}
+.control:active {
+  transform: scale(0.9);
+}
+.control:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.control-principal {
+  position: relative;
+  width: 66px;
+  height: 66px;
+  background: var(--musica);
+  color: #fff;
+  box-shadow: 0 10px 26px color-mix(in srgb, var(--musica) 45%, transparent);
+}
+.control-principal svg {
+  width: 28px;
+  height: 28px;
+}
+/* play y pausa están los dos; se cruzan girando un poco */
+.control-principal > span {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  transition:
+    opacity 300ms ease,
+    transform 400ms var(--curva);
+}
+.icono-pausa,
+.control-principal.sonando .icono-play {
+  opacity: 0;
+  transform: scale(0.6) rotate(-30deg);
+}
+.control-principal.sonando .icono-pausa {
+  opacity: 1;
+  transform: none;
+}
+
+/* ---------- espectro, espectrograma y sonoridad ---------- */
+
+.lienzo {
+  display: block;
+  flex: 1;
+  width: 100%;
+  min-height: 60px;
+  margin-top: 12px;
+}
+.lienzo-espectrograma {
+  border-radius: 12px;
+  background: var(--pista);
+}
+
+.sonoridad-cabeza {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin-top: 12px;
+}
+.medidores {
+  flex: 1;
+  display: grid;
+  gap: 8px;
+}
+.medidor {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  font-weight: 850;
+  color: var(--tinta-3);
+}
+.medidor-pista {
+  position: relative;
+  flex: 1;
+  height: 6px;
+  border-radius: 6px;
+  background: var(--pista);
+  overflow: hidden;
+}
+.medidor-relleno {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, var(--musica-2), var(--musica) 75%, var(--ambar) 92%, var(--rojo));
+  transform-origin: left;
+  transform: scaleX(0);
+}

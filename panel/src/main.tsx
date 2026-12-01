@@ -4,6 +4,7 @@ import './anim/tiempo'
 import { createRoot } from 'react-dom/client'
 import './seda/seda.css'
 import './seda/tarjetas.css'
+import './seda/musica.css'
 import { App } from './app/App'
 
 createRoot(document.getElementById('root')!).render(<App />)

@@ -5,6 +5,7 @@
 import { app, Menu, nativeImage, shell, Tray } from 'electron'
 import path from 'node:path'
 import { PUERTO } from '../shared/protocolo.js'
+import { iniciarAyudante } from './ayudante.js'
 import { crearLector, leerEquipo } from './datos.js'
 import { iniciarSensores } from './sensores.js'
 import { iniciarServidor } from './servidor.js'
@@ -28,7 +29,17 @@ async function arrancar() {
     carpetaPanel: path.join(raiz, 'dist'),
     version: app.getVersion(),
     equipo,
-    alCambiar: () => actualizarMenu(),
+    alCambiar: () => {
+      // el espectro (60 por segundo) solo se calcula si alguien está mirando
+      ayudante.espectro(servidor.paneles().length > 0)
+      actualizarMenu()
+    },
+    alControlarMusica: (accion, posicion) => ayudante.controlar(accion, posicion),
+  })
+  const ayudante = iniciarAyudante(raiz, {
+    musica: m => servidor.enviarMusica(m),
+    portada: p => servidor.enviarPortada(p),
+    espectro: cuadro => servidor.enviarEspectro(cuadro),
   })
   const usb = vigilarUsb(PUERTO, () => actualizarMenu())
   const sensores = iniciarSensores(raiz, () => actualizarMenu())
@@ -119,6 +130,7 @@ async function arrancar() {
           click: () => {
             usb.parar()
             sensores.cerrar()
+            ayudante.cerrar()
             servidor.cerrar()
             app.quit()
           },

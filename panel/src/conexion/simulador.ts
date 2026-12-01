@@ -2,7 +2,7 @@
  * Datos inventados con la misma forma que los del agente, para diseñar el panel en el
  * navegador sin la PC. Cambian poco a poco (como los reales), no a saltos.
  */
-import type { Equipo, Sistema } from '../../../shared/protocolo'
+import { BANDAS, ESPECTRO, type AccionMusica, type Equipo, type Musica, type Sistema } from '../../../shared/protocolo'
 
 const GB = 1024 ** 3
 
@@ -21,7 +21,42 @@ function caminante(inicial: number, min: number, max: number, paso: number) {
   return () => (v = Math.max(min, Math.min(max, v + (Math.random() - 0.5) * paso)))
 }
 
-export function crearSimulador(alLlegar: (s: Sistema) => void) {
+/** Canciones de mentira, con portadas dibujadas aquí (degradados), para probar los colores. */
+const CANCIONES = [
+  { titulo: 'Luz de media tarde', artista: 'Orquesta de Prueba', album: 'Sesiones', duracion: 214, colores: ['#f7b267', '#f25c54'] },
+  { titulo: 'Azul profundo', artista: 'Los Simulados', album: 'Mareas', duracion: 187, colores: ['#4ea8de', '#5e60ce'] },
+  { titulo: 'Bosque', artista: 'Dato Inventado', album: 'Verde', duracion: 241, colores: ['#80ed99', '#22577a'] },
+]
+
+function dibujarPortada(colores: string[]) {
+  const c = document.createElement('canvas')
+  c.width = c.height = 300
+  const ctx = c.getContext('2d')!
+  const g = ctx.createLinearGradient(0, 0, 300, 300)
+  g.addColorStop(0, colores[0])
+  g.addColorStop(1, colores[1])
+  ctx.fillStyle = g
+  ctx.fillRect(0, 0, 300, 300)
+  ctx.fillStyle = 'rgba(255,255,255,0.85)'
+  ctx.beginPath()
+  ctx.arc(150, 150, 58, 0, Math.PI * 2)
+  ctx.fill()
+  return c.toDataURL('image/png')
+}
+
+let controlar: ((accion: AccionMusica, posicion?: number) => void) | null = null
+
+/** Los botones de la música, cuando se usa el simulador. */
+export function simularControl(accion: AccionMusica, posicion?: number) {
+  controlar?.(accion, posicion)
+}
+
+export function crearSimulador(
+  alLlegar: (s: Sistema) => void,
+  alMusica: (m: Musica) => void,
+  alPortada: (id: string, url: string) => void,
+  alEspectro: (cuadro: Uint8Array) => void,
+) {
   const cpu = caminante(24, 3, 96, 14)
   const ram = caminante(0.58, 0.4, 0.9, 0.02)
   const bajada = caminante(1.2e6, 0, 9e6, 1.4e6)
@@ -72,5 +107,82 @@ export function crearSimulador(alLlegar: (s: Sistema) => void) {
   }
   latido()
   const reloj = setInterval(latido, 1000)
-  return () => clearInterval(reloj)
+
+  // --- música ---
+  let cancion = 0
+  let posicion = 47
+  let sonando = true
+  let desde = performance.now()
+  const ahora = () => posicion + (sonando ? (performance.now() - desde) / 1000 : 0)
+  const mandarMusica = () => {
+    const c = CANCIONES[cancion]
+    alMusica({
+      activa: true,
+      app: 'Simulador',
+      titulo: c.titulo,
+      artista: c.artista,
+      album: c.album,
+      estado: sonando ? 'reproduciendo' : 'pausa',
+      posicion: ahora(),
+      duracion: c.duracion,
+      controles: { anterior: true, siguiente: true, reproducirPausa: true, buscar: true },
+      portada: `sim${cancion}`,
+    })
+  }
+  const cambiarCancion = (i: number) => {
+    cancion = (i + CANCIONES.length) % CANCIONES.length
+    posicion = 0
+    desde = performance.now()
+    alPortada(`sim${cancion}`, dibujarPortada(CANCIONES[cancion].colores))
+    mandarMusica()
+  }
+  controlar = (accion, nueva) => {
+    if (accion === 'reproducir-pausa') {
+      posicion = ahora()
+      desde = performance.now()
+      sonando = !sonando
+    } else if (accion === 'siguiente') return cambiarCancion(cancion + 1)
+    else if (accion === 'anterior') return cambiarCancion(cancion - 1)
+    else if (accion === 'buscar' && nueva !== undefined) {
+      posicion = nueva
+      desde = performance.now()
+    }
+    mandarMusica()
+  }
+  cambiarCancion(0)
+  posicion = 47
+  mandarMusica()
+  const relojCancion = setInterval(() => {
+    if (ahora() >= CANCIONES[cancion].duracion) cambiarCancion(cancion + 1)
+  }, 500)
+
+  // --- espectro: graves con pulso de 120 BPM, medios que respiran y agudos con ruido ---
+  const cuadro = new Uint8Array(1 + 2 * BANDAS + 2)
+  cuadro[0] = ESPECTRO
+  const relojEspectro = setInterval(() => {
+    const t = performance.now() / 1000
+    const golpe = sonando ? Math.exp(-((t * 2) % 1) * 6) : 0
+    // un "acorde" que cambia cada 2 s: picos en algunas bandas, como notas
+    const acorde = Math.floor(t / 2)
+    for (let b = 0; b < BANDAS; b++) {
+      const x = b / BANDAS
+      const nota = Math.exp(-(((b - 18 - (acorde % 5) * 4) / 2.2) ** 2)) * 0.25 + Math.exp(-(((b - 34 - (acorde % 3) * 5) / 3) ** 2)) * 0.18
+      const base = sonando ? 0.62 - x * 0.42 + nota + Math.sin(t * 1.3 + b * 0.35) * 0.05 : 0
+      const graves = x < 0.18 ? golpe * 0.3 : 0
+      const agudos = x > 0.7 && Math.random() < 0.15 ? 0.2 : 0
+      const v = (r: number) => Math.max(0, Math.min(1, base + graves + agudos + (Math.random() - 0.5) * 0.1 * r)) * 255
+      cuadro[1 + b] = sonando ? v(1) : 0
+      cuadro[1 + BANDAS + b] = sonando ? v(1.3) : 0
+    }
+    cuadro[1 + 2 * BANDAS] = sonando ? 170 + golpe * 50 : 0
+    cuadro[2 + 2 * BANDAS] = sonando ? 165 + golpe * 50 : 0
+    alEspectro(cuadro.slice())
+  }, 1000 / 60)
+
+  return () => {
+    clearInterval(reloj)
+    clearInterval(relojCancion)
+    clearInterval(relojEspectro)
+    controlar = null
+  }
 }

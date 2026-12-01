@@ -21,6 +21,16 @@ Pruebas desechables en `pruebas/fase0/` para saber, antes de construir, qué fun
 - **Gráficas en primer plano** (pedido del autor): de orilla a orilla, escala automática con mínimo («bonita»: 25, 50, 100…) que se mueve con muelle, brillo, punto vivo y guías.
 - **Fluidez medida en la tablet**: quieta, 60 cuadros/s y 0 tirones; deslizando, 120 Hz con la mitad de los cuadros en 9 ms y 4,4 % tardíos. Las gráficas que no se ven no se dibujan (IntersectionObserver).
 
+## Fase 3 (música)
+
+- **El ayudante** (`ayudante/`, C#, sin administrador) es hijo del agente y habla por la entrada y salida estándar (JSON por línea). Lee la música con SMTC (por eventos y cada 5 s), manda la portada solo si cambió (por su huella SHA-1) y obedece cuatro controles: reproducir/pausa, siguiente, anterior y buscar.
+- **Espectro**: 64 bandas por canal (30 Hz – 16 kHz, logarítmicas) y el nivel RMS, 60 veces por segundo, y solo mientras hay un panel conectado. El agente lo pasa al panel en **binario** (131 bytes). Si cambia la salida de audio, la captura se vuelve a abrir sola.
+- **Posición de la canción**: muchas apps la avisan de vez en cuando; el ayudante suma lo que pasó desde su último aviso y el panel la avanza solo mientras suena.
+- **Botones al instante**: el panel cambia la pantalla sin esperar a la PC (pausa, saltar), y el estado real lo corrige después.
+- **Colores de la portada**: paleta de Mitzi (k-means en OKLab). La tela se tiñe solo mientras suena; el color de la música se ajusta en luz y viveza para leerse en perla y en noche.
+- **Espectrograma**: correr el canvas sobre sí mismo con el modo normal acumulaba transparencia (quedaba un bloque sólido); va con `globalCompositeOperation = 'copy'`. Y con contraste: debajo del 30 % no se pinta.
+- **Letras sincronizadas**: quedan para después. Mandarían el título y el artista a un servicio de internet (lrclib), así que tienen que ser opcionales.
+
 ## Notas
 
 - La latencia «ida y vuelta» de la prueba 1 no sirve: los relojes de la PC y la tablet están desfasados ~4,4 s. En la app hay que medirla con un ping que vaya y vuelva, sin comparar relojes.
