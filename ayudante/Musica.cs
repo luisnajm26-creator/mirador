@@ -14,6 +14,10 @@ public sealed class Musica(Salida salida)
     GlobalSystemMediaTransportControlsSession? sesion;
     string? portadaId;
     volatile bool sonando;
+    volatile string? appId;
+
+    /// <summary>Qué app tiene la música (su AppUserModelId), para que el espectro escuche solo a esa.</summary>
+    public string? AppId => appId;
 
     /// <summary>Si hay una canción reproduciéndose ahora (no en pausa). El espectro solo se mueve con esto.</summary>
     public bool Sonando => sonando;
@@ -64,9 +68,11 @@ public sealed class Musica(Salida salida)
             if (s == null)
             {
                 sonando = false;
+                appId = null;
                 salida.Enviar(new { tipo = "musica", activa = false });
                 return;
             }
+            appId = s.SourceAppUserModelId;
             var props = await s.TryGetMediaPropertiesAsync();
             var info = s.GetPlaybackInfo();
             var linea = s.GetTimelineProperties();

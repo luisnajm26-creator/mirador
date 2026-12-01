@@ -14,7 +14,7 @@ using Mirador.Ayudante;
 
 var salida = new Salida();
 var musica = new Musica(salida);
-var audio = new Audio(salida, () => musica.Sonando);
+var audio = new Audio(salida, () => musica.Sonando, () => musica.AppId);
 var volumen = new Volumen(salida);
 var notificaciones = new Notificaciones(salida);
 await musica.IniciarAsync();

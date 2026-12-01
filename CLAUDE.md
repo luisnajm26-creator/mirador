@@ -48,7 +48,9 @@ agente/                 main.ts (bandeja, ciclo de 1 s), servidor.ts (HTTP + Web
                         deck.ts (deck.json, deck inicial, normalizar), acciones.ts (ejecutar un botón),
                         editor.ts + preload.cts (ventana «Editar el deck» y su puente seguro)
 ayudante/               C#, sin administrador, hijo del agente (stdin/stdout JSON): Musica.cs (SMTC, portada,
-                        controles), Audio.cs (loopback NAudio, FFT, 64 bandas por canal y nivel, 60/s), Salida.cs,
+                        controles), Audio.cs (FFT, 64 bandas por canal y nivel, 60/s; solo con canción sonando),
+                        CapturaDeApp.cs (audio de un solo proceso: process loopback), ProcesoDeApp.cs
+                        (AppUserModelId de la música → proceso), Salida.cs,
                         Teclas.cs (SendInput), Volumen.cs (volumen y micrófono con avisos), Iconos.cs (256 px → PNG),
                         Notificaciones.cs (centro de actividades cada 1,5 s, logos, descartar)
 sensores/               programa en C# con LibreHardwareMonitorLib: Program.cs (bucle y tubería),
@@ -112,6 +114,7 @@ docs/pruebas/           listas de pruebas para el autor
 - **Barras que crecen con `scaleX`**: un degradado dentro se encoge con ellas (a 48 °C se veía rojo). Usar un color sólido según el nivel.
 - **Datos para diseñar**: `?simulador` en la dirección fuerza los datos inventados (con todas las temperaturas) aunque el agente esté abierto.
 - **Gradle**: a veces falla con `Could not move temporary workspace` (antivirus): reintentar.
+- **Espectro de una sola app**: NAudio 2.2.1 no trae la «captura de un proceso»; `CapturaDeApp.cs` llama a mano a `ActivateAudioInterfaceAsync` (`VAD\Process_Loopback`, el aviso tiene que ser `IAgileObject`) y el formato se pide (float 48 kHz estéreo + `AutoConvertPcm`), no se lee. El proceso se busca por nombre (Metrolist.Desktop → Metrolist.exe) y se toma el padre: el audio de Chrome o Electron sale de un hijo. Si no se encuentra (Firefox se presenta con un número), se escucha todo.
 - `dotnet new` sobrescribe `Program.cs`: crear el proyecto antes de escribir el código.
 - `adb` está en `%LOCALAPPDATA%\Android\Sdk\platform-tools` (no en el PATH). Capturas de la tablet: `adb exec-out screencap -p`. Fluidez: `adb shell dumpsys gfxinfo io.github.luisnajm26creator.mirador`.
 

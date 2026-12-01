@@ -21,3 +21,5 @@ Antes de empezar: en la PC `npm run ayudante` (o `npm run build`), abre el agent
 | 15 | Gira la tablet a vertical | La tarjeta de la canción arriba, el espectro a lo ancho y abajo espectrograma y sonoridad |
 | 16 | Administrador de tareas de Windows | «MiradorAyudante» usa poco (unos 80 MB y casi nada de CPU) |
 | 17 | Pausa la canción y juega (o abre un video sin pasar por el control de medios) | El espectro, el espectrograma y la sonoridad se quedan quietos aunque el juego suene; al darle play a la canción vuelven a moverse |
+| 18 | Pon música y juega al mismo tiempo; baja el volumen de la canción a cero en su app | El espectro sigue solo a la canción: con su volumen en cero se queda quieto aunque el juego suene |
+| 19 | Cambia de app de música (de Metrolist a YouTube en el navegador, por ejemplo) | En 1 o 2 s el espectro sigue a la app nueva. En la salida del agente: «audio: escuchando solo a …» |

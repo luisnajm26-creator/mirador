@@ -11,12 +11,13 @@ namespace Mirador.Ayudante;
 /// en los espectros de música) y el nivel (RMS) de cada canal. Solo corre mientras hay un panel
 /// mirando. El audio se analiza en memoria y no se guarda ni se manda a ningún lado.
 ///
-/// La captura oye TODO lo que sale por las bocinas (un juego, un video, el sonido de un aviso), no
-/// solo la música. Por eso el espectro solo se calcula mientras Windows dice que hay una canción
-/// reproduciéndose (<paramref name="hayMusica"/>); sin canción se manda silencio y las visuales se
-/// apagan aunque el juego siga sonando.
+/// Solo se escucha la música:
+///   - se captura únicamente el audio de la app que la toca (CapturaDeApp, ProcesoDeApp), así que un
+///     juego que suena al mismo tiempo no se mezcla; si esa app no se encuentra, se escucha todo;
+///   - y el espectro solo se calcula mientras Windows dice que hay una canción reproduciéndose
+///     (<paramref name="hayMusica"/>); sin canción se manda silencio y las visuales se apagan.
 /// </summary>
-public sealed class Audio(Salida salida, Func<bool> hayMusica)
+public sealed class Audio(Salida salida, Func<bool> hayMusica, Func<string?> appDeLaMusica)
 {
     const int N = 2048;        // muestras por cálculo (~43 ms a 48 kHz)
     const int M = 11;          // 2^11 = 2048
@@ -26,8 +27,10 @@ public sealed class Audio(Salida salida, Func<bool> hayMusica)
     readonly float[] izquierda = new float[N], derecha = new float[N];
     int posicion; // dónde va la escritura en los anillos
     readonly object candado = new();
-    WasapiLoopbackCapture? captura;
+    IWaveIn? captura;
     string? dispositivo;
+    string? appCapturada;   // de qué app es la captura actual (null: de todo)
+    int? pidCapturado;
     int frecuencia = 48000;
     volatile bool activo;
     long ultimoDato;
@@ -53,7 +56,24 @@ public sealed class Audio(Salida salida, Func<bool> hayMusica)
             using var enumerador = new MMDeviceEnumerator();
             var salidaAudio = enumerador.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia);
             dispositivo = salidaAudio.ID;
-            captura = new WasapiLoopbackCapture(salidaAudio);
+            appCapturada = appDeLaMusica();
+            pidCapturado = null;
+            var pid = appCapturada == null ? null : ProcesoDeApp.Buscar(appCapturada);
+            if (pid is int p)
+            {
+                try
+                {
+                    captura = CapturaDeApp.Abrir(p);
+                    pidCapturado = p;
+                    Console.Error.WriteLine($"audio: escuchando solo a {appCapturada} (proceso {p})");
+                }
+                catch (Exception e)
+                {
+                    Console.Error.WriteLine($"audio: no se pudo escuchar solo a {appCapturada} ({e.Message}); se escucha todo");
+                }
+            }
+            // respaldo: todo lo que sale por las bocinas
+            captura ??= new WasapiLoopbackCapture(salidaAudio);
             frecuencia = captura.WaveFormat.SampleRate;
             captura.DataAvailable += Recibir;
             captura.StartRecording();
@@ -100,6 +120,23 @@ public sealed class Audio(Salida salida, Func<bool> hayMusica)
         if (cuadros > 0) ultimoDato = Stopwatch.GetTimestamp();
     }
 
+    static bool Vive(int pid)
+    {
+        try
+        {
+            using var proceso = Process.GetProcessById(pid);
+            return !proceso.HasExited;
+        }
+        catch (ArgumentException)
+        {
+            return false; // ya no existe
+        }
+        catch
+        {
+            return true;  // existe pero no deja preguntar
+        }
+    }
+
     static float Muestra(byte[] buffer, int i, int bytes, bool flotante) =>
         flotante ? BitConverter.ToSingle(buffer, i) : bytes == 2 ? BitConverter.ToInt16(buffer, i) / 32768f : 0;
 
@@ -114,15 +151,18 @@ public sealed class Audio(Salida salida, Func<bool> hayMusica)
 
         while (activo)
         {
-            // cada 3 s: si cambió la salida de audio (audífonos, bocinas), se vuelve a abrir la captura
-            if (revisarDispositivo.ElapsedMilliseconds > 3000)
+            // cada segundo se vuelve a abrir la captura si: la música pasó a otra app, la app se cerró
+            // o cambió la salida de audio (audífonos, bocinas)
+            if (revisarDispositivo.ElapsedMilliseconds > 1000)
             {
                 revisarDispositivo.Restart();
                 try
                 {
                     using var enumerador = new MMDeviceEnumerator();
                     var id = enumerador.GetDefaultAudioEndpoint(DataFlow.Render, Role.Multimedia).ID;
-                    if (id != dispositivo || captura == null)
+                    bool otraApp = appDeLaMusica() != appCapturada;
+                    bool appCerrada = (pidCapturado is int p && !Vive(p)) || (captura is CapturaDeApp c && !c.Grabando);
+                    if (id != dispositivo || captura == null || otraApp || appCerrada)
                     {
                         Cerrar();
                         Abrir();
