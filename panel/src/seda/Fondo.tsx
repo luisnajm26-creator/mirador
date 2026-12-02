@@ -10,6 +10,12 @@
  * abajo (solo transform y opacity: lo hace el compositor casi gratis). Cada vez que una capa queda
  * invisible se vuelve a pintar con la tela más adelante, así el dibujo nunca se repite.
  * El tinte de la portada es una capa de color encima, que entra y sale suave.
+ *
+ * El tiempo de la tela no entra al shader tal cual. Antes sí, y a las horas el fondo se veía
+ * torcido y con escalones (reporte del autor): en la tablet el shader calcula con números de
+ * 16 bits (`mediump`), y con un tiempo de cientos los ángulos de sin() avanzaban a saltos.
+ * Ahora JavaScript (que calcula con 64 bits) reduce cada ángulo a una sola vuelta (módulo 2π) y
+ * el shader recibe números chicos: la tela es la misma, pero nunca se deforma.
  */
 import { useEffect, useRef } from 'react'
 import { useMusica } from '../estado/musica'
@@ -20,18 +26,25 @@ void main() { gl_Position = vec4(p, 0.0, 1.0); }
 `
 
 const PIXELES = `
+#ifdef GL_FRAGMENT_PRECISION_HIGH
+precision highp float;
+#else
 precision mediump float;
+#endif
 uniform vec2 uRes;
-uniform float uT;
+// los ángulos que cambian con el tiempo, ya reducidos a una vuelta (ver fasesDeTela)
+uniform vec4 uFaseA;
+uniform float uFaseB;
 uniform vec3 uSombra;
 uniform vec3 uBase;
 uniform vec3 uBrillo;
 
 // altura de la tela: varias ondas que se tuercen entre sí
-float tela(vec2 p, float t) {
-  float a = sin(p.x * 1.25 + sin(p.y * 1.6 + t * 0.9) * 1.15 + t * 0.6);
-  float b = sin(p.y * 2.1 - p.x * 0.75 + sin(p.x * 1.05 - t * 0.7) * 1.3 - t * 0.45);
-  float c = sin((p.x + p.y) * 0.85 + t * 0.3);
+// (uFaseA = t·0.9, t·0.6, t·0.7, t·0.45 y uFaseB = t·0.3, cada uno módulo 2π)
+float tela(vec2 p) {
+  float a = sin(p.x * 1.25 + sin(p.y * 1.6 + uFaseA.x) * 1.15 + uFaseA.y);
+  float b = sin(p.y * 2.1 - p.x * 0.75 + sin(p.x * 1.05 - uFaseA.z) * 1.3 - uFaseA.w);
+  float c = sin((p.x + p.y) * 0.85 + uFaseB);
   return a * 0.55 + b * 0.32 + c * 0.25;
 }
 
@@ -39,13 +52,12 @@ void main() {
   vec2 uv = gl_FragCoord.xy / uRes;
   vec2 p = (gl_FragCoord.xy - 0.5 * uRes) / uRes.y * 2.1;
   p = mat2(0.86, -0.5, 0.5, 0.86) * p; // pliegues en diagonal
-  float t = uT * 0.055;
 
   // la normal sale de cuánto cambia la altura alrededor: con ella se calcula la luz
   float e = 0.03;
-  float h = tela(p, t);
-  float hx = tela(p + vec2(e, 0.0), t) - h;
-  float hy = tela(p + vec2(0.0, e), t) - h;
+  float h = tela(p);
+  float hx = tela(p + vec2(e, 0.0)) - h;
+  float hy = tela(p + vec2(0.0, e)) - h;
   vec3 n = normalize(vec3(-hx / e, -hy / e, 1.7));
   vec3 luz = normalize(vec3(-0.45, 0.6, 0.75));
   float difusa = clamp(dot(n, luz), 0.0, 1.0);
@@ -72,6 +84,16 @@ const ESCALA = 0.3
 const RESPIRO_MS = 28_000
 /** Cuánto avanza la tela entre una foto y la siguiente (en segundos del shader). */
 const PASO_TELA = 9
+
+/**
+ * Los ángulos de la tela en el momento `t`, cada uno reducido a [0, 2π): sin() da lo mismo, y el
+ * shader (16 bits en la tablet) nunca recibe números grandes. El resto se calcula aquí con 64 bits.
+ */
+export function fasesDeTela(t: number): [number, number, number, number, number] {
+  const vuelta = 2 * Math.PI
+  const s = t * 0.055
+  return [s * 0.9, s * 0.6, s * 0.7, s * 0.45, s * 0.3].map(x => ((x % vuelta) + vuelta) % vuelta) as [number, number, number, number, number]
+}
 
 function compilar(gl: WebGLRenderingContext, tipo: number, fuente: string) {
   const s = gl.createShader(tipo)!
@@ -108,7 +130,9 @@ function crearPintor() {
     gl.viewport(0, 0, w, h)
     const c = noche ? COLORES.noche : COLORES.perla
     gl.uniform2f(u('uRes'), w, h)
-    gl.uniform1f(u('uT'), t)
+    const f = fasesDeTela(t)
+    gl.uniform4f(u('uFaseA'), f[0], f[1], f[2], f[3])
+    gl.uniform1f(u('uFaseB'), f[4])
     gl.uniform3fv(u('uSombra'), c.sombra)
     gl.uniform3fv(u('uBase'), c.base)
     gl.uniform3fv(u('uBrillo'), c.brillo)
@@ -132,8 +156,9 @@ export function Fondo() {
     }
     if (!pintar) return // queda el degradado de CSS
     const oscuro = matchMedia('(prefers-color-scheme: dark)')
-    // arranca en un punto con forma bonita, no en t = 0
-    let t = 40
+    // arranca en un punto con forma bonita, no en t = 0. Gancho de desarrollo: ?tela=<t> arranca
+    // en otro momento (por ejemplo, el de muchas horas encendida) sin esperar
+    let t = Number(new URLSearchParams(location.search).get('tela')) || 40
     const pintarAmbas = () => {
       pintar!(abajo.current!, t, oscuro.matches)
       pintar!(arriba.current!, t + PASO_TELA, oscuro.matches)
