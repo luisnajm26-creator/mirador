@@ -61,6 +61,11 @@ export interface Sensores {
   ram: { temperatura: number | null }
   discos: { nombre: string; temperatura: number | null }[]
   ventiladores: { nombre: string; rpm: number }[]
+  /**
+   * Tiempos entre cuadros (ms) del último segundo del programa que está delante (sensores/Cuadros.cs).
+   * Solo con administrador; null si no hay o nadie dibujó nada.
+   */
+  cuadros?: { pid: number; proceso: string; tiempos: number[] } | null
 }
 
 /** Una foto del sistema; llega cada segundo. */
@@ -134,6 +139,8 @@ export type AccionDeck =
   | { tipo: 'comando'; comando: string; ventana?: boolean }
   /** un modo (gamer, trabajo, película…): varias cosas de una vez; tocarlo otra vez lo apaga */
   | { tipo: 'modo'; modo: ModoDeck }
+  /** OBS: guardar un clip de la repetición, encender/apagar la repetición, grabar */
+  | { tipo: 'obs'; accion: AccionObs }
 
 /**
  * Lo que hace un modo al encenderse. Lo que no se pone, no se toca. Al apagarlo vuelven la salida
@@ -179,8 +186,8 @@ export interface BotonVisible {
   icono?: string
   color?: string
   tipo: TipoBoton
-  /** solo para volumen: qué hace (para elegir su ícono) */
-  detalle?: 'subir' | 'bajar' | 'silenciar'
+  /** volumen u OBS: qué hace (para elegir su ícono y su estado) */
+  detalle?: 'subir' | 'bajar' | 'silenciar' | AccionObs
 }
 export interface DeckVisible {
   columnas: number
@@ -197,7 +204,7 @@ export function deckVisible(d: Deck): DeckVisible {
       id: p.id,
       nombre: p.nombre,
       botones: p.botones.map(b =>
-        b ? { id: b.id, nombre: b.nombre, icono: b.icono, color: b.color, tipo: b.accion.tipo, detalle: b.accion.tipo === 'volumen' ? b.accion.accion : undefined } : null,
+        b ? { id: b.id, nombre: b.nombre, icono: b.icono, color: b.color, tipo: b.accion.tipo, detalle: b.accion.tipo === 'volumen' || b.accion.tipo === 'obs' ? b.accion.accion : undefined } : null,
       ),
     })),
   }
@@ -300,6 +307,38 @@ export const RESPUESTA_UDP = 'MIRADOR!'
 export const FIRMA_PREFIJO = 'mirador-wifi-1|'
 /** Para derivar la llave de cada conexión por Wi-Fi (HKDF): ver agente/cifrado.ts. */
 export const SESION_INFO = 'mirador-sesion-1'
+
+/* ---------- juego y OBS ---------- */
+
+/** El juego que se está jugando (lo detecta el ayudante; el agente lleva el tiempo). */
+export interface EstadoJuego {
+  pid: number
+  nombre: string
+  proceso: string
+  /** si su ventana está delante */
+  primerPlano: boolean
+  /** cuándo empezó esta sesión (ms) */
+  desde: number
+  /** segundos jugados hoy de este juego, con la sesión de ahora */
+  hoy: number
+  /** ms a internet (1.1.1.1); null si no respondió */
+  ping: number | null
+}
+
+/** Lo que el panel (o un botón del deck) le puede pedir a OBS. Nada más. */
+export const ACCIONES_OBS = ['guardar', 'repeticion', 'grabar'] as const
+export type AccionObs = (typeof ACCIONES_OBS)[number]
+
+export interface EstadoObs {
+  conectado: boolean
+  /** por qué no está conectado (OBS cerrado, falta la contraseña…) */
+  motivo?: string
+  /** la repetición instantánea está encendida (guardando los últimos minutos) */
+  repeticion: boolean
+  grabando: boolean
+  /** el último clip guardado: el nombre del archivo y cuándo */
+  clip?: { nombre: string; cuando: number }
+}
 
 /* ---------- letras sincronizadas (de lrclib.net, las busca el agente) ---------- */
 
@@ -406,6 +445,9 @@ export type DeAgente =
   | { tipo: 'ping'; id: number }
   /** lo que tardó el último ping, para que el panel lo muestre */
   | { tipo: 'latencia'; ms: number }
+  /** el juego abierto (o null); cada segundo mientras hay uno (para el ping) */
+  | { tipo: 'juego'; juego: EstadoJuego | null }
+  | { tipo: 'obs'; obs: EstadoObs }
   /** qué modo del deck está encendido (id del botón) y si pide «No molestar» */
   | { tipo: 'modo'; activo: string | null; noMolestar: boolean }
   /** la letra de la canción que suena (llega al cambiar de canción) */
@@ -430,6 +472,8 @@ export type DePanel =
   /** tocaron un botón del deck: solo el id; la PC sabe qué hacer */
   | { tipo: 'deck'; id: string }
   | ({ tipo: 'notificacion' } & AccionNotificacion)
+  /** un botón de OBS en la página Juego (solo las de ACCIONES_OBS) */
+  | { tipo: 'obs'; accion: AccionObs }
 
 /** Para leer un mensaje que llegó por la red sin confiar en él a ciegas. */
 export function leerMensaje<T extends { tipo: string }>(texto: string): T | null {

@@ -43,6 +43,9 @@ var pc = new Computer
     IsStorageEnabled = true,
 };
 pc.Open();
+// los tiempos de cuadro de los juegos (ETW): solo con administrador
+var cuadros = new Cuadros();
+cuadros.Iniciar();
 var opciones = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
 if (args.Contains("--una"))
@@ -67,7 +70,7 @@ while (true)
         while (tubo.IsConnected)
         {
             Actualizar(pc);
-            escritor.WriteLine(JsonSerializer.Serialize(Lectura.Tomar(pc), opciones));
+            escritor.WriteLine(JsonSerializer.Serialize(Lectura.Tomar(pc) with { Cuadros = cuadros.Tomar() }, opciones));
             // cada segundo exacto, sin que el error se acumule
             vuelta++;
             var espera = vuelta * 1000 - reloj.ElapsedMilliseconds;

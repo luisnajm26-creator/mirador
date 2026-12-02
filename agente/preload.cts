@@ -12,4 +12,6 @@ contextBridge.exposeInMainWorld('miradorEditor', {
   elegirImagen: () => ipcRenderer.invoke('deck:elegir-imagen'),
   icono: (ruta: string) => ipcRenderer.invoke('deck:icono', ruta),
   sistema: () => ipcRenderer.invoke('deck:sistema'),
+  obsLeer: () => ipcRenderer.invoke('obs:leer'),
+  obsGuardar: (c: unknown) => ipcRenderer.invoke('obs:guardar', c),
 })

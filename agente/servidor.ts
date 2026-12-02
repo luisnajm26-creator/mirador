@@ -25,6 +25,10 @@ import {
   type AccionNotificacion,
   type AvisoIA,
   type EstadoNotificaciones,
+  type EstadoJuego,
+  type EstadoObs,
+  ACCIONES_OBS,
+  type AccionObs,
   type Letra,
   PROTOCOLO,
   PUERTO,
@@ -166,6 +170,8 @@ export function iniciarServidor(opciones: {
   deckVisible: () => DeckVisible
   /** descartar notificaciones o silenciar apps (ya validado) */
   alNotificacion: (accion: AccionNotificacion) => void
+  /** un botón de OBS de la página Juego (ya validado); responde como un botón del deck */
+  alObs: (accion: AccionObs) => Promise<{ ok: boolean; error?: string }>
   /** id fijo de esta PC (va en el vínculo) */
   equipoId: string
   /** una tablet sin vínculo manda su sobre con el código; null si el código no sirve */
@@ -187,6 +193,8 @@ export function iniciarServidor(opciones: {
   let notificaciones: EstadoNotificaciones | null = null
   let letra: Letra | null = null
   let modo: { activo: string | null; noMolestar: boolean } = { activo: null, noMolestar: false }
+  let juego: EstadoJuego | null = null
+  let obs: EstadoObs = { conectado: false, motivo: 'Sin configurar', repeticion: false, grabando: false }
   const iconosApps = new Map<string, string>()
   const fallos = new Map<string, { cuantos: number; hasta: number }>()
 
@@ -246,6 +254,8 @@ export function iniciarServidor(opciones: {
       if (letra) enviar(ws, { tipo: 'letra', letra })
       enviar(ws, { tipo: 'deck', deck: opciones.deckVisible() })
       enviar(ws, { tipo: 'modo', ...modo })
+      enviar(ws, { tipo: 'juego', juego })
+      enviar(ws, { tipo: 'obs', obs })
       if (audio) enviar(ws, { tipo: 'audio', estado: audio })
       for (const [app, icono] of iconosApps) enviar(ws, { tipo: 'iconoApp', app, icono })
       if (notificaciones) enviar(ws, { tipo: 'notificaciones', estado: notificaciones })
@@ -351,6 +361,11 @@ export function iniciarServidor(opciones: {
         // solo un id: qué hace ese botón lo sabe la PC
         const id = String(m.id).slice(0, 100)
         void opciones.alTocarBoton(id).then(r => enviar(ws, { tipo: 'deckHecho', id, ...r }))
+      } else if (m.tipo === 'obs') {
+        // solo las acciones de la lista; la respuesta llega como la de un botón con id «obs:<acción>»
+        if (!(ACCIONES_OBS as readonly string[]).includes(m.accion)) return
+        const id = `obs:${m.accion}`
+        void opciones.alObs(m.accion).then(r => enviar(ws, { tipo: 'deckHecho', id, ...r }))
       } else if (m.tipo === 'notificacion') {
         // solo estas acciones, con datos de la forma correcta
         if (m.accion === 'descartar' && Number.isInteger(m.id)) opciones.alNotificacion({ accion: 'descartar', id: m.id })
@@ -406,6 +421,14 @@ export function iniciarServidor(opciones: {
     enviarLetra(l: Letra) {
       letra = l
       aTodos(JSON.stringify({ tipo: 'letra', letra: l } satisfies DeAgente))
+    },
+    enviarJuego(j: EstadoJuego | null) {
+      juego = j
+      aTodos(JSON.stringify({ tipo: 'juego', juego: j } satisfies DeAgente))
+    },
+    enviarObs(o: EstadoObs) {
+      obs = o
+      aTodos(JSON.stringify({ tipo: 'obs', obs: o } satisfies DeAgente))
     },
     enviarModo(activo: string | null, noMolestar: boolean) {
       modo = { activo, noMolestar }

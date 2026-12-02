@@ -25,6 +25,11 @@ export function prepararEditor(opciones: {
   alGuardar: () => void
   /** «Probar» un botón: lo mismo que tocarlo en la tablet (un modo se enciende o se apaga) */
   probar: (boton: BotonDeck) => Promise<void>
+  /** la conexión con OBS (sin la contraseña: solo si hay una) y guardarla */
+  obs: {
+    leer: () => { activo: boolean; puerto: number; hayContrasena: boolean; automatica: boolean; estado: unknown }
+    guardar: (c: { activo: boolean; puerto: number; contrasena?: string | null; automatica: boolean }) => void
+  }
 }) {
   let ventana: BrowserWindow | null = null
 
@@ -62,6 +67,19 @@ export function prepararEditor(opciones: {
       appsAbiertas(),
     ])
     return { salidas: sistema?.salidas ?? [], brillo: sistema?.brillo ?? null, volumen: sistema?.volumen ?? null, planes, apps }
+  })
+  manejar('obs:leer', () => opciones.obs.leer())
+  manejar('obs:guardar', (_e, c: { activo: unknown; puerto: unknown; contrasena?: unknown; automatica: unknown }) => {
+    const puerto = Number(c?.puerto)
+    if (!Number.isInteger(puerto) || puerto < 1 || puerto > 65535) throw new Error('Puerto inválido')
+    opciones.obs.guardar({
+      activo: c.activo === true,
+      puerto,
+      // undefined: no cambiar la que había; null o «»: sin contraseña
+      contrasena: c.contrasena === undefined ? undefined : typeof c.contrasena === 'string' && c.contrasena ? c.contrasena.slice(0, 200) : null,
+      automatica: c.automatica !== false,
+    })
+    return opciones.obs.leer()
   })
   manejar('deck:elegir-programa', async () => {
     const r = await dialog.showOpenDialog(ventana!, {

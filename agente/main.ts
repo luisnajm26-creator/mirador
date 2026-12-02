@@ -3,7 +3,7 @@
  * los datos de esta PC.
  */
 import { spawnSync } from 'node:child_process'
-import { app, Menu, nativeImage, shell, Tray } from 'electron'
+import { app, Menu, nativeImage, safeStorage, shell, Tray } from 'electron'
 import path from 'node:path'
 import { deckVisible, PUERTO, textoQr, type BotonDeck, type Notificacion } from '../shared/protocolo.js'
 import { ejecutar } from './acciones.js'
@@ -16,6 +16,8 @@ import { iniciarClaudeCode } from './claudeCode.js'
 import { iniciarIA } from './ia.js'
 import { iniciarLetras } from './letras.js'
 import { iniciarModos } from './modos.js'
+import { iniciarJuegos } from './juegos.js'
+import { iniciarObs } from './obs.js'
 import { iniciarUso } from './uso.js'
 import { crearLector, leerEquipo } from './datos.js'
 import { iniciarDeck } from './deck.js'
@@ -127,6 +129,29 @@ async function arrancar() {
   // letras sincronizadas (lrclib.net): se buscan al cambiar de canción
   const letras = iniciarLetras(app.getPath('userData'), { cambio: l => servidor.enviarLetra(l), activas: () => ajustes.letras() })
   let ultimaMusica: Parameters<typeof letras.alCambiarMusica>[0] = { activa: false }
+
+  // OBS: la contraseña se guarda cifrada por Windows (safeStorage) y solo se descifra para conectarse
+  const obs = iniciarObs({
+    configuracion: () => {
+      const c = ajustes.obs()
+      let contrasena: string | null = null
+      try {
+        if (c.contrasenaCifrada) contrasena = safeStorage.decryptString(Buffer.from(c.contrasenaCifrada, 'base64'))
+      } catch {}
+      return { activo: c.activo, puerto: c.puerto, contrasena, automatica: c.automatica }
+    },
+    alCambiar: e => {
+      servidor.enviarObs(e)
+      actualizarMenu()
+    },
+  })
+  // el juego que se está jugando: tiempo, ping, y la repetición de OBS sola
+  const juegos = iniciarJuegos(app.getPath('userData'), {
+    cambio: j => servidor.enviarJuego(j),
+    empieza: () => void obs.alEmpezarJuego(),
+    termina: () => void obs.alTerminarJuego(),
+    ping: activo => ayudante.ping(activo),
+  })
   const servidor = iniciarServidor({
     carpetaPanel: path.join(raiz, 'dist'),
     version: app.getVersion(),
@@ -178,6 +203,14 @@ async function arrancar() {
     alLineaClaude: d => uso.linea(d),
     alEventoIA: d => ia.generico(d),
     estadoIA: () => ({ sesiones: ia.lista(), uso: uso.actual() }),
+    alObs: async accion => {
+      try {
+        await obs.accion(accion)
+        return { ok: true }
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : String(e) }
+      }
+    },
     alNotificacion: a => {
       // si falla, que quede anotado (antes se tragaba el error y no se sabía por qué no borraba)
       if (a.accion === 'descartar') void ayudante.descartar(a.id).catch(e => console.warn('No se pudo descartar:', e.message))
@@ -213,15 +246,31 @@ async function arrancar() {
       mandarNotificaciones()
     },
     iconoApp: (app, icono) => servidor.enviarIconoApp(app, icono),
+    juego: j => juegos.alDetectar(j),
+    ping: ms => juegos.alPing(ms),
   })
   // modos del deck: un botón que hace varias cosas; tocarlo otra vez lo apaga
   const modos = iniciarModos({ ayudante, alCambiar: (activo, noMolestar) => servidor.enviarModo(activo, noMolestar) })
-  const tocar = (boton: BotonDeck) => (boton.accion.tipo === 'modo' ? modos.tocar(boton.id, boton.accion.modo) : ejecutar(boton.accion, ayudante))
+  const tocar = (boton: BotonDeck) =>
+    boton.accion.tipo === 'modo' ? modos.tocar(boton.id, boton.accion.modo) : boton.accion.tipo === 'obs' ? obs.accion(boton.accion.accion) : ejecutar(boton.accion, ayudante)
   const editor = prepararEditor({
     raiz,
     deck,
     ayudante,
     probar: tocar,
+    obs: {
+      leer: () => {
+        const c = ajustes.obs()
+        return { activo: c.activo, puerto: c.puerto, hayContrasena: !!c.contrasenaCifrada, automatica: c.automatica, estado: obs.estado() }
+      },
+      guardar: c => {
+        const antes = ajustes.obs()
+        const contrasenaCifrada =
+          c.contrasena === undefined ? antes.contrasenaCifrada : c.contrasena ? safeStorage.encryptString(c.contrasena).toString('base64') : null
+        ajustes.cambiarObs({ activo: c.activo, puerto: c.puerto, contrasenaCifrada, automatica: c.automatica })
+        obs.reconectar()
+      },
+    },
     alGuardar: () => {
       servidor.enviarDeck(deckVisible(deck.actual()))
       // si borraste el botón del modo encendido, se apaga
@@ -296,6 +345,10 @@ async function arrancar() {
 
     const claudeConectado = claudeCode.conectado()
     const sesionesIA = ia.lista().length
+    const estadoObs = obs.estado()
+    const lineaObs = estadoObs.conectado
+      ? `OBS: conectado${estadoObs.repeticion ? ' · repetición encendida' : ''}${estadoObs.grabando ? ' · grabando' : ''}`
+      : `OBS: ${estadoObs.motivo === 'Sin configurar' ? 'sin configurar (Editar el deck… → OBS)' : 'sin conexión'}`
     const lineaClaude = claudeConectado
       ? `Claude Code: conectado${sesionesIA ? ` · ${sesionesIA === 1 ? '1 sesión' : `${sesionesIA} sesiones`}` : ''}`
       : 'Claude Code: sin conectar'
@@ -315,6 +368,7 @@ async function arrancar() {
         },
         { label: lineaSensores, enabled: false },
         { label: lineaClaude, enabled: false },
+        { label: lineaObs, enabled: false },
         { type: 'separator' },
         ...(vinculos.lista().length
           ? [
@@ -405,6 +459,7 @@ async function arrancar() {
           label: 'Salir',
           click: () => {
             usb.parar()
+            juegos.cerrar()
             sensores.cerrar()
             ayudante.cerrar()
             servidor.cerrar()

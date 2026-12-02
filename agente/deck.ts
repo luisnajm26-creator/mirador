@@ -58,13 +58,13 @@ export function normalizarDeck(d: unknown): Deck | null {
   const columnas = Math.min(8, Math.max(2, Math.round(Number(x.columnas) || 5)))
   const filas = Math.min(6, Math.max(1, Math.round(Number(x.filas) || 3)))
   if (!Array.isArray(x.paginas) || x.paginas.length === 0) return null
-  const tipos = ['app', 'web', 'atajo', 'volumen', 'microfono', 'comando', 'modo']
+  const tipos = ['app', 'web', 'atajo', 'volumen', 'microfono', 'comando', 'modo', 'obs']
   return {
     columnas,
     filas,
     paginas: x.paginas.slice(0, 20).map(p => {
       const botones = (Array.isArray(p.botones) ? p.botones : []).slice(0, columnas * filas).map(b =>
-        b && typeof b === 'object' && b.accion && tipos.includes(b.accion.tipo)
+        b && typeof b === 'object' && b.accion && tipos.includes(b.accion.tipo) && (b.accion.tipo !== 'obs' || ['guardar', 'repeticion', 'grabar'].includes(b.accion.accion))
           ? { id: String(b.id || crypto.randomUUID()), nombre: String(b.nombre ?? '').slice(0, 40), icono: typeof b.icono === 'string' && b.icono.startsWith('data:image/') ? b.icono : undefined, color: /^#[0-9a-f]{6}$/i.test(String(b.color)) ? b.color : undefined, accion: b.accion.tipo === 'modo' ? { tipo: 'modo' as const, modo: normalizarModo(b.accion.modo) } : b.accion }
           : null,
       )

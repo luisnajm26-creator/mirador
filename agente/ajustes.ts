@@ -3,7 +3,9 @@
  * - las apps cuyas notificaciones no se mandan a la tablet (en Windows siguen apareciendo normal),
  * - el id fijo de esta PC (para que la tablet la reconozca aunque cambie de IP),
  * - si ya se configuró «Iniciar con Windows» la primera vez (para no volver a ponerlo si lo quitaste),
- * - si se buscan las letras de las canciones en lrclib.net (sí, salvo que lo apagues).
+ * - si se buscan las letras de las canciones en lrclib.net (sí, salvo que lo apagues),
+ * - la conexión con OBS: puerto, contraseña (cifrada por Windows con safeStorage: en el archivo no
+ *   se puede leer) y si la repetición se enciende sola al jugar.
  */
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -14,6 +16,7 @@ interface Ajustes {
   silenciadas: { app: string; nombre: string }[]
   inicioConfigurado?: boolean
   letras?: boolean
+  obs?: { activo: boolean; puerto: number; contrasenaCifrada: string | null; automatica: boolean }
 }
 
 export function iniciarAjustes(carpeta: string) {
@@ -25,6 +28,14 @@ export function iniciarAjustes(carpeta: string) {
     if (typeof leido.equipoId === 'string') ajustes.equipoId = leido.equipoId
     if (leido.inicioConfigurado === true) ajustes.inicioConfigurado = true
     if (leido.letras === false) ajustes.letras = false
+    const o = leido.obs
+    if (o && typeof o === 'object')
+      ajustes.obs = {
+        activo: o.activo === true,
+        puerto: Number.isInteger(o.puerto) && o.puerto > 0 && o.puerto < 65536 ? o.puerto : 4455,
+        contrasenaCifrada: typeof o.contrasenaCifrada === 'string' ? o.contrasenaCifrada : null,
+        automatica: o.automatica !== false,
+      }
   } catch {
     // primera vez
   }
@@ -40,6 +51,11 @@ export function iniciarAjustes(carpeta: string) {
     equipoId: () => ajustes.equipoId,
     inicioConfigurado: () => ajustes.inicioConfigurado === true,
     letras: () => ajustes.letras !== false,
+    obs: () => ajustes.obs ?? { activo: false, puerto: 4455, contrasenaCifrada: null, automatica: true },
+    cambiarObs(obs: NonNullable<Ajustes['obs']>) {
+      ajustes = { ...ajustes, obs }
+      guardar()
+    },
     cambiarLetras(si: boolean) {
       ajustes = { ...ajustes, letras: si }
       guardar()

@@ -18,6 +18,18 @@ export interface EventosAyudante {
   audio(estado: EstadoAudio): void
   notificaciones(permitido: boolean, lista: Notificacion[]): void
   iconoApp(app: string, icono: string): void
+  /** el juego que se está jugando (o null): lo detecta el ayudante cada 2 s */
+  juego(j: JuegoDetectado | null): void
+  /** ping a internet en ms (null: no respondió); solo mientras se pidió con ping(true) */
+  ping(ms: number | null): void
+}
+
+export interface JuegoDetectado {
+  pid: number
+  nombre: string
+  proceso: string
+  /** si su ventana está delante ahora */
+  primerPlano: boolean
 }
 
 /** Lo que tarda como mucho un pedido (un ícono de un programa grande puede tardar un poco). */
@@ -66,6 +78,10 @@ export function iniciarAyudante(exe: string, eventos: EventosAyudante) {
         eventos.audio(m.estado as EstadoAudio)
       } else if (m.tipo === 'notificaciones') {
         eventos.notificaciones(m.permitido !== false, Array.isArray(m.lista) ? (m.lista as Notificacion[]) : [])
+      } else if (m.tipo === 'juego') {
+        eventos.juego((m.juego as JuegoDetectado | null) ?? null)
+      } else if (m.tipo === 'ping') {
+        eventos.ping(typeof m.ms === 'number' ? m.ms : null)
       } else if (m.tipo === 'iconoApp' && typeof m.app === 'string' && typeof m.icono === 'string') {
         eventos.iconoApp(m.app, m.icono)
       } else if (m.tipo === 'espectro') {
@@ -139,6 +155,10 @@ export function iniciarAyudante(exe: string, eventos: EventosAyudante) {
       return r.datos as EstadoSistema
     },
     salida: (dispositivo: string) => hecho({ tipo: 'salida', dispositivo }),
+    /** Ping a internet cada segundo (solo mientras haya un juego). */
+    ping(activo: boolean) {
+      enviar({ tipo: 'ping', activo })
+    },
     volumenFijar: (valor: number) => hecho({ tipo: 'volumenFijar', valor: Math.round(valor) }),
     brillo: (valor: number) => hecho({ tipo: 'brillo', valor: Math.round(valor) }),
     noMolestar: (activo: boolean) => hecho({ tipo: 'noMolestar', activo }),

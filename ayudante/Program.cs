@@ -14,6 +14,8 @@
 //            { "tipo": "volumenFijar", "id": "...", "valor": 40 }            → hecho
 //            { "tipo": "brillo", "id": "...", "valor": 70 }                  → hecho
 //            { "tipo": "noMolestar", "id": "...", "activo": true }           → hecho
+//            { "tipo": "ping", "activo": true }   (ping a 1.1.1.1 cada segundo mientras haya un juego)
+//   Manda además: juego (el que se está jugando, o null) y ping (ms, o null si no respondió)
 // Cuando el agente se cierra (se acaba la entrada), el ayudante termina.
 using System.Text.Json;
 using Mirador.Ayudante;
@@ -25,6 +27,8 @@ var volumen = new Volumen(salida);
 var notificaciones = new Notificaciones(salida);
 await musica.IniciarAsync();
 await notificaciones.IniciarAsync();
+var juegos = new Juegos(salida);
+juegos.Iniciar();
 
 string? linea;
 while ((linea = Console.In.ReadLine()) != null)
@@ -89,6 +93,9 @@ while ((linea = Console.In.ReadLine()) != null)
                 break;
             case "noMolestar":
                 Hecho(Sistema.PonerNoMolestar(raiz.GetProperty("activo").GetBoolean()));
+                break;
+            case "ping":
+                juegos.Ping(raiz.GetProperty("activo").GetBoolean());
                 break;
             case "icono":
                 var png = Iconos.Png(raiz.GetProperty("ruta").GetString() ?? "");

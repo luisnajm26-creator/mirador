@@ -13,6 +13,9 @@ public record Disco(string Nombre, float? Temperatura);
 public record Ventilador(string Nombre, float Rpm);
 public record Lectura(bool Administrador, Cpu Cpu, Gpu? Gpu, Ram Ram, List<Disco> Discos, List<Ventilador> Ventiladores)
 {
+    /// <summary>Los tiempos de cuadro del último segundo (Cuadros.cs; solo con administrador).</summary>
+    public MuestraCuadros? Cuadros { get; init; }
+
     static IEnumerable<IHardware> Todo(IHardware h) => new[] { h }.Concat(h.SubHardware.SelectMany(Todo));
 
     /** El primer sensor de ese tipo con alguno de esos nombres (en orden) que tenga valor. */
