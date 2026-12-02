@@ -6,16 +6,16 @@
   grid-template-columns: 1fr 1fr 1fr;
   grid-template-rows: 1.22fr 1fr;
   grid-template-areas:
-    'ahora ahora ahora'
+    'ahora ahora letra'
     'espectro espectrograma sonoridad';
 }
 @media (orientation: portrait) {
   .musica {
     grid-template-columns: 1fr 1fr;
-    grid-template-rows: 1fr 0.8fr 0.8fr;
+    grid-template-rows: 1fr 0.85fr 0.75fr;
     grid-template-areas:
       'ahora ahora'
-      'espectro espectro'
+      'letra espectro'
       'espectrograma sonoridad';
   }
 }
@@ -341,4 +341,121 @@
   background: linear-gradient(90deg, var(--musica-2), var(--musica) 75%, var(--ambar) 92%, var(--rojo));
   transform-origin: left;
   transform: scaleX(0);
+}
+
+/* ---------- letra (Letra.tsx) ---------- */
+
+.t-letra {
+  gap: 10px;
+}
+.letra-cuerpo {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  animation: entrar 600ms var(--curva) both;
+}
+
+/* la ventana deja ver unas líneas y se desvanece arriba y abajo (en Chrome 114 va con -webkit-) */
+.letra-ventana {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+  -webkit-mask-image: linear-gradient(transparent, #000 24%, #000 76%, transparent);
+  mask-image: linear-gradient(transparent, #000 24%, #000 76%, transparent);
+}
+.letra-columna {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  transition: transform 650ms var(--curva);
+}
+.letra-linea {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 800;
+  line-height: 1.3;
+  color: var(--tinta);
+  opacity: 0.34;
+  transform: scale(0.94);
+  transform-origin: left center;
+  transition:
+    opacity 450ms ease,
+    transform 650ms var(--curva);
+}
+.letra-linea.pasada {
+  opacity: 0.22;
+}
+.letra-linea.actual {
+  opacity: 1;
+  transform: none;
+}
+.letra-linea.se-puede {
+  cursor: pointer;
+}
+
+/* sin tiempos: toda la letra, se desliza con el dedo */
+.letra-simple {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  /* sin esto el gesto horizontal se lo queda la lista y no se puede cambiar de página */
+  touch-action: pan-y;
+  scrollbar-width: none;
+  font-size: 15.5px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: var(--tinta-2);
+}
+.letra-simple::-webkit-scrollbar {
+  display: none;
+}
+.letra-simple p {
+  margin: 0;
+  min-height: 1.5em;
+}
+
+.letra-aviso {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  padding: 12px;
+  text-align: center;
+  font-size: 13.5px;
+  font-weight: 650;
+  line-height: 1.45;
+  color: var(--tinta-3);
+}
+.letra-aviso b {
+  font-size: 17px;
+  font-weight: 850;
+  color: var(--tinta);
+}
+.letra-aviso-icono {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  height: 52px;
+  margin-bottom: 4px;
+  border-radius: 50%;
+  background: var(--pista);
+  color: var(--musica);
+}
+.letra-aviso-icono svg {
+  width: 24px;
+  height: 24px;
+}
+.letra-aviso.buscando .letra-aviso-icono svg {
+  animation: buscando-letra 1.4s ease-in-out infinite;
+}
+@keyframes buscando-letra {
+  50% {
+    transform: translateY(-3px) rotate(-8deg);
+    opacity: 0.6;
+  }
 }

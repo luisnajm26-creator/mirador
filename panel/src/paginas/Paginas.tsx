@@ -1,6 +1,7 @@
 import { historial } from '../estado/historial'
 import { usePanel } from '../estado/panel'
 import { AhoraSuena } from '../musica/AhoraSuena'
+import { Letra } from '../musica/Letra'
 import { useColoresMusica } from '../musica/colores'
 import { Espectro, Espectrograma, Sonoridad } from '../musica/Visuales'
 import { Grafica } from '../seda/Grafica'
@@ -35,9 +36,10 @@ export function Musica() {
   return (
     <div className="rejilla musica" style={colores as React.CSSProperties}>
       <AhoraSuena orden={0} />
-      <Espectro orden={1} />
-      <Espectrograma orden={2} />
-      <Sonoridad orden={3} />
+      <Letra orden={1} />
+      <Espectro orden={2} />
+      <Espectrograma orden={3} />
+      <Sonoridad orden={4} />
     </div>
   )
 }

@@ -25,6 +25,7 @@ import {
   type AccionNotificacion,
   type AvisoIA,
   type EstadoNotificaciones,
+  type Letra,
   PROTOCOLO,
   PUERTO,
   type AccionMusica,
@@ -184,6 +185,7 @@ export function iniciarServidor(opciones: {
   let portada: Extract<DeAgente, { tipo: 'portada' }> | null = null
   let audio: EstadoAudio | null = null
   let notificaciones: EstadoNotificaciones | null = null
+  let letra: Letra | null = null
   const iconosApps = new Map<string, string>()
   const fallos = new Map<string, { cuantos: number; hasta: number }>()
 
@@ -240,6 +242,7 @@ export function iniciarServidor(opciones: {
       enviar(ws, { tipo: 'hola', protocolo: PROTOCOLO, version: opciones.version, equipo: opciones.equipo })
       if (portada) enviar(ws, portada)
       enviar(ws, { tipo: 'musica', datos: musica })
+      if (letra) enviar(ws, { tipo: 'letra', letra })
       enviar(ws, { tipo: 'deck', deck: opciones.deckVisible() })
       if (audio) enviar(ws, { tipo: 'audio', estado: audio })
       for (const [app, icono] of iconosApps) enviar(ws, { tipo: 'iconoApp', app, icono })
@@ -397,6 +400,10 @@ export function iniciarServidor(opciones: {
     /** el espectro, 60 por segundo: binario y sin esperar (si un panel va lento, se salta cuadros) */
     enviarEspectro(cuadro: Buffer) {
       for (const ws of paneles.keys()) if (ws.bufferedAmount < 64 * 1024) mandar(ws, BINARIO, cuadro)
+    },
+    enviarLetra(l: Letra) {
+      letra = l
+      aTodos(JSON.stringify({ tipo: 'letra', letra: l } satisfies DeAgente))
     },
     enviarDeck(deck: DeckVisible) {
       aTodos(JSON.stringify({ tipo: 'deck', deck } satisfies DeAgente))

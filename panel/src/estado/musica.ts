@@ -3,7 +3,7 @@
  * veces por segundo y lo leen los canvas en cada cuadro, sin que React dibuje nada).
  */
 import { create } from 'zustand'
-import { BANDAS, type Musica } from '../../../shared/protocolo'
+import { BANDAS, type Letra, type Musica } from '../../../shared/protocolo'
 import { paletaDeImagen, type Paleta } from '../lib/paleta'
 import { Serie } from './historial'
 
@@ -13,6 +13,8 @@ interface EstadoMusica {
   llegada: number
   portada: { id: string; url: string } | null
   paleta: Paleta | null
+  /** la letra (de lrclib.net, la busca el agente); trae la clave de su canción */
+  letra: Letra | null
 }
 
 export const useMusica = create<EstadoMusica>(() => ({
@@ -20,7 +22,12 @@ export const useMusica = create<EstadoMusica>(() => ({
   llegada: 0,
   portada: null,
   paleta: null,
+  letra: null,
 }))
+
+export function recibirLetra(letra: Letra) {
+  useMusica.setState({ letra })
+}
 
 export function recibirMusica(musica: Musica) {
   useMusica.setState({ musica, llegada: performance.now() })

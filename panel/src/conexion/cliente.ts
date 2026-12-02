@@ -10,7 +10,7 @@ import { ESPECTRO, leerMensaje, PROTOCOLO, type AccionMusica, type AccionNotific
 import { recibirIconoApp, recibirNotificaciones } from '../estado/avisos'
 import { recibirAvisoIA, recibirSesionesIA, recibirUsoIA } from '../estado/ia'
 import { historial, vaciarHistorial } from '../estado/historial'
-import { recibirEspectro, recibirMusica, recibirPortada, useMusica } from '../estado/musica'
+import { recibirEspectro, recibirLetra, recibirMusica, recibirPortada, useMusica } from '../estado/musica'
 import { usePanel } from '../estado/panel'
 import { forzarSimulador, type Platform } from '../platform'
 import { marcarResultado, useDeck } from '../estado/deck'
@@ -103,6 +103,7 @@ export function iniciarConexion(platform: Platform) {
       alIA: recibirSesionesIA,
       alUsoIA: recibirUsoIA,
       alAvisoIA: recibirAvisoIA,
+      alLetra: recibirLetra,
     })
   }
 
@@ -251,6 +252,9 @@ export function iniciarConexion(platform: Platform) {
           break
         case 'musica':
           recibirMusica(m.datos)
+          break
+        case 'letra':
+          recibirLetra(m.letra)
           break
         case 'portada':
           recibirPortada(m.id, `data:${m.mime};base64,${m.datos}`)

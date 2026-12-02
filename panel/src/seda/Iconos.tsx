@@ -209,6 +209,15 @@ export const IconoNucleos = () => (
   </svg>
 )
 
+/** La letra: renglones y una nota. */
+export const IconoLetra = () => (
+  <svg {...base}>
+    <path d="M4 6h10M4 11h10M4 16h6" />
+    <circle cx="17.5" cy="17.5" r="2" />
+    <path d="M19.5 17.5V8l2 1" />
+  </svg>
+)
+
 /** Chispa de cuatro puntas: la sección de IA (dibujo propio, no el logo de ninguna marca). */
 export const IconoIA = () => (
   <svg {...base}>

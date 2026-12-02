@@ -2,7 +2,7 @@
 
 Panel para la tablet: monitoreo de la PC, música, deck de botones, notificaciones y, después, una sección para Claude y otras IAs. Un **agente** en la PC (Electron, en la bandeja) le manda datos a un **panel** (React + Vite, empaquetado con Capacitor para Android) por WebSocket. Se hizo con ayuda de Claude: el autor define la idea, el diseño y las pruebas. Este archivo es el mapa del proyecto.
 
-El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase 0** (pruebas de que se puede, `docs/decisiones.md`), **fase 1** (esqueleto, diseño *Seda*, USB), **fase 2** (temperaturas, GPU y gráficas en primer plano) **fase 3** (música: canción, portada, controles, espectro, espectrograma, sonoridad), **fase 4** (deck con editor en la PC), **fase 5** (notificaciones) y **fase 6** (Wi-Fi: vínculo por cable o por código/QR, firma, cifrado AES-GCM y búsqueda UDP). Eso es la **versión 1.0.0**. Después, **fase 7** (página IA: sesiones de Claude por hooks http, avisos con sonido, uso de tokens y límites). Y el **instalador** (versión 1.1.0: NSIS por usuario, programas en C# autocontenidos, APK firmado). Pendiente opcional: letras sincronizadas.
+El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase 0** (pruebas de que se puede, `docs/decisiones.md`), **fase 1** (esqueleto, diseño *Seda*, USB), **fase 2** (temperaturas, GPU y gráficas en primer plano) **fase 3** (música: canción, portada, controles, espectro, espectrograma, sonoridad), **fase 4** (deck con editor en la PC), **fase 5** (notificaciones) y **fase 6** (Wi-Fi: vínculo por cable o por código/QR, firma, cifrado AES-GCM y búsqueda UDP). Eso es la **versión 1.0.0**. Después, **fase 7** (página IA: sesiones de Claude por hooks http, avisos con sonido, uso de tokens y límites). Y el **instalador** (versión 1.1.0: NSIS por usuario, programas en C# autocontenidos, APK firmado). Después, **letras sincronizadas** (lrclib.net, las busca el agente).
 
 ## Reglas
 
@@ -52,7 +52,8 @@ agente/                 main.ts (bandeja, ciclo de 1 s), servidor.ts (HTTP + Web
                         editor.ts + preload.cts (ventana «Editar el deck» y su puente seguro),
                         ia.ts (eventos de Claude/otras IAs → sesiones, pasos y avisos), uso.ts (tokens de
                         ~/.claude/projects, leídos por partes; límites de la línea de estado),
-                        claudeCode.ts (pone/quita los hooks http y la línea de estado en settings.json)
+                        claudeCode.ts (pone/quita los hooks http y la línea de estado en settings.json),
+                        letras.ts (busca la letra en lrclib.net al cambiar de canción; caché en <datos>/letras)
 ayudante/               C#, sin administrador, hijo del agente (stdin/stdout JSON): Musica.cs (SMTC, portada,
                         controles), Audio.cs (FFT, 64 bandas por canal y nivel, 60/s; solo con canción sonando),
                         CapturaDeApp.cs (audio de un solo proceso: process loopback), ProcesoDeApp.cs
@@ -72,8 +73,8 @@ panel/src/
   estado/avisos.ts      notificaciones, logos y el aviso emergente; estado/navegacion.ts (irAPagina)
   estado/               panel.ts (zustand), historial.ts (series, fuera de React; cada una con su periodo),
                         musica.ts (canción y portada en zustand; espectro y sonoridad fuera de React)
-  musica/               AhoraSuena (portada, vinilo, avance, controles), Visuales (espectro, espectrograma,
-                        sonoridad), colores.ts (--musica/--musica-2 desde la portada)
+  musica/               AhoraSuena (portada, vinilo, avance, controles), Letra (la línea actual al centro; tocar
+                        una línea salta ahí), Visuales (espectro, espectrograma, sonoridad), colores.ts
   lib/paleta.ts         colores de una portada (de Mitzi), lib/color.ts (OKLab, de Mitzi)
   seda/                 seda.css + tarjetas.css (tokens, rejillas), Fondo (shader de tela), Cifra (dígitos
                         que ruedan), Grafica (canvas), Tarjeta/Etiqueta/Barra, Iconos
@@ -127,6 +128,7 @@ docs/pruebas/           listas de pruebas para el autor
 - **Sonido en la WebView**: el `AudioContext` no suena hasta el primer toque en la pantalla (`lib/sonido.ts` lo despierta ahí); antes, el aviso solo se ve.
 - **Instalador (electron-builder)**: `build.files` deja fuera `node_modules` y agrega a mano los paquetes del agente (`ws`, `systeminformation`, `qrcode-generator`); un import nuevo sin sumarlo ahí rompe la app instalada al abrir (`ERR_MODULE_NOT_FOUND`): lo detecta `scripts/revisar-asar.mjs`. Los `.exe` van en `resources/programas/<programa>/` (desde app.asar no se ejecutan) y cada uno en su carpeta: juntos, LibreHardwareMonitor perdía su `System.Threading.AccessControl`. El ayudante usa `NAudio.Wasapi` + `NAudio.Core`: el paquete `NAudio` completo arrastra WPF y WinForms (185 → 95 MB).
 - **Desinstalar / actualizar**: `resources/instalador.nsh` deja `programas/sensores/salir-sensores` (sensores con administrador tiene tomados sus archivos y se cierra solo al verlo) y, al desinstalar de verdad, corre `Mirador.exe --desinstalar` (quita hooks de Claude e inicio con Windows). `app.setAppUserModelId` va antes de todo: la entrada de «Iniciar con Windows» se llama como ese id. Para probar sin tocar tu Claude real: `CLAUDE_CONFIG_DIR=<carpeta de prueba>` al correr el desinstalador.
+- **Letras**: la tablet nunca sale a internet (CSP): las busca el agente en lrclib.net (primero `get` exacto con duración; si no, `search` con el título limpio de «(Official Video)» y la duración más parecida, ±5 s). Cada letra trae la clave «título|artista» de su canción: el panel ignora la de otra. Al probar con música real, no capturar ni leer el texto (es de canciones reales): contar líneas y la actual con `scripts/cdp.mjs`. La letra del simulador es inventada. `mask-image` en Chrome 114 va con `-webkit-`.
 - `dotnet new` sobrescribe `Program.cs`: crear el proyecto antes de escribir el código.
 - `adb` está en `%LOCALAPPDATA%\Android\Sdk\platform-tools` (no en el PATH). Capturas de la tablet: `adb exec-out screencap -p`. Fluidez: `adb shell dumpsys gfxinfo io.github.luisnajm26creator.mirador`.
 

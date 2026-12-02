@@ -14,6 +14,7 @@ import { crearVentanaVincular } from './ventanaVincular.js'
 import { iniciarAyudante } from './ayudante.js'
 import { iniciarClaudeCode } from './claudeCode.js'
 import { iniciarIA } from './ia.js'
+import { iniciarLetras } from './letras.js'
 import { iniciarUso } from './uso.js'
 import { crearLector, leerEquipo } from './datos.js'
 import { iniciarDeck } from './deck.js'
@@ -122,6 +123,9 @@ async function arrancar() {
     aviso: a => servidor.enviarAvisoIA(a),
   })
   const uso = iniciarUso({ cambio: u => servidor.enviarUsoIA(u), conectado: () => claudeCode.conectado() })
+  // letras sincronizadas (lrclib.net): se buscan al cambiar de canción
+  const letras = iniciarLetras(app.getPath('userData'), { cambio: l => servidor.enviarLetra(l), activas: () => ajustes.letras() })
+  let ultimaMusica: Parameters<typeof letras.alCambiarMusica>[0] = { activa: false }
   const servidor = iniciarServidor({
     carpetaPanel: path.join(raiz, 'dist'),
     version: app.getVersion(),
@@ -195,7 +199,11 @@ async function arrancar() {
     },
   })
   const ayudante = iniciarAyudante(programas.ayudante, {
-    musica: m => servidor.enviarMusica(m),
+    musica: m => {
+      servidor.enviarMusica(m)
+      ultimaMusica = m
+      letras.alCambiarMusica(m)
+    },
     portada: p => servidor.enviarPortada(p),
     espectro: cuadro => servidor.enviarEspectro(cuadro),
     audio: estado => servidor.enviarAudio(estado),
@@ -355,6 +363,15 @@ async function arrancar() {
                 actualizarMenu()
               },
             },
+        {
+          label: 'Buscar letras de las canciones (lrclib.net)',
+          type: 'checkbox' as const,
+          checked: ajustes.letras(),
+          click: (item: Electron.MenuItem) => {
+            ajustes.cambiarLetras(item.checked)
+            letras.reiniciar(ultimaMusica)
+          },
+        },
         { label: 'Editar el deck…', click: () => editor.abrir() },
         { label: 'Vincular una tablet por Wi-Fi…', click: empezarEmparejamiento },
         { label: 'Abrir el panel en el navegador', click: () => shell.openExternal(`http://localhost:${PUERTO}`) },

@@ -86,6 +86,13 @@ Pruebas desechables en `pruebas/fase0/` para saber, antes de construir, qué fun
 - **Probado**: instalar en silencio (`/S`), abrir (escucha en 47200, ayudante desde `resources/programas`, tablet por USB, página IA con la sesión real), instalar encima y desinstalar (archivos, acceso directo, inicio con Windows y hooks de Claude fuera; con `CLAUDE_CONFIG_DIR` de prueba para no tocar el real). Dos errores encontrados así: faltaba `qrcode-generator` en app.asar (lo vio el autor en un cuadro de error; ahora lo revisa `scripts/revisar-asar.mjs`) y `--desinstalar` no quitaba el inicio con Windows (sin `setAppUserModelId`, Electron buscaba la entrada con otro nombre).
 - **APK firmado**: llave en `~/.mirador/` (`npm run llave`), versión de package.json (versionCode = mayor·10000 + menor·100 + parche). La de prueba también se firma con ella (si existe), así se instalan una encima de la otra sin perder el vínculo.
 
+## Letras sincronizadas
+
+- **De lrclib.net**: gratis, abierto, sin cuenta ni llave. Las pide el agente (la tablet no sale a internet), solo con título, artista, álbum y duración, y un nombre de cliente genérico. Se apagan en la bandeja.
+- **Búsqueda**: `api/get` exacto (necesita la duración, ±2 s); si no, `api/search` con el título limpio («(Official Video)», «- Topic») y la de duración más parecida (±5 s), prefiriendo las que traen tiempos. Probado: exacta en ~0,5 s; título de video encontrado; inexistente → «sin letra».
+- **Caché** en `<datos>/letras/` (también «no la tienen», una semana): la misma canción sale en 1 ms y sin internet.
+- **Panel**: tarjeta propia (horizontal: a la derecha de «Ahora suena»; vertical: junto al espectro). La línea actual se calcula cada 100 ms con la posición que el panel ya avanza solo (+0,25 s de adelanto); al cambiar, la columna se corre con `transform` y la línea solo cambia opacidad y escala. Tocar una línea salta ahí.
+
 ## Notas
 
 - La latencia «ida y vuelta» de la prueba 1 no sirve: los relojes de la PC y la tablet están desfasados ~4,4 s. En la app hay que medirla con un ping que vaya y vuelva, sin comparar relojes.

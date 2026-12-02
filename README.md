@@ -17,7 +17,7 @@ Convierte una tablet en un panel junto a tu PC: el rendimiento y las temperatura
 ## Qué hace
 
 - **Inicio y Rendimiento**: procesador, gráfica (con FPS en juegos), memoria, red, discos, temperaturas y ventiladores, con gráficas en vivo.
-- **Música**: lo que suena en Windows (Spotify, YouTube Music, el navegador…), con portada, vinilo, controles, espectro estéreo, espectrograma y sonoridad. Los colores salen de la portada.
+- **Música**: lo que suena en Windows (Spotify, YouTube Music, el navegador…), con portada, vinilo, controles, **letra sincronizada** (de [lrclib.net](https://lrclib.net)), espectro estéreo, espectrograma y sonoridad. El espectro escucha solo a la app de la música. Los colores salen de la portada.
 - **Deck**: botones que armas en la PC (abrir programas y webs, atajos de teclado, volumen, micrófono y comandos) y tocas en la tablet.
 - **Avisos**: las notificaciones de Windows, agrupadas por app, con aviso emergente; se pueden descartar y silenciar apps.
 - **IA**: las sesiones de Claude Code en la PC (qué pediste, qué está haciendo, su lista de pasos), un aviso con sonido cuando termina o te necesita, los tokens de la semana por modelo y los límites del plan. Se conecta desde la bandeja («Conectar Claude Code»); otras IAs pueden avisar con un `POST` a `http://127.0.0.1:47200/ia/evento`. Solo mira: la tablet nunca le manda nada a una IA.

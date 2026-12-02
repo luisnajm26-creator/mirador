@@ -281,6 +281,25 @@ export const FIRMA_PREFIJO = 'mirador-wifi-1|'
 /** Para derivar la llave de cada conexión por Wi-Fi (HKDF): ver agente/cifrado.ts. */
 export const SESION_INFO = 'mirador-sesion-1'
 
+/* ---------- letras sincronizadas (de lrclib.net, las busca el agente) ---------- */
+
+/**
+ * buscando · sincronizada (con tiempos) · simple (sin tiempos: se muestra quieta) · instrumental ·
+ * sin-letra (lrclib no la tiene) · error (no se pudo buscar: sin internet) · apagada (en la bandeja)
+ */
+export type EstadoLetra = 'buscando' | 'sincronizada' | 'simple' | 'instrumental' | 'sin-letra' | 'error' | 'apagada'
+
+export interface Letra {
+  /** de qué canción es («título|artista»): si ya cambió de canción, el panel la ignora */
+  cancion: string
+  estado: EstadoLetra
+  /** `t` en segundos desde el inicio; en una letra simple, -1 */
+  lineas: { t: number; texto: string }[]
+}
+
+/** La clave de una canción, igual en el agente y en el panel. */
+export const claveCancion = (titulo: string, artista: string) => `${titulo}|${artista}`
+
 /* ---------- IA (fase 7): lo que hacen Claude y otras IAs en la PC ----------
  * Solo de ida: la tablet mira y avisa, nunca le manda nada a una IA (ni aprueba permisos). */
 
@@ -367,6 +386,8 @@ export type DeAgente =
   | { tipo: 'ping'; id: number }
   /** lo que tardó el último ping, para que el panel lo muestre */
   | { tipo: 'latencia'; ms: number }
+  /** la letra de la canción que suena (llega al cambiar de canción) */
+  | { tipo: 'letra'; letra: Letra }
   /** las sesiones de IA abiertas (la lista completa cada vez que algo cambia) */
   | { tipo: 'ia'; sesiones: SesionIA[] }
   /** una IA terminó o te necesita: el panel lo muestra emergente con un sonido */

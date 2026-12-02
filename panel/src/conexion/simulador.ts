@@ -18,6 +18,8 @@ import {
   type SesionIA,
   type Sistema,
   type UsoIA,
+  type Letra,
+  claveCancion,
 } from '../../../shared/protocolo'
 
 const GB = 1024 ** 3
@@ -38,6 +40,26 @@ function caminante(inicial: number, min: number, max: number, paso: number) {
 }
 
 /** Canciones de mentira, con portadas dibujadas aquí (degradados), para probar los colores. */
+// letra inventada para el simulador (no es de ninguna canción real): una línea cada ~4 s
+const LETRA_SIM: Letra['lineas'] = [
+  'La tarde se dobla sobre la ventana',
+  'y el café se enfría sin pedir perdón',
+  '',
+  'Cuento los coches que pasan despacio',
+  'como si el tiempo tuviera sabor',
+  'Luz de media tarde, quédate un rato',
+  'que todavía no aprendí tu canción',
+  '',
+  'Las sombras se estiran por el pasillo',
+  'y el gato reclama su lugar al sol',
+  'Luz de media tarde, quédate un rato',
+  'que todavía no aprendí tu canción',
+  'Si mañana llueve, guárdame un poco',
+  'de este dorado en el corazón',
+  'Luz de media tarde, quédate un rato',
+  'que todavía no aprendí tu canción',
+].map((texto, i) => ({ t: 8 + i * 4, texto }))
+
 const CANCIONES = [
   { titulo: 'Luz de media tarde', artista: 'Orquesta de Prueba', album: 'Sesiones', duracion: 214, colores: ['#f7b267', '#f25c54'] },
   { titulo: 'Azul profundo', artista: 'Los Simulados', album: 'Mareas', duracion: 187, colores: ['#4ea8de', '#5e60ce'] },
@@ -151,6 +173,7 @@ export function crearSimulador(
     alIA: (s: SesionIA[]) => void
     alUsoIA: (u: UsoIA) => void
     alAvisoIA: (a: AvisoIA) => void
+    alLetra: (l: Letra) => void
   },
 ) {
   alAudio = deck.alAudio
@@ -243,6 +266,15 @@ export function crearSimulador(
     desde = performance.now()
     alPortada(`sim${cancion}`, dibujarPortada(CANCIONES[cancion].colores))
     mandarMusica()
+    mandarLetra()
+  }
+  // la letra llega un momento después, como cuando el agente la busca en lrclib
+  function mandarLetra() {
+    const c = CANCIONES[cancion]
+    const clave = claveCancion(c.titulo, c.artista)
+    deck.alLetra({ cancion: clave, estado: 'buscando', lineas: [] })
+    const lineas = cancion === 0 ? LETRA_SIM : []
+    setTimeout(() => deck.alLetra({ cancion: clave, estado: cancion === 1 ? 'instrumental' : lineas.length ? 'sincronizada' : 'sin-letra', lineas }), 900)
   }
   controlar = (accion, nueva) => {
     if (accion === 'reproducir-pausa') {
