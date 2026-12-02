@@ -2,7 +2,7 @@
 
 Panel para la tablet: monitoreo de la PC, música, deck de botones, notificaciones y, después, una sección para Claude y otras IAs. Un **agente** en la PC (Electron, en la bandeja) le manda datos a un **panel** (React + Vite, empaquetado con Capacitor para Android) por WebSocket. Se hizo con ayuda de Claude: el autor define la idea, el diseño y las pruebas. Este archivo es el mapa del proyecto.
 
-El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase 0** (pruebas de que se puede, `docs/decisiones.md`), **fase 1** (esqueleto, diseño *Seda*, USB), **fase 2** (temperaturas, GPU y gráficas en primer plano) **fase 3** (música: canción, portada, controles, espectro, espectrograma, sonoridad), **fase 4** (deck con editor en la PC), **fase 5** (notificaciones) y **fase 6** (Wi-Fi: vínculo por cable o por código/QR, firma, cifrado AES-GCM y búsqueda UDP). Eso es la **versión 1.0.0**. Después, **fase 7** (página IA: sesiones de Claude por hooks http, avisos con sonido, uso de tokens y límites). Y el **instalador** (versión 1.1.0: NSIS por usuario, programas en C# autocontenidos, APK firmado). Después, **letras sincronizadas** (lrclib.net, las busca el agente).
+El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase 0** (pruebas de que se puede, `docs/decisiones.md`), **fase 1** (esqueleto, diseño *Seda*, USB), **fase 2** (temperaturas, GPU y gráficas en primer plano) **fase 3** (música: canción, portada, controles, espectro, espectrograma, sonoridad), **fase 4** (deck con editor en la PC), **fase 5** (notificaciones) y **fase 6** (Wi-Fi: vínculo por cable o por código/QR, firma, cifrado AES-GCM y búsqueda UDP). Eso es la **versión 1.0.0**. Después, **fase 7** (página IA: sesiones de Claude por hooks http, avisos con sonido, uso de tokens y límites). Y el **instalador** (versión 1.1.0: NSIS por usuario, programas en C# autocontenidos, APK firmado). Después, **letras sincronizadas** (lrclib.net, las busca el agente), los **colores de toda la app desde la portada** y los **modos del deck** (gamer, trabajo, película: apps, audio, No molestar, energía, brillo). Lo siguiente: página de juego (FPS, tiempos de cuadro, juego y tiempo jugado, ping) y repetición instantánea con OBS.
 
 ## Reglas
 
@@ -53,13 +53,17 @@ agente/                 main.ts (bandeja, ciclo de 1 s), servidor.ts (HTTP + Web
                         ia.ts (eventos de Claude/otras IAs → sesiones, pasos y avisos), uso.ts (tokens de
                         ~/.claude/projects, leídos por partes; límites de la línea de estado),
                         claudeCode.ts (pone/quita los hooks http y la línea de estado en settings.json),
-                        letras.ts (busca la letra en lrclib.net al cambiar de canción; caché en <datos>/letras)
+                        letras.ts (busca la letra en lrclib.net al cambiar de canción; caché en <datos>/letras),
+                        modos.ts (encender/apagar un modo: foto de antes, aplicar, volver; planes de energía,
+                        apps abiertas para el editor)
 ayudante/               C#, sin administrador, hijo del agente (stdin/stdout JSON): Musica.cs (SMTC, portada,
                         controles), Audio.cs (FFT, 64 bandas por canal y nivel, 60/s; solo con canción sonando),
                         CapturaDeApp.cs (audio de un solo proceso: process loopback), ProcesoDeApp.cs
                         (AppUserModelId de la música → proceso), Salida.cs,
                         Teclas.cs (SendInput), Volumen.cs (volumen y micrófono con avisos), Iconos.cs (256 px → PNG),
-                        Notificaciones.cs (centro de actividades cada 1,5 s, logos, descartar)
+                        Notificaciones.cs (centro de actividades cada 1,5 s, logos, descartar),
+                        Sistema.cs (para los modos: salida de audio con IPolicyConfig, brillo por DDC/CI,
+                        «No molestar» por WNF)
 sensores/               programa en C# con LibreHardwareMonitorLib: Program.cs (bucle y tubería),
                         Lectura.cs (qué sensores se eligen; nombres = Sensores de shared/protocolo.ts)
 panel/index.html        pantalla de inicio (dentro del HTML para verse al instante)
@@ -129,6 +133,9 @@ docs/pruebas/           listas de pruebas para el autor
 - **Instalador (electron-builder)**: `build.files` deja fuera `node_modules` y agrega a mano los paquetes del agente (`ws`, `systeminformation`, `qrcode-generator`); un import nuevo sin sumarlo ahí rompe la app instalada al abrir (`ERR_MODULE_NOT_FOUND`): lo detecta `scripts/revisar-asar.mjs`. Los `.exe` van en `resources/programas/<programa>/` (desde app.asar no se ejecutan) y cada uno en su carpeta: juntos, LibreHardwareMonitor perdía su `System.Threading.AccessControl`. El ayudante usa `NAudio.Wasapi` + `NAudio.Core`: el paquete `NAudio` completo arrastra WPF y WinForms (185 → 95 MB).
 - **Desinstalar / actualizar**: `resources/instalador.nsh` deja `programas/sensores/salir-sensores` (sensores con administrador tiene tomados sus archivos y se cierra solo al verlo) y, al desinstalar de verdad, corre `Mirador.exe --desinstalar` (quita hooks de Claude e inicio con Windows). `app.setAppUserModelId` va antes de todo: la entrada de «Iniciar con Windows» se llama como ese id. Para probar sin tocar tu Claude real: `CLAUDE_CONFIG_DIR=<carpeta de prueba>` al correr el desinstalador.
 - **Letras**: la tablet nunca sale a internet (CSP): las busca el agente en lrclib.net (primero `get` exacto con duración; si no, `search` con el título limpio de «(Official Video)» y la duración más parecida, ±5 s). Cada letra trae la clave «título|artista» de su canción: el panel ignora la de otra. Al probar con música real, no capturar ni leer el texto (es de canciones reales): contar líneas y la actual con `scripts/cdp.mjs`. La letra del simulador es inventada. `mask-image` en Chrome 114 va con `-webkit-`.
+- **Modos**: Windows no trae forma oficial de cambiar la salida de audio ni «No molestar»: `Sistema.cs` usa `IPolicyConfig` (la de los cambiadores de audio) y el estado WNF `WNF_SHEL_QUIETHOURS_ACTIVE_PROFILE_CHANGED` (0 apagado, 1 encendido). El brillo es por DDC/CI (el monitor tiene que tenerlo activado). Cerrar apps: `taskkill` sin `/F` es como la X (Steam y Discord solo se esconden: para eso está «forzar»); el código 128 es «no estaba abierta». Probar modos sin Electron no se puede (`acciones.js` usa `shell`): correr la prueba con `npx electron <script>`.
+- **Acento desde la portada**: `--acento` está registrada con `@property` (para fundirse), y por eso `getComputedStyle` la da como `rgb(…)`, no `#hex`: para leer colores usar `rgb()` de `musica/colores.ts`.
+- **Fondo y precisión**: en la tablet el shader calcula con 16 bits; nada que crezca sin límite (como el tiempo) debe entrar tal cual. Los ángulos se reducen a una vuelta en JavaScript (`fasesDeTela`). Para probar horas de uso al instante: `?tela=20000`.
 - `dotnet new` sobrescribe `Program.cs`: crear el proyecto antes de escribir el código.
 - `adb` está en `%LOCALAPPDATA%\Android\Sdk\platform-tools` (no en el PATH). Capturas de la tablet: `adb exec-out screencap -p`. Fluidez: `adb shell dumpsys gfxinfo io.github.luisnajm26creator.mirador`.
 

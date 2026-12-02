@@ -209,6 +209,16 @@ export const IconoNucleos = () => (
   </svg>
 )
 
+/** Un modo: tres perillas de un ecualizador (varias cosas ajustadas de una vez). */
+export const IconoModo = () => (
+  <svg {...base}>
+    <path d="M5 4v16M12 4v16M19 4v16" />
+    <circle cx="5" cy="14" r="2.2" fill="currentColor" />
+    <circle cx="12" cy="8" r="2.2" fill="currentColor" />
+    <circle cx="19" cy="15" r="2.2" fill="currentColor" />
+  </svg>
+)
+
 /** La letra: renglones y una nota. */
 export const IconoLetra = () => (
   <svg {...base}>

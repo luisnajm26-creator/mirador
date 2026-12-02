@@ -23,6 +23,7 @@ import {
   IconoVolumenMas,
   IconoVolumenMenos,
   IconoWeb,
+  IconoModo,
 } from '../seda/Iconos'
 
 /** El ícono del tipo, cuando el botón no trae imagen propia (también lo usa el editor de la PC). */
@@ -40,6 +41,8 @@ export function IconoDelTipo({ boton, audio }: { boton: Pick<BotonVisible, 'tipo
       return audio?.microfono?.silenciado ? <IconoMicrofonoApagado /> : <IconoMicrofono />
     case 'volumen':
       return boton.detalle === 'subir' ? <IconoVolumenMas /> : boton.detalle === 'bajar' ? <IconoVolumenMenos /> : <IconoSilencio />
+    case 'modo':
+      return <IconoModo />
   }
 }
 
@@ -48,7 +51,9 @@ export function BotonDeck({ boton, orden }: { boton: BotonVisible; orden: number
   const audio = useDeck(s => s.audio)
   const yo = useRef<HTMLButtonElement>(null)
 
+  const modoActivo = useDeck(s => s.modo.activo)
   const encendido =
+    (boton.tipo === 'modo' && modoActivo === boton.id) ||
     (boton.tipo === 'microfono' && !!audio?.microfono?.silenciado) || (boton.tipo === 'volumen' && boton.detalle === 'silenciar' && !!audio?.silenciado)
   const nivel = boton.tipo === 'volumen' && boton.detalle !== 'silenciar' && audio ? audio.volumen : null
   const estilo = { '--c': boton.color ?? 'var(--acento)', '--i': orden } as CSSProperties

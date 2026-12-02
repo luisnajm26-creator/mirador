@@ -6,7 +6,7 @@
  * se guarda solo (medio segundo después) y la tablet se actualiza al momento.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import type { AccionDeck, BotonDeck, Deck, TipoBoton } from '../../../shared/protocolo'
+import type { AccionDeck, BotonDeck, Deck, ModoDeck, TipoBoton } from '../../../shared/protocolo'
 import { IconoDelTipo } from '../deck/BotonDeck'
 import { etiquetaTecla, MODIFICADORES, teclaDeEvento } from './teclas'
 
@@ -17,6 +17,16 @@ interface ApiEditor {
   elegirPrograma(): Promise<string | null>
   elegirImagen(): Promise<string | null>
   icono(ruta: string): Promise<string | null>
+  /** para armar un modo: salidas de audio, planes de energía, apps abiertas, brillo y volumen de ahora */
+  sistema(): Promise<DatosSistema>
+}
+
+interface DatosSistema {
+  salidas: { id: string; nombre: string; predeterminada: boolean }[]
+  planes: { guid: string; nombre: string; activo: boolean }[]
+  apps: { proceso: string; nombre: string }[]
+  brillo: number | null
+  volumen: number | null
 }
 declare global {
   interface Window {
@@ -31,6 +41,7 @@ const TIPOS: { tipo: TipoBoton; nombre: string; detalle: string }[] = [
   { tipo: 'volumen', nombre: 'Volumen', detalle: 'Subir, bajar o silenciar' },
   { tipo: 'microfono', nombre: 'Micrófono', detalle: 'Silenciarlo o activarlo' },
   { tipo: 'comando', nombre: 'Comando', detalle: 'Lo que escribas, con cmd.exe' },
+  { tipo: 'modo', nombre: 'Modo', detalle: 'Gamer, trabajo, película: apps, audio, energía…' },
 ]
 
 const COLORES = ['#3a7afe', '#8d6bff', '#ef4d5a', '#f0a020', '#22b07d', '#14b8c4', '#ec4899', '#64748b']
@@ -46,7 +57,9 @@ const accionNueva = (tipo: TipoBoton): AccionDeck =>
           ? { tipo, accion: 'subir' }
           : tipo === 'microfono'
             ? { tipo }
-            : { tipo, comando: '' }
+            : tipo === 'comando'
+              ? { tipo, comando: '' }
+              : { tipo: 'modo', modo: { abrir: [], cerrar: [] } }
 
 const nombreNuevo: Record<TipoBoton, string> = {
   app: 'Programa',
@@ -55,12 +68,158 @@ const nombreNuevo: Record<TipoBoton, string> = {
   volumen: 'Subir volumen',
   microfono: 'Micrófono',
   comando: 'Comando',
+  modo: 'Modo',
 }
 
 /** «C:\…\Discord.lnk» → «Discord» */
 const nombreDeRuta = (ruta: string) => ruta.split(/[\\/]/).pop()?.replace(/\.(exe|lnk|url|bat|cmd)$/i, '') ?? 'Programa'
 
 // ---------- piezas ----------
+
+/** Un valor de 0 a 100 que el modo puede cambiar o dejar como esté. */
+function Deslizador(props: { etiqueta: string; valor: number | undefined; inicial: number; poner: (v: number | undefined) => void; ayuda?: ReactNode }) {
+  const { valor } = props
+  return (
+    <Campo etiqueta={props.etiqueta} ayuda={props.ayuda}>
+      <div className="fila modo-deslizador">
+        <label className="casilla">
+          <input type="checkbox" checked={valor != null} onChange={e => props.poner(e.target.checked ? props.inicial : undefined)} />
+          Cambiar
+        </label>
+        <input type="range" min={0} max={100} value={valor ?? props.inicial} disabled={valor == null} onChange={e => props.poner(Number(e.target.value))} />
+        <span className="modo-valor">{valor != null ? `${valor} %` : 'No cambia'}</span>
+      </div>
+    </Campo>
+  )
+}
+
+/** Un modo: qué abre, qué cierra, y cómo deja el audio, «No molestar», la energía y el brillo. */
+function EditorModo(props: { boton: BotonDeck; modo: ModoDeck; cambiar: (b: BotonDeck) => void; api: ApiEditor }) {
+  const { boton, modo: m, cambiar, api } = props
+  const poner = (cambios: Partial<ModoDeck>) => cambiar({ ...boton, accion: { tipo: 'modo', modo: { ...m, ...cambios } } })
+  const [datos, setDatos] = useState<DatosSistema | null>(null)
+  useEffect(() => {
+    let vivo = true
+    api
+      .sistema()
+      .then(d => vivo && setDatos(d))
+      .catch(() => vivo && setDatos({ salidas: [], planes: [], apps: [], brillo: null, volumen: null }))
+    return () => {
+      vivo = false
+    }
+  }, [api])
+
+  return (
+    <>
+      <p className="campo-ayuda">
+        Tócalo en la tablet para encenderlo y otra vez para apagarlo: la salida de audio, el volumen, «No molestar», la energía y el brillo vuelven a como estaban. Lo que no marques
+        aquí, no se toca.
+      </p>
+
+      <Campo etiqueta="Abrir estos programas">
+        <ul className="modo-lista">
+          {m.abrir.map((a, i) => (
+            <li key={i}>
+              <span title={a.ruta}>{a.nombre}</span>
+              <button type="button" className="modo-quitar" onClick={() => poner({ abrir: m.abrir.filter((_, j) => j !== i) })}>
+                Quitar
+              </button>
+            </li>
+          ))}
+        </ul>
+        <button
+          type="button"
+          className="boton-editor"
+          onClick={async () => {
+            const ruta = await api.elegirPrograma()
+            if (ruta) poner({ abrir: [...m.abrir, { ruta, nombre: nombreDeRuta(ruta) }] })
+          }}
+        >
+          Agregar programa…
+        </button>
+      </Campo>
+
+      <Campo etiqueta="Cerrar estos programas" ayuda="Se les pide que se cierren, como con la X. «Forzar» los cierra aunque no quieran (Steam o Discord solo se esconden): se pierde lo que no hayas guardado.">
+        <ul className="modo-lista">
+          {m.cerrar.map((c, i) => (
+            <li key={c.proceso}>
+              <span>{c.nombre}</span>
+              <label className="casilla">
+                <input type="checkbox" checked={!!c.forzar} onChange={e => poner({ cerrar: m.cerrar.map((x, j) => (j === i ? { ...x, forzar: e.target.checked } : x)) })} />
+                Forzar
+              </label>
+              <button type="button" className="modo-quitar" onClick={() => poner({ cerrar: m.cerrar.filter((_, j) => j !== i) })}>
+                Quitar
+              </button>
+            </li>
+          ))}
+        </ul>
+        <select
+          value=""
+          onChange={e => {
+            const app = datos?.apps.find(x => x.proceso === e.target.value)
+            if (app && !m.cerrar.some(c => c.proceso === app.proceso)) poner({ cerrar: [...m.cerrar, { proceso: app.proceso, nombre: app.nombre }] })
+          }}
+        >
+          <option value="">{datos ? 'Agregar una de las apps abiertas ahora…' : 'Buscando las apps abiertas…'}</option>
+          {datos?.apps.map(a => (
+            <option key={a.proceso} value={a.proceso}>
+              {a.nombre === a.proceso ? a.nombre : `${a.nombre} (${a.proceso})`}
+            </option>
+          ))}
+        </select>
+      </Campo>
+
+      <Campo etiqueta="Salida de audio">
+        <select
+          value={m.salida?.id ?? ''}
+          onChange={e => {
+            const s = datos?.salidas.find(x => x.id === e.target.value)
+            poner({ salida: s ? { id: s.id, nombre: s.nombre } : undefined })
+          }}
+        >
+          <option value="">No cambiar</option>
+          {m.salida && datos && !datos.salidas.some(s => s.id === m.salida!.id) && <option value={m.salida.id}>{m.salida.nombre} (no está conectada)</option>}
+          {datos?.salidas.map(s => (
+            <option key={s.id} value={s.id}>
+              {s.nombre}
+            </option>
+          ))}
+        </select>
+      </Campo>
+      <Deslizador etiqueta="Volumen" valor={m.volumen} inicial={datos?.volumen ?? 50} poner={v => poner({ volumen: v })} />
+
+      <Campo etiqueta="Energía" ayuda="«Alto rendimiento» para jugar; «Equilibrado» para lo demás.">
+        <select
+          value={m.energia?.guid ?? ''}
+          onChange={e => {
+            const p = datos?.planes.find(x => x.guid === e.target.value)
+            poner({ energia: p ? { guid: p.guid, nombre: p.nombre } : undefined })
+          }}
+        >
+          <option value="">No cambiar</option>
+          {datos?.planes.map(p => (
+            <option key={p.guid} value={p.guid}>
+              {p.nombre}
+            </option>
+          ))}
+        </select>
+      </Campo>
+      <Deslizador
+        etiqueta="Brillo del monitor"
+        valor={m.brillo}
+        inicial={datos?.brillo ?? 70}
+        poner={v => poner({ brillo: v })}
+        ayuda={datos && datos.brillo === null ? 'Tu monitor no deja cambiar el brillo desde la PC: activa DDC/CI en su menú.' : undefined}
+      />
+
+      <label className="casilla">
+        <input type="checkbox" checked={!!m.noMolestar} onChange={e => poner({ noMolestar: e.target.checked || undefined })} />
+        «No molestar»: Windows no muestra avisos, y la tablet tampoco (ni suena)
+      </label>
+    </>
+  )
+}
 
 function Campo(props: { etiqueta: string; ayuda?: ReactNode; children: ReactNode }) {
   return (
@@ -197,6 +356,8 @@ function EditorAccion(props: { boton: BotonDeck; cambiar: (b: BotonDeck) => void
       )
     case 'microfono':
       return <p className="campo-ayuda">Silencia o activa el micrófono predeterminado de Windows. En la tablet el botón se queda encendido mientras está en silencio.</p>
+    case 'modo':
+      return <EditorModo boton={boton} modo={a.modo} cambiar={cambiar} api={api} />
     case 'comando':
       return (
         <>

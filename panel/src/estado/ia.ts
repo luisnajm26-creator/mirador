@@ -7,6 +7,7 @@ import type { AvisoIA, SesionIA, UsoIA } from '../../../shared/protocolo'
 import { sonarAviso } from '../lib/sonido'
 import { platform } from '../platform'
 import { mostrarAvisoIA } from './avisos'
+import { useDeck } from './deck'
 
 export const useIA = create<{ sesiones: SesionIA[]; uso: UsoIA | null }>(() => ({ sesiones: [], uso: null }))
 
@@ -20,6 +21,8 @@ export function recibirUsoIA(uso: UsoIA) {
 
 export function recibirAvisoIA(aviso: AvisoIA) {
   mostrarAvisoIA(aviso)
+  // con un modo en «No molestar», el aviso se ve pero sin sonido ni vibración
+  if (useDeck.getState().modo.noMolestar) return
   sonarAviso(aviso.tipo)
   platform.vibrar(aviso.tipo === 'esperando')
 }

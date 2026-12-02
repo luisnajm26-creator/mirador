@@ -12,8 +12,8 @@ import { BrowserWindow, dialog, ipcMain, type IpcMainInvokeEvent } from 'electro
 import fs from 'node:fs'
 import path from 'node:path'
 import { PUERTO, type BotonDeck } from '../shared/protocolo.js'
-import { ejecutar } from './acciones.js'
 import type { iniciarAyudante } from './ayudante.js'
+import { appsAbiertas, planesDeEnergia } from './modos.js'
 import { normalizarDeck, type iniciarDeck } from './deck.js'
 
 const ORIGEN = `http://localhost:${PUERTO}`
@@ -23,6 +23,8 @@ export function prepararEditor(opciones: {
   deck: ReturnType<typeof iniciarDeck>
   ayudante: ReturnType<typeof iniciarAyudante>
   alGuardar: () => void
+  /** «Probar» un botón: lo mismo que tocarlo en la tablet (un modo se enciende o se apaga) */
+  probar: (boton: BotonDeck) => Promise<void>
 }) {
   let ventana: BrowserWindow | null = null
 
@@ -46,11 +48,20 @@ export function prepararEditor(opciones: {
   })
   manejar('deck:probar', async (_e, boton: BotonDeck) => {
     try {
-      await ejecutar(boton.accion, opciones.ayudante)
+      await opciones.probar(boton)
       return { ok: true }
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) }
     }
+  })
+  // para armar un modo: las salidas de audio, los planes de energía y las apps abiertas ahora
+  manejar('deck:sistema', async () => {
+    const [sistema, planes, apps] = await Promise.all([
+      opciones.ayudante.sistema().catch(() => null),
+      planesDeEnergia().catch(() => []),
+      appsAbiertas(),
+    ])
+    return { salidas: sistema?.salidas ?? [], brillo: sistema?.brillo ?? null, volumen: sistema?.volumen ?? null, planes, apps }
   })
   manejar('deck:elegir-programa', async () => {
     const r = await dialog.showOpenDialog(ventana!, {

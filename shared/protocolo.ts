@@ -132,6 +132,26 @@ export type AccionDeck =
   | { tipo: 'microfono' }
   /** lo corre cmd.exe; `ventana`: si se ve la consola */
   | { tipo: 'comando'; comando: string; ventana?: boolean }
+  /** un modo (gamer, trabajo, película…): varias cosas de una vez; tocarlo otra vez lo apaga */
+  | { tipo: 'modo'; modo: ModoDeck }
+
+/**
+ * Lo que hace un modo al encenderse. Lo que no se pone, no se toca. Al apagarlo vuelven la salida
+ * de audio, el volumen, «No molestar», el plan de energía y el brillo de antes (las apps abiertas
+ * o cerradas se quedan como estén).
+ */
+export interface ModoDeck {
+  abrir: { ruta: string; argumentos?: string; nombre: string }[]
+  /** `proceso`: el nombre del programa sin «.exe» («Discord»); `forzar`: cerrarlo aunque no quiera (se pierde lo no guardado) */
+  cerrar: { proceso: string; nombre: string; forzar?: boolean }[]
+  salida?: { id: string; nombre: string }
+  /** 0–100 */
+  volumen?: number
+  noMolestar?: boolean
+  energia?: { guid: string; nombre: string }
+  /** 0–100 */
+  brillo?: number
+}
 
 export type TipoBoton = AccionDeck['tipo']
 
@@ -386,6 +406,8 @@ export type DeAgente =
   | { tipo: 'ping'; id: number }
   /** lo que tardó el último ping, para que el panel lo muestre */
   | { tipo: 'latencia'; ms: number }
+  /** qué modo del deck está encendido (id del botón) y si pide «No molestar» */
+  | { tipo: 'modo'; activo: string | null; noMolestar: boolean }
   /** la letra de la canción que suena (llega al cambiar de canción) */
   | { tipo: 'letra'; letra: Letra }
   /** las sesiones de IA abiertas (la lista completa cada vez que algo cambia) */

@@ -5,7 +5,7 @@
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import path from 'node:path'
-import type { AccionDeck, BotonDeck, Deck } from '../shared/protocolo.js'
+import type { AccionDeck, BotonDeck, Deck, ModoDeck } from '../shared/protocolo.js'
 
 const boton = (nombre: string, accion: AccionDeck, color?: string): BotonDeck => ({ id: crypto.randomUUID(), nombre, accion, color })
 
@@ -29,6 +29,28 @@ function deckInicial(): Deck {
   return { columnas, filas, paginas: [{ id: crypto.randomUUID(), nombre: 'Principal', botones }] }
 }
 
+const texto = (v: unknown, largo: number) => String(v ?? '').slice(0, largo)
+const porciento = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(100, Math.max(0, Math.round(v))) : undefined)
+
+/** Un modo: cada campo revisado (lo guarda el editor y la PC lo ejecuta). Lo raro se descarta. */
+export function normalizarModo(m: unknown): ModoDeck {
+  const x = (m && typeof m === 'object' ? m : {}) as Partial<ModoDeck>
+  const lista = <T>(v: unknown) => (Array.isArray(v) ? (v.slice(0, 20) as T[]) : [])
+  return {
+    abrir: lista<ModoDeck['abrir'][number]>(x.abrir)
+      .filter(a => a && typeof a.ruta === 'string' && a.ruta)
+      .map(a => ({ ruta: texto(a.ruta, 500), argumentos: a.argumentos ? texto(a.argumentos, 500) : undefined, nombre: texto(a.nombre, 60) })),
+    cerrar: lista<ModoDeck['cerrar'][number]>(x.cerrar)
+      .filter(c => c && /^[\w .()+-]{1,80}$/.test(String(c.proceso)))
+      .map(c => ({ proceso: String(c.proceso), nombre: texto(c.nombre || c.proceso, 60), forzar: c.forzar === true })),
+    salida: x.salida && typeof x.salida.id === 'string' ? { id: texto(x.salida.id, 200), nombre: texto(x.salida.nombre, 100) } : undefined,
+    volumen: porciento(x.volumen),
+    noMolestar: typeof x.noMolestar === 'boolean' ? x.noMolestar : undefined,
+    energia: x.energia && /^[0-9a-f-]{36}$/i.test(String(x.energia.guid)) ? { guid: String(x.energia.guid), nombre: texto(x.energia.nombre, 60) } : undefined,
+    brillo: porciento(x.brillo),
+  }
+}
+
 /** Revisa que lo leído (o lo que mandó el editor) tenga la forma correcta, y la corrige si no. */
 export function normalizarDeck(d: unknown): Deck | null {
   if (!d || typeof d !== 'object') return null
@@ -36,14 +58,14 @@ export function normalizarDeck(d: unknown): Deck | null {
   const columnas = Math.min(8, Math.max(2, Math.round(Number(x.columnas) || 5)))
   const filas = Math.min(6, Math.max(1, Math.round(Number(x.filas) || 3)))
   if (!Array.isArray(x.paginas) || x.paginas.length === 0) return null
-  const tipos = ['app', 'web', 'atajo', 'volumen', 'microfono', 'comando']
+  const tipos = ['app', 'web', 'atajo', 'volumen', 'microfono', 'comando', 'modo']
   return {
     columnas,
     filas,
     paginas: x.paginas.slice(0, 20).map(p => {
       const botones = (Array.isArray(p.botones) ? p.botones : []).slice(0, columnas * filas).map(b =>
         b && typeof b === 'object' && b.accion && tipos.includes(b.accion.tipo)
-          ? { id: String(b.id || crypto.randomUUID()), nombre: String(b.nombre ?? '').slice(0, 40), icono: typeof b.icono === 'string' && b.icono.startsWith('data:image/') ? b.icono : undefined, color: /^#[0-9a-f]{6}$/i.test(String(b.color)) ? b.color : undefined, accion: b.accion }
+          ? { id: String(b.id || crypto.randomUUID()), nombre: String(b.nombre ?? '').slice(0, 40), icono: typeof b.icono === 'string' && b.icono.startsWith('data:image/') ? b.icono : undefined, color: /^#[0-9a-f]{6}$/i.test(String(b.color)) ? b.color : undefined, accion: b.accion.tipo === 'modo' ? { tipo: 'modo' as const, modo: normalizarModo(b.accion.modo) } : b.accion }
           : null,
       )
       while (botones.length < columnas * filas) botones.push(null)

@@ -93,6 +93,13 @@ Pruebas desechables en `pruebas/fase0/` para saber, antes de construir, qué fun
 - **Caché** en `<datos>/letras/` (también «no la tienen», una semana): la misma canción sale en 1 ms y sin internet.
 - **Panel**: tarjeta propia (horizontal: a la derecha de «Ahora suena»; vertical: junto al espectro). La línea actual se calcula cada 100 ms con la posición que el panel ya avanza solo (+0,25 s de adelanto); al cambiar, la columna se corre con `transform` y la línea solo cambia opacidad y escala. Tocar una línea salta ahí.
 
+## Fondo, colores y modos
+
+- **Fondo que se deformaba con las horas** (reporte del autor): el tiempo de la tela crecía sin límite y en la tablet el shader usa 16 bits; con tiempos de cientos, los ángulos de sin() avanzaban a saltos. Ahora entran ya reducidos a una vuelta (misma tela). Reproducido y comprobado en la tablet con `?tela=20000` (~9 h).
+- **Colores desde la portada en toda la app**: el acento (`--acento`, `--acento-2`) toma los de la portada mientras hay música (los de temperatura y GPU no cambian). Se funde en 1,4 s gracias a `@property`.
+- **Modos del deck**: un tipo de botón más («modo») que abre y cierra apps, cambia la salida de audio y el volumen, «No molestar», el plan de energía y el brillo. Encender guarda una foto de cómo estaba la PC; apagar vuelve a ella (las apps se quedan). Probado con el ayudante real: energía y «No molestar» cambian y vuelven exactos.
+- **«No molestar»** también en la tablet: sin avisos emergentes de Windows ni sonido de la IA mientras el modo lo pida.
+
 ## Notas
 
 - La latencia «ida y vuelta» de la prueba 1 no sirve: los relojes de la PC y la tablet están desfasados ~4,4 s. En la app hay que medirla con un ping que vaya y vuelva, sin comparar relojes.

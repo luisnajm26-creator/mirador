@@ -118,6 +118,28 @@ public sealed class Volumen
         return null;
     }
 
+    /// <summary>Pone el volumen en un valor exacto (0–100) y quita el silencio (para los modos).</summary>
+    public string? Fijar(int valor)
+    {
+        lock (candado)
+        {
+            if (bocinas == null) return "No hay salida de audio";
+            bocinas.AudioEndpointVolume.MasterVolumeLevelScalar = Math.Clamp(valor, 0, 100) / 100f;
+            bocinas.AudioEndpointVolume.Mute = false;
+        }
+        Avisar();
+        return null;
+    }
+
+    /// <summary>Después de cambiar la salida predeterminada: engancharse a la nueva ya (sin esperar 2 s).</summary>
+    public void RevisarYa() => Revisar();
+
+    /// <summary>El volumen actual (0–100), para poder volver a él al apagar un modo.</summary>
+    public int? Actual()
+    {
+        lock (candado) return bocinas == null ? null : (int)Math.Round(bocinas.AudioEndpointVolume.MasterVolumeLevelScalar * 100);
+    }
+
     public string? AlternarMicrofono()
     {
         lock (candado)

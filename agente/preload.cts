@@ -11,4 +11,5 @@ contextBridge.exposeInMainWorld('miradorEditor', {
   elegirPrograma: () => ipcRenderer.invoke('deck:elegir-programa'),
   elegirImagen: () => ipcRenderer.invoke('deck:elegir-imagen'),
   icono: (ruta: string) => ipcRenderer.invoke('deck:icono', ruta),
+  sistema: () => ipcRenderer.invoke('deck:sistema'),
 })

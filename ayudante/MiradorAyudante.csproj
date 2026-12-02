@@ -14,6 +14,8 @@
     <AssemblyName>MiradorAyudante</AssemblyName>
     <RootNamespace>Mirador.Ayudante</RootNamespace>
     <InvariantGlobalization>true</InvariantGlobalization>
+    <!-- Sistema.cs lee y cambia «No molestar» con punteros (NtQueryWnfStateData) -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
   </PropertyGroup>
   <ItemGroup>
     <!-- solo lo que se usa: el paquete «NAudio» completo trae NAudio.WinForms, que arrastra WPF y

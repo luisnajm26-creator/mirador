@@ -6,6 +6,7 @@
 import { create } from 'zustand'
 import type { AvisoIA, EstadoNotificaciones, Notificacion } from '../../../shared/protocolo'
 import { platform } from '../platform'
+import { useDeck } from './deck'
 
 interface EstadoAvisos {
   estado: EstadoNotificaciones | null
@@ -24,7 +25,8 @@ export function recibirNotificaciones(estado: EstadoNotificaciones) {
   if (antes) {
     const conocidas = new Set(antes.lista.map(n => n.id))
     const nueva = estado.lista.filter(n => !conocidas.has(n.id)).sort((a, b) => b.hora - a.hora)[0]
-    if (nueva) {
+    // con un modo en «No molestar» llegan a la página Avisos, pero sin aviso emergente ni vibración
+    if (nueva && !useDeck.getState().modo.noMolestar) {
       useAvisos.setState({ emergente: { tipo: 'notificacion', notificacion: nueva, vez: ++vez } })
       platform.vibrar(true)
     }

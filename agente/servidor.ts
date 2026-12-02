@@ -186,6 +186,7 @@ export function iniciarServidor(opciones: {
   let audio: EstadoAudio | null = null
   let notificaciones: EstadoNotificaciones | null = null
   let letra: Letra | null = null
+  let modo: { activo: string | null; noMolestar: boolean } = { activo: null, noMolestar: false }
   const iconosApps = new Map<string, string>()
   const fallos = new Map<string, { cuantos: number; hasta: number }>()
 
@@ -244,6 +245,7 @@ export function iniciarServidor(opciones: {
       enviar(ws, { tipo: 'musica', datos: musica })
       if (letra) enviar(ws, { tipo: 'letra', letra })
       enviar(ws, { tipo: 'deck', deck: opciones.deckVisible() })
+      enviar(ws, { tipo: 'modo', ...modo })
       if (audio) enviar(ws, { tipo: 'audio', estado: audio })
       for (const [app, icono] of iconosApps) enviar(ws, { tipo: 'iconoApp', app, icono })
       if (notificaciones) enviar(ws, { tipo: 'notificaciones', estado: notificaciones })
@@ -404,6 +406,10 @@ export function iniciarServidor(opciones: {
     enviarLetra(l: Letra) {
       letra = l
       aTodos(JSON.stringify({ tipo: 'letra', letra: l } satisfies DeAgente))
+    },
+    enviarModo(activo: string | null, noMolestar: boolean) {
+      modo = { activo, noMolestar }
+      aTodos(JSON.stringify({ tipo: 'modo', ...modo } satisfies DeAgente))
     },
     enviarDeck(deck: DeckVisible) {
       aTodos(JSON.stringify({ tipo: 'deck', deck } satisfies DeAgente))

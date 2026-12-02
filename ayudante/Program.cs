@@ -8,6 +8,12 @@
 //            { "tipo": "microfono", "id": "..." }                                    → hecho
 //            { "tipo": "icono", "id": "...", "ruta": "C:\\...\\app.exe" }              → icono
 //            { "tipo": "descartar", "id": "...", "notificacion": 123 }  (sin número: todas) → hecho
+//            Para los modos del deck (Sistema.cs):
+//            { "tipo": "sistema", "id": "..." }  → hecho con datos: salidas, salida, volumen, brillo, noMolestar
+//            { "tipo": "salida", "id": "...", "dispositivo": "{0.0.0...}" }  → hecho
+//            { "tipo": "volumenFijar", "id": "...", "valor": 40 }            → hecho
+//            { "tipo": "brillo", "id": "...", "valor": 70 }                  → hecho
+//            { "tipo": "noMolestar", "id": "...", "activo": true }           → hecho
 // Cuando el agente se cierra (se acaba la entrada), el ayudante termina.
 using System.Text.Json;
 using Mirador.Ayudante;
@@ -52,6 +58,37 @@ while ((linea = Console.In.ReadLine()) != null)
                 // con id: esa notificación; sin id: todas
                 uint? cual = raiz.TryGetProperty("notificacion", out var n) && n.ValueKind == JsonValueKind.Number ? n.GetUInt32() : null;
                 Hecho(await notificaciones.DescartarAsync(cual));
+                break;
+            case "sistema":
+                // cómo está todo ahora: para el editor (las salidas) y para volver atrás al apagar un modo
+                salida.Enviar(new
+                {
+                    tipo = "hecho",
+                    id,
+                    ok = true,
+                    datos = new
+                    {
+                        salidas = Sistema.Salidas(),
+                        salida = Sistema.Predeterminada(),
+                        volumen = volumen.Actual(),
+                        brillo = Sistema.Brillo(),
+                        noMolestar = Sistema.NoMolestar(),
+                    },
+                });
+                break;
+            case "salida":
+                var error = Sistema.PonerSalida(raiz.GetProperty("dispositivo").GetString() ?? "");
+                volumen.RevisarYa();
+                Hecho(error);
+                break;
+            case "volumenFijar":
+                Hecho(volumen.Fijar(raiz.GetProperty("valor").GetInt32()));
+                break;
+            case "brillo":
+                Hecho(Sistema.PonerBrillo(raiz.GetProperty("valor").GetInt32()));
+                break;
+            case "noMolestar":
+                Hecho(Sistema.PonerNoMolestar(raiz.GetProperty("activo").GetBoolean()));
                 break;
             case "icono":
                 var png = Iconos.Png(raiz.GetProperty("ruta").GetString() ?? "");

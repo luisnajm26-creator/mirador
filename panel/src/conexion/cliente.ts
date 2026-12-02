@@ -104,6 +104,7 @@ export function iniciarConexion(platform: Platform) {
       alUsoIA: recibirUsoIA,
       alAvisoIA: recibirAvisoIA,
       alLetra: recibirLetra,
+      alModo: (activo, noMolestar) => useDeck.setState({ modo: { activo, noMolestar } }),
     })
   }
 
@@ -261,6 +262,9 @@ export function iniciarConexion(platform: Platform) {
           break
         case 'deck':
           useDeck.setState({ deck: m.deck })
+          break
+        case 'modo':
+          useDeck.setState({ modo: { activo: m.activo, noMolestar: m.noMolestar } })
           break
         case 'deckHecho':
           marcarResultado(m.id, m.ok ? 'hecho' : 'error', m.error)

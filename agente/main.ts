@@ -5,7 +5,7 @@
 import { spawnSync } from 'node:child_process'
 import { app, Menu, nativeImage, shell, Tray } from 'electron'
 import path from 'node:path'
-import { deckVisible, PUERTO, textoQr, type Notificacion } from '../shared/protocolo.js'
+import { deckVisible, PUERTO, textoQr, type BotonDeck, type Notificacion } from '../shared/protocolo.js'
 import { ejecutar } from './acciones.js'
 import { iniciarAjustes } from './ajustes.js'
 import { responderBusquedas } from './busqueda.js'
@@ -15,6 +15,7 @@ import { iniciarAyudante } from './ayudante.js'
 import { iniciarClaudeCode } from './claudeCode.js'
 import { iniciarIA } from './ia.js'
 import { iniciarLetras } from './letras.js'
+import { iniciarModos } from './modos.js'
 import { iniciarUso } from './uso.js'
 import { crearLector, leerEquipo } from './datos.js'
 import { iniciarDeck } from './deck.js'
@@ -191,7 +192,7 @@ async function arrancar() {
       const boton = deck.buscar(id)
       if (!boton) return { ok: false, error: 'Ese botón ya no existe' }
       try {
-        await ejecutar(boton.accion, ayudante)
+        await tocar(boton)
         return { ok: true }
       } catch (e) {
         return { ok: false, error: e instanceof Error ? e.message : String(e) }
@@ -213,7 +214,20 @@ async function arrancar() {
     },
     iconoApp: (app, icono) => servidor.enviarIconoApp(app, icono),
   })
-  const editor = prepararEditor({ raiz, deck, ayudante, alGuardar: () => servidor.enviarDeck(deckVisible(deck.actual())) })
+  // modos del deck: un botón que hace varias cosas; tocarlo otra vez lo apaga
+  const modos = iniciarModos({ ayudante, alCambiar: (activo, noMolestar) => servidor.enviarModo(activo, noMolestar) })
+  const tocar = (boton: BotonDeck) => (boton.accion.tipo === 'modo' ? modos.tocar(boton.id, boton.accion.modo) : ejecutar(boton.accion, ayudante))
+  const editor = prepararEditor({
+    raiz,
+    deck,
+    ayudante,
+    probar: tocar,
+    alGuardar: () => {
+      servidor.enviarDeck(deckVisible(deck.actual()))
+      // si borraste el botón del modo encendido, se apaga
+      void modos.olvidarSiNoExiste(id => !!deck.buscar(id))
+    },
+  })
   // los botones de programas sin ícono (como los del deck inicial) lo reciben solos, en 256 px
   setTimeout(async () => {
     const actual = deck.actual()

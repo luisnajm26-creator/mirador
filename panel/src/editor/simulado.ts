@@ -23,7 +23,23 @@ export function puenteSimulado() {
           { id: id(), nombre: 'Explorador', accion: { tipo: 'app', ruta: 'C:\\Windows\\explorer.exe' }, color: '#f0a020' },
           { id: id(), nombre: 'YouTube', accion: { tipo: 'web', url: 'https://www.youtube.com' }, color: '#ef4d5a' },
           { id: id(), nombre: 'Bloquear PC', accion: { tipo: 'comando', comando: 'rundll32.exe user32.dll,LockWorkStation' }, color: '#22b07d' },
-          ...Array(6).fill(null),
+          {
+            id: id(),
+            nombre: 'Modo gamer',
+            color: '#8d6bff',
+            accion: {
+              tipo: 'modo',
+              modo: {
+                abrir: [{ ruta: 'C:\\Program Files (x86)\\Steam\\steam.exe', nombre: 'Steam' }],
+                cerrar: [{ proceso: 'Teams', nombre: 'Microsoft Teams' }],
+                salida: { id: 'b', nombre: 'Auriculares (inalámbricos)' },
+                volumen: 60,
+                noMolestar: true,
+                energia: { guid: '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', nombre: 'Alto rendimiento' },
+              },
+            },
+          },
+          ...Array(5).fill(null),
         ],
       },
     ],
@@ -38,5 +54,22 @@ export function puenteSimulado() {
     elegirPrograma: async () => null,
     elegirImagen: async () => null,
     icono: async () => null,
+    sistema: async () => ({
+      salidas: [
+        { id: 'a', nombre: 'Altavoces (Realtek Audio)', predeterminada: true },
+        { id: 'b', nombre: 'Auriculares (inalámbricos)', predeterminada: false },
+      ],
+      planes: [
+        { guid: '381b4222-f694-41f0-9685-ff5bb260df2e', nombre: 'Equilibrado', activo: true },
+        { guid: '8c5e7fda-e8bf-4a96-9a85-a6e23a8c635c', nombre: 'Alto rendimiento', activo: false },
+      ],
+      apps: [
+        { proceso: 'Teams', nombre: 'Microsoft Teams' },
+        { proceso: 'Discord', nombre: 'Discord' },
+        { proceso: 'steam', nombre: 'Steam' },
+      ],
+      brillo: 80,
+      volumen: 40,
+    }),
   }
 }

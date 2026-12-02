@@ -24,6 +24,15 @@ export interface EventosAyudante {
 const PLAZO_MS = 8000
 
 /** `exe`: la ruta de MiradorAyudante.exe (ver `programas` en main.ts). */
+/** Lo que devuelve `sistema()`: null en lo que no se pudo leer (por ejemplo, un monitor sin DDC/CI). */
+export interface EstadoSistema {
+  salidas: { id: string; nombre: string; predeterminada: boolean }[]
+  salida: string | null
+  volumen: number | null
+  brillo: number | null
+  noMolestar: boolean | null
+}
+
 export function iniciarAyudante(exe: string, eventos: EventosAyudante) {
   let hijo: ChildProcess | null = null
   let cerrando = false
@@ -123,6 +132,16 @@ export function iniciarAyudante(exe: string, eventos: EventosAyudante) {
     microfono: () => hecho({ tipo: 'microfono' }),
     /** Quita una notificación de Windows (o todas, sin id). */
     descartar: (notificacion?: number) => hecho({ tipo: 'descartar', notificacion }),
+    /** Cómo está ahora el sistema (salidas de audio, volumen, brillo, No molestar): para los modos. */
+    async sistema(): Promise<EstadoSistema> {
+      const r = await pedir({ tipo: 'sistema' })
+      if (!r.ok) throw new Error(String(r.error ?? 'El ayudante no respondió'))
+      return r.datos as EstadoSistema
+    },
+    salida: (dispositivo: string) => hecho({ tipo: 'salida', dispositivo }),
+    volumenFijar: (valor: number) => hecho({ tipo: 'volumenFijar', valor: Math.round(valor) }),
+    brillo: (valor: number) => hecho({ tipo: 'brillo', valor: Math.round(valor) }),
+    noMolestar: (activo: boolean) => hecho({ tipo: 'noMolestar', activo }),
     /** El ícono de un programa en 256 px como data URL, o null. */
     async icono(ruta: string) {
       const r = await pedir({ tipo: 'icono', ruta })

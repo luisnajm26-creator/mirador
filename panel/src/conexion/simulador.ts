@@ -103,8 +103,8 @@ const deckDePrueba: DeckVisible = {
         { id: 'explorador', nombre: 'Explorador', tipo: 'app', color: '#f0a020' },
         { id: 'web', nombre: 'YouTube', tipo: 'web', color: '#ef4d5a' },
         { id: 'error', nombre: 'Este falla', tipo: 'comando', color: '#22b07d' },
-        null,
-        null,
+        { id: 'modo-gamer', nombre: 'Modo gamer', tipo: 'modo', color: '#8d6bff' },
+        { id: 'modo-trabajo', nombre: 'Modo trabajo', tipo: 'modo', color: '#14b8c4' },
         null,
         null,
         null,
@@ -142,9 +142,18 @@ export function simularNotificacion(a: AccionNotificacion) {
   mandarNotificaciones()
 }
 
+let modoSim: string | null = null
+let alModo: ((activo: string | null, noMolestar: boolean) => void) | null = null
+
 /** Un botón del deck, cuando se usa el simulador: responde como la PC (y el volumen cambia de verdad). */
 export function simularBoton(id: string) {
   setTimeout(() => {
+    // los modos: encender uno apaga el otro; tocar el encendido lo apaga
+    if (id.startsWith('modo-')) {
+      modoSim = modoSim === id ? null : id
+      alModo?.(modoSim, modoSim === 'modo-gamer')
+      return alResultado?.(id, true)
+    }
     if (id === 'error') return alResultado?.(id, false, 'Así se ve cuando algo falla')
     if (id === 'vol+') audio = { ...audio, volumen: Math.min(100, audio.volumen + 5), silenciado: false }
     if (id === 'vol-') audio = { ...audio, volumen: Math.max(0, audio.volumen - 5) }
@@ -174,9 +183,11 @@ export function crearSimulador(
     alUsoIA: (u: UsoIA) => void
     alAvisoIA: (a: AvisoIA) => void
     alLetra: (l: Letra) => void
+    alModo: (activo: string | null, noMolestar: boolean) => void
   },
 ) {
   alAudio = deck.alAudio
+  alModo = deck.alModo
   alResultado = deck.alResultado
   deck.alDeck(deckDePrueba)
   deck.alAudio(audio)
