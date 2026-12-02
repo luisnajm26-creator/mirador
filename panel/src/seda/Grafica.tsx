@@ -14,6 +14,7 @@ import { useEffect, useRef } from 'react'
 import { Muelle } from '../anim/muelle'
 import { ahora, estaCongelado, estaPaginando } from '../anim/tiempo'
 import { LARGO, type Serie } from '../estado/historial'
+import { rgb } from '../musica/colores'
 
 interface Linea {
   serie: Serie
@@ -235,10 +236,8 @@ export function Grafica(props: Propiedades) {
   return <canvas ref={lienzo} className={`grafica ${props.alBorde ? 'al-borde' : ''} ${props.className ?? ''}`} />
 }
 
-/** «#3a7afe» → «rgba(58,122,254,0.2)» */
+/** «#3a7afe» o «rgb(58, 122, 254)» → «rgba(58,122,254,0.2)» */
 function hacerTransparente(color: string, alfa: number) {
-  const hex = color.replace('#', '')
-  if (hex.length !== 6) return color
-  const n = parseInt(hex, 16)
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${alfa})`
+  const [r, g, b] = rgb(color)
+  return `rgba(${r},${g},${b},${alfa})`
 }

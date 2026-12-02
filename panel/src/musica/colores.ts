@@ -22,6 +22,25 @@ export function useColoresMusica(): Record<string, string> {
 }
 
 /**
+ * Los colores de toda la app mientras hay música (pedido del autor): el acento (`--acento`,
+ * `--acento-2`: íconos, barras, gráficas, botones) toma los de la portada. Sin música, o sin
+ * portada, nada (queda el azul de siempre). El cambio se funde en CSS (@property en seda.css).
+ */
+export function useColoresApp(): Record<string, string> {
+  const paleta = useMusica(s => s.paleta)
+  const hayMusica = useMusica(s => s.musica.activa)
+  const [noche, setNoche] = useState(oscuro.matches)
+  useEffect(() => {
+    const cambiar = () => setNoche(oscuro.matches)
+    oscuro.addEventListener('change', cambiar)
+    return () => oscuro.removeEventListener('change', cambiar)
+  }, [])
+  if (!paleta || !hayMusica) return {}
+  const c = coloresDeMusica(paleta, noche)
+  return { '--acento': c.musica, '--acento-2': c.musica2 }
+}
+
+/**
  * Para los canvas: lee el color de una variable de CSS de su elemento, pero solo de vez en
  * cuando (leer estilos en cada cuadro cuesta). Devuelve una función que da el color actual.
  */
@@ -37,9 +56,14 @@ export function lectorDeColor(el: Element, variable: string, cadaMs = 400) {
   }
 }
 
-/** «#3a7afe» → [58, 122, 254] */
-export function rgb(hex: string): [number, number, number] {
-  const h = hex.replace('#', '')
+/**
+ * «#3a7afe» o «rgb(58, 122, 254)» → [58, 122, 254]. Los dos formatos: getComputedStyle devuelve
+ * rgb() para las variables registradas como <color> (--acento, ver @property en seda.css).
+ */
+export function rgb(color: string): [number, number, number] {
+  const m = /rgba?\(\s*([\d.]+)[\s,]+([\d.]+)[\s,]+([\d.]+)/.exec(color)
+  if (m) return [Math.round(+m[1]), Math.round(+m[2]), Math.round(+m[3])]
+  const h = color.trim().replace('#', '')
   const n = parseInt(h.length === 3 ? h.replace(/./g, c => c + c) : h, 16)
-  return [(n >> 16) & 255, (n >> 8) & 255, n & 255]
+  return Number.isNaN(n) ? [58, 122, 254] : [(n >> 16) & 255, (n >> 8) & 255, n & 255]
 }

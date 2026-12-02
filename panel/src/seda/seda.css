@@ -165,7 +165,26 @@ body {
   }
 }
 
+/*
+ * El acento sigue a la portada mientras suena música (useColoresApp en musica/colores.ts).
+ * Registrar las variables como <color> deja que CSS las funda (una variable común cambiaría de
+ * golpe). Pasa una vez por canción: unos cuadros de repintado de lo que es de color acento.
+ */
+@property --acento {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #3a7afe;
+}
+@property --acento-2 {
+  syntax: '<color>';
+  inherits: true;
+  initial-value: #8db2ff;
+}
+
 .app {
+  transition:
+    --acento 1400ms ease,
+    --acento-2 1400ms ease;
   position: fixed;
   inset: 0;
   display: flex;

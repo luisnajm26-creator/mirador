@@ -3,6 +3,7 @@ import { Emergente } from '../avisos/Emergente'
 import { PaginaAvisos } from '../avisos/PaginaAvisos'
 import { iniciarConexion } from '../conexion/cliente'
 import { Vincular } from '../vincular/Vincular'
+import { useColoresApp } from '../musica/colores'
 import { PaginaDeck } from '../deck/PaginaDeck'
 import { PaginaIA } from '../ia/PaginaIA'
 import { usePanel } from '../estado/panel'
@@ -46,6 +47,7 @@ export function App() {
   const hayDatos = usePanel(s => s.sistema !== null)
   const sinPC = usePanel(s => s.conexion === 'buscando')
   const buscando = usePresencia(listo && !hayDatos, 500)
+  const colores = useColoresApp()
 
   useEffect(() => {
     iniciarConexion(platform)
@@ -58,7 +60,7 @@ export function App() {
       <Fondo />
       {listo && (
         // sin PC pero con datos viejos: se quedan en pantalla, apagados
-        <div className={`app ${sinPC && hayDatos ? 'apagado' : ''}`}>
+        <div className={`app ${sinPC && hayDatos ? 'apagado' : ''}`} style={colores as React.CSSProperties}>
           <Arriba />
           {hayDatos && <Paginador paginas={PAGINAS} />}
           {buscando.montado && <Buscando saliendo={buscando.saliendo} />}
