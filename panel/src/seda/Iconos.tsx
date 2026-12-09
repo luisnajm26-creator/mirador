@@ -209,6 +209,41 @@ export const IconoNucleos = () => (
   </svg>
 )
 
+/** Un control de juego. */
+export const IconoMando = () => (
+  <svg {...base}>
+    <path d="M7 7h10a5 5 0 0 1 4.8 6.4l-1 3.3a2.4 2.4 0 0 1-4.1 1l-2.2-2.4h-5l-2.2 2.4a2.4 2.4 0 0 1-4.1-1l-1-3.3A5 5 0 0 1 7 7Z" />
+    <path d="M8 10.5v3M6.5 12h3" />
+    <circle cx="15.5" cy="11" r="0.6" fill="currentColor" />
+    <circle cx="17.5" cy="13" r="0.6" fill="currentColor" />
+  </svg>
+)
+
+/** Guardar un clip: un fotograma con una marca. */
+export const IconoClip = () => (
+  <svg {...base}>
+    <rect x="3" y="5" width="18" height="14" rx="3" />
+    <path d="m10 9.5 5 2.5-5 2.5Z" fill="currentColor" />
+  </svg>
+)
+
+/** La repetición instantánea: una flecha que da la vuelta. */
+export const IconoRepeticion = () => (
+  <svg {...base}>
+    <path d="M4 12a8 8 0 1 0 2.3-5.6" />
+    <path d="M4 4v4h4" />
+    <path d="M12 8v4l3 2" />
+  </svg>
+)
+
+/** Grabar: un punto dentro de un círculo. */
+export const IconoGrabar = () => (
+  <svg {...base}>
+    <circle cx="12" cy="12" r="9" />
+    <circle cx="12" cy="12" r="4" fill="currentColor" />
+  </svg>
+)
+
 /** Un modo: tres perillas de un ecualizador (varias cosas ajustadas de una vez). */
 export const IconoModo = () => (
   <svg {...base}>
@@ -241,5 +276,13 @@ export const IconoMedidor = () => (
     <path d="M4.5 17a8 8 0 1 1 15 0" />
     <path d="m12 13 3.5-4" />
     <circle cx="12" cy="13" r="1.2" />
+  </svg>
+)
+
+/** Un monitor: la pantalla de la PC en la tablet. */
+export const IconoPantalla = () => (
+  <svg {...base}>
+    <rect x="3" y="4.5" width="18" height="12" rx="2" />
+    <path d="M9 20h6M12 16.5V20" />
   </svg>
 )

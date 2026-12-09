@@ -3,8 +3,10 @@
  * deben dar los mismos bytes. Paso a paso en shared/protocolo.ts (EMPAREJAR_*).
  */
 import {
+  CIERRE,
   EMPAREJAR_SAL,
   EMPAREJAR_VUELTAS,
+  leerMensaje,
   limpiarCodigo,
   VINCULO_INFO,
   type DeAgente,
@@ -60,16 +62,17 @@ export async function emparejar(host: string, puerto: number, codigo: string, di
     ws.onopen = () => ws.send(JSON.stringify({ tipo: 'emparejar', sobre }))
     ws.onmessage = e => {
       if (typeof e.data !== 'string') return
-      const m = JSON.parse(e.data) as DeAgente
-      if (m.tipo === 'emparejado') {
+      const m = leerMensaje<DeAgente>(e.data)
+      if (m?.tipo === 'emparejado') {
         clearTimeout(plazo)
         resolver(m.sobre)
       }
     }
     ws.onclose = e => {
       clearTimeout(plazo)
-      if (e.code === 4005) rechazar(new Error('El código no es el correcto, o ya venció. Revisa el que muestra la PC.'))
-      else if (e.code !== 4010) rechazar(new Error('No se pudo hablar con la PC.'))
+      if (e.code === CIERRE.codigoIncorrecto) rechazar(new Error('El código no es el correcto, o ya venció. Revisa el que muestra la PC.'))
+      else if (e.code === CIERRE.sinCodigo) rechazar(new Error('La PC no está mostrando un código. En la PC: ícono de Mirador → «Vincular una tablet por Wi-Fi…».'))
+      else if (e.code !== CIERRE.vinculada) rechazar(new Error('No se pudo hablar con la PC.'))
     }
     ws.onerror = () => {
       clearTimeout(plazo)

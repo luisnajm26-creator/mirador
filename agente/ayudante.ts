@@ -8,13 +8,15 @@ import { spawn, type ChildProcess } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
 import readline from 'node:readline'
-import { BANDAS, ESPECTRO, type AccionMusica, type EstadoAudio, type Musica, type Notificacion } from '../shared/protocolo.js'
+import { BANDAS, ESPECTRO, SONIDO, type AccionMusica, type FuenteSonido, type EstadoAudio, type Musica, type Notificacion } from '../shared/protocolo.js'
 
 export interface EventosAyudante {
   musica(m: Musica): void
   portada(p: { id: string; mime: string; datos: string }): void
   /** ya armado en el formato binario del protocolo (131 bytes) */
   espectro(cuadro: Buffer): void
+  /** el sonido de la PC, ya armado en el formato binario del protocolo (ver SONIDO) */
+  sonido(paquete: Buffer): void
   audio(estado: EstadoAudio): void
   notificaciones(permitido: boolean, lista: Notificacion[]): void
   iconoApp(app: string, icono: string): void
@@ -49,6 +51,7 @@ export function iniciarAyudante(exe: string, eventos: EventosAyudante) {
   let hijo: ChildProcess | null = null
   let cerrando = false
   let espectroActivo = false
+  let sonido: FuenteSonido | null = null
   // pedidos esperando respuesta, por id
   const pendientes = new Map<string, (m: Record<string, unknown>) => void>()
 
@@ -96,6 +99,13 @@ export function iniciarAyudante(exe: string, eventos: EventosAyudante) {
         cuadro[1 + 2 * BANDAS] = nivel[0]
         cuadro[2 + 2 * BANDAS] = nivel[1]
         eventos.espectro(cuadro)
+      } else if (m.tipo === 'sonido' && typeof m.frecuencia === 'number' && typeof m.datos === 'string') {
+        const pcm = Buffer.from(m.datos, 'base64')
+        const paquete = Buffer.alloc(5 + pcm.length)
+        paquete[0] = SONIDO
+        paquete.writeUInt32LE(m.frecuencia, 1)
+        pcm.copy(paquete, 5)
+        eventos.sonido(paquete)
       }
     })
     hijo.stderr!.on('data', d => console.warn('[ayudante]', String(d).trim()))
@@ -108,6 +118,7 @@ export function iniciarAyudante(exe: string, eventos: EventosAyudante) {
     })
     // al volver a abrirse, recupera el estado del espectro
     if (espectroActivo) enviar({ tipo: 'espectro', activo: true })
+    if (sonido) enviar({ tipo: 'sonido', activo: true, fuente: sonido })
   }
   abrir()
 
@@ -143,6 +154,12 @@ export function iniciarAyudante(exe: string, eventos: EventosAyudante) {
       espectroActivo = activo
       enviar({ tipo: 'espectro', activo })
     },
+    /** El sonido de la PC solo se captura mientras algún panel lo pidió (null: nadie). */
+    sonido(fuente: FuenteSonido | null) {
+      if (fuente === sonido) return
+      sonido = fuente
+      enviar({ tipo: 'sonido', activo: fuente !== null, fuente: fuente ?? 'todo' })
+    },
     teclas: (teclas: string[]) => hecho({ tipo: 'teclas', teclas }),
     volumen: (accion: string) => hecho({ tipo: 'volumen', accion }),
     microfono: () => hecho({ tipo: 'microfono' }),
@@ -162,6 +179,12 @@ export function iniciarAyudante(exe: string, eventos: EventosAyudante) {
     volumenFijar: (valor: number) => hecho({ tipo: 'volumenFijar', valor: Math.round(valor) }),
     brillo: (valor: number) => hecho({ tipo: 'brillo', valor: Math.round(valor) }),
     noMolestar: (activo: boolean) => hecho({ tipo: 'noMolestar', activo }),
+    /** Conecta o desconecta el monitor virtual (la tablet como segunda pantalla); false si no se pudo. */
+    async monitorVirtual(activo: boolean) {
+      const r = await pedir({ tipo: 'monitorVirtual', activo })
+      if (!r.ok) console.warn(`Monitor virtual: ${String(r.error)}`)
+      return r.ok === true
+    },
     /** El ícono de un programa en 256 px como data URL, o null. */
     async icono(ruta: string) {
       const r = await pedir({ tipo: 'icono', ruta })

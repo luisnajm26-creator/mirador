@@ -112,6 +112,15 @@ public sealed class Juegos(Salida salida)
     }
 
     /// <summary>«…\steamapps\common\Dead by Daylight\…» → «Dead by Daylight»; si no, el nombre del producto.</summary>
+    static bool EsGenerico(string nombre) =>
+        nombre.Contains("Sistema operativo", StringComparison.OrdinalIgnoreCase)
+        || nombre.Contains("Operating System", StringComparison.OrdinalIgnoreCase)
+        || nombre.Equals("UnrealGame", StringComparison.OrdinalIgnoreCase)
+        || nombre.StartsWith("UE4", StringComparison.OrdinalIgnoreCase)
+        || nombre.StartsWith("UE5", StringComparison.OrdinalIgnoreCase)
+        || nombre.Equals("Unity", StringComparison.OrdinalIgnoreCase)
+        || nombre.Equals("BootstrapPackagedGame", StringComparison.OrdinalIgnoreCase);
+
     static string NombreDeJuego(string ruta)
     {
         var i = ruta.IndexOf(@"\steamapps\common\", StringComparison.OrdinalIgnoreCase);
@@ -123,9 +132,15 @@ public sealed class Juegos(Salida salida)
         }
         try
         {
+            // Primero el nombre del producto (en los juegos suele ser el nombre del juego), salvo
+            // que sea genérico: el de Windows en sus propios programas («Sistema operativo…») o el del motor
+            // («UnrealGame»). Entonces, la descripción del archivo; y si no, el nombre del .exe.
             var v = FileVersionInfo.GetVersionInfo(ruta);
-            var n = !string.IsNullOrWhiteSpace(v.ProductName) ? v.ProductName : v.FileDescription;
-            if (!string.IsNullOrWhiteSpace(n)) return n.Trim();
+            foreach (var n in new[] { v.ProductName, v.FileDescription })
+            {
+                var limpio = n?.Replace("®", "").Replace("™", "").Trim();
+                if (!string.IsNullOrWhiteSpace(limpio) && !EsGenerico(limpio)) return limpio;
+            }
         }
         catch { }
         return Path.GetFileNameWithoutExtension(ruta);

@@ -2,14 +2,14 @@
 
 Panel para la tablet: monitoreo de la PC, música, deck de botones, notificaciones y, después, una sección para Claude y otras IAs. Un **agente** en la PC (Electron, en la bandeja) le manda datos a un **panel** (React + Vite, empaquetado con Capacitor para Android) por WebSocket. Se hizo con ayuda de Claude: el autor define la idea, el diseño y las pruebas. Este archivo es el mapa del proyecto.
 
-El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase 0** (pruebas de que se puede, `docs/decisiones.md`), **fase 1** (esqueleto, diseño *Seda*, USB), **fase 2** (temperaturas, GPU y gráficas en primer plano) **fase 3** (música: canción, portada, controles, espectro, espectrograma, sonoridad), **fase 4** (deck con editor en la PC), **fase 5** (notificaciones) y **fase 6** (Wi-Fi: vínculo por cable o por código/QR, firma, cifrado AES-GCM y búsqueda UDP). Eso es la **versión 1.0.0**. Después, **fase 7** (página IA: sesiones de Claude por hooks http, avisos con sonido, uso de tokens y límites). Y el **instalador** (versión 1.1.0: NSIS por usuario, programas en C# autocontenidos, APK firmado). Después, **letras sincronizadas** (lrclib.net, las busca el agente), los **colores de toda la app desde la portada** y los **modos del deck** (gamer, trabajo, película: apps, audio, No molestar, energía, brillo). Lo siguiente: página de juego (FPS, tiempos de cuadro, juego y tiempo jugado, ping) y repetición instantánea con OBS.
+El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase 0** (pruebas de que se puede, `docs/decisiones.md`), **fase 1** (esqueleto, diseño *Seda*, USB), **fase 2** (temperaturas, GPU y gráficas en primer plano) **fase 3** (música: canción, portada, controles, espectro, espectrograma, sonoridad), **fase 4** (deck con editor en la PC), **fase 5** (notificaciones) y **fase 6** (Wi-Fi: vínculo por cable o por código/QR, firma, cifrado AES-GCM y búsqueda UDP). Eso es la **versión 1.0.0**. Después, **fase 7** (página IA: sesiones de Claude por hooks http, avisos con sonido, uso de tokens y límites). Y el **instalador** (versión 1.1.0: NSIS por usuario, programas en C# autocontenidos, APK firmado). Después, **letras sincronizadas** (lrclib.net, las busca el agente), los **colores de toda la app desde la portada** los **modos del deck** (gamer, trabajo, película: apps, audio, No molestar, energía, brillo) el **sonido de la PC en la tablet** (botón en Música; solo la música o todo) y, de prueba, la **pantalla de la PC en la tablet** (segunda pantalla con FFmpeg y Virtual Display Driver; solo se ve). Lo siguiente: página de juego (FPS, tiempos de cuadro, juego y tiempo jugado, ping) y repetición instantánea con OBS.
 
 ## Reglas
 
 - **Español** en respuestas, comentarios y commits. Los comentarios explican el porqué.
 - **Sin servicios de Google**: la tablet es una Huawei MatePad 11.5 (BTK-W09, Android 12, WebView de Huawei **114**). Nada de Firebase, Play Services, etc. Antes de usar una API reciente de JS o CSS, revisar que exista en Chrome 114 (polyfills en `panel/src/lib/polyfills.ts`).
 - **Fluidez**: animaciones que dependen del tiempo (`anim/tiempo.ts`), y en cada cuadro solo `transform`/`opacity`. Nada aparece ni desaparece de golpe.
-- **Seguridad**: el agente escucha en la red, pero desde fuera de la PC solo acepta la app de la tablet (`Origin: http://localhost`) y, antes de darle nada, le exige firmar un reto con la llave de su vínculo (`agente/vinculos.ts`); después todo va cifrado (`agente/cifrado.ts` y su par en la tablet). El vínculo solo se entrega por USB. El HTTP (el panel para el navegador) solo responde a la propia PC. Revisa el `Origin` de cada WebSocket. El panel nunca manda comandos libres: en la fase 4 mandará acciones por id y el agente solo ejecuta las de su lista.
+- **Seguridad**: el agente escucha en la red, pero desde fuera de la PC solo acepta la app de la tablet (`Origin: http://localhost`) y, antes de darle nada, le exige firmar un reto con la llave de su vínculo (`agente/vinculos.ts`); después todo va cifrado (`agente/cifrado.ts` y su par en la tablet: una llave por dirección y un contador contra mensajes repetidos). Por USB también: `adb reverse` lleva la tablet al puerto `PUERTO_USB` (47201, solo local) y ahí cualquier app de la tablet podría entrar, así que firma igual. El vínculo se entrega por USB solo si la persona lo acepta en la PC (`confirmarVinculo` en main.ts), o con el código. Solo el navegador de la propia PC entra sin firma. El HTTP (el panel para el navegador) solo responde a la propia PC. Revisa el `Origin` de cada WebSocket. El panel nunca manda comandos libres: en la fase 4 mandará acciones por id y el agente solo ejecuta las de su lista.
 - El diseño se **inspira** en el fondo Cosmo Media Player (cosmolabs-kr/Wallpaper), que no tiene licencia: no se copia nada de su código ni de sus imágenes.
 - Repo público (cuando se publique la versión 1) `luisnajm26-creator/mirador`, MIT, con correo noreply. Commits con la línea `Co-Authored-By` de Claude.
 
@@ -19,6 +19,8 @@ El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase
 |---|---|
 | `npm run dev` | El panel en el navegador (Vite, puerto 5173). Sin agente, a los 2,5 s usa el **simulador** (datos inventados) |
 | `npm run agente` | Compila y abre el agente (ícono azul en la bandeja). Para no chocar con otra copia: `npx electron . --user-data-dir=<carpeta aparte>`. Con `-- --editor` abre el editor del deck y con `-- --vincular` el código para vincular. Desarrollo: `MIRADOR_CAPTURA=<png>` captura esa ventana, `MIRADOR_CODIGO=<8 caracteres>` fija el código, `MIRADOR_SIN_USB=1` fuerza el Wi-Fi |
+| Acceso directo «Mirador (desarrollo)» | Lo crea `powershell -File scripts\acceso-directo.ps1` (`-Inicio`: también al prender la PC). Corre `scripts/abrir-desarrollo.ps1`: cierra la versión instalada y la de desarrollo, compila agente y panel solo si cambiaron y abre Electron sin terminal |
+| `npm test` | Pruebas de lo que está escrito dos veces y debe dar los mismos bytes (cifrado, firma, vínculo por código) y de `normalizarDeck` (`pruebas/seguridad.test.ts`, Node sobre los .ts) |
 | `npm run build` | `tsc -b` + `vite build` (→ `dist/`) + compila el agente (→ `dist-agente/`) + `npm run sensores` |
 | `npm run ayudante` | Compila el ayudante (C#, .NET 8, sin administrador: música y espectro) en `dist-ayudante/`. El agente lo abre solo |
 | `npm run sensores` | Compila el programa de sensores (C#, .NET 8) en `dist-sensores/`. Probar una lectura: `dist-sensores\MiradorSensores.exe --una` |
@@ -42,10 +44,11 @@ shared/protocolo.ts     mensajes agente ↔ panel (DeAgente, DePanel), PUERTO 47
 shared/csp.ts           CSP del panel (connect-src: solo el agente)
 agente/                 main.ts (bandeja, ciclo de 1 s), servidor.ts (HTTP + WebSocket, orígenes, reto del Wi-Fi),
                         vinculos.ts (llaves de las tablets vinculadas, firma HMAC), cifrado.ts (AES-GCM del Wi-Fi),
+                        archivo.ts (leer/guardar los .json sin perderlos: temporal + rename, «.roto»),
                         ajustes.ts (ajustes.json: apps silenciadas, equipoId), emparejar.ts (vínculo por código:
                         PBKDF2 + ECDH + HKDF), ventanaVincular.ts (código y QR), busqueda.ts (responde por UDP),
                         datos.ts (CPU/RAM con os, red con netstat -e, discos con systeminformation),
-                        usb.ts (adb reverse automático), sensores.ts (tubería con el programa de sensores,
+                        usb.ts (adb reverse automático; al conectar prende la tablet y abre la app; al salir quita el reverse), sensores.ts (tubería con el programa de sensores,
                         lo abre sin administrador o corre la tarea), tarea-sensores.ps1 (crea/quita la tarea)
                         ayudante.ts (abre el ayudante, pedidos con id y respuesta; el espectro a binario),
                         deck.ts (deck.json, deck inicial, normalizar), acciones.ts (ejecutar un botón),
@@ -55,15 +58,18 @@ agente/                 main.ts (bandeja, ciclo de 1 s), servidor.ts (HTTP + Web
                         claudeCode.ts (pone/quita los hooks http y la línea de estado en settings.json),
                         letras.ts (busca la letra en lrclib.net al cambiar de canción; caché en <datos>/letras),
                         modos.ts (encender/apagar un modo: foto de antes, aplicar, volver; planes de energía,
-                        apps abiertas para el editor)
+                        apps abiertas para el editor),
+                        pantalla.ts (FFmpeg: captura y H.264 por cuadros; el monitor virtual solo mientras se ve)
 ayudante/               C#, sin administrador, hijo del agente (stdin/stdout JSON): Musica.cs (SMTC, portada,
                         controles), Audio.cs (FFT, 64 bandas por canal y nivel, 60/s; solo con canción sonando),
+                        Transmision.cs (el audio de la PC en PCM de 16 bits, solo si un panel lo pidió: de la app
+                        de la música, como el espectro, o todo lo que suena),
                         CapturaDeApp.cs (audio de un solo proceso: process loopback), ProcesoDeApp.cs
                         (AppUserModelId de la música → proceso), Salida.cs,
                         Teclas.cs (SendInput), Volumen.cs (volumen y micrófono con avisos), Iconos.cs (256 px → PNG),
                         Notificaciones.cs (centro de actividades cada 1,5 s, logos, descartar),
                         Sistema.cs (para los modos: salida de audio con IPolicyConfig, brillo por DDC/CI,
-                        «No molestar» por WNF)
+                        «No molestar» por WNF; conectar/desconectar el monitor virtual)
 sensores/               programa en C# con LibreHardwareMonitorLib: Program.cs (bucle y tubería),
                         Lectura.cs (qué sensores se eligen; nombres = Sensores de shared/protocolo.ts)
 panel/index.html        pantalla de inicio (dentro del HTML para verse al instante)
@@ -77,7 +83,8 @@ panel/src/
   estado/avisos.ts      notificaciones, logos y el aviso emergente; estado/navegacion.ts (irAPagina)
   estado/               panel.ts (zustand), historial.ts (series, fuera de React; cada una con su periodo),
                         musica.ts (canción y portada en zustand; espectro y sonoridad fuera de React)
-  musica/               AhoraSuena (portada, vinilo, avance, controles), Letra (la línea actual al centro; tocar
+  musica/               AhoraSuena (portada, vinilo, avance, controles, botón del sonido), transmision.ts (el sonido
+                        de la PC: cada paquete programado con WebAudio sobre un colchón de 0,15 s), Letra (la línea actual al centro; tocar
                         una línea salta ahí), Visuales (espectro, espectrograma, sonoridad), colores.ts
   lib/paleta.ts         colores de una portada (de Mitzi), lib/color.ts (OKLab, de Mitzi)
   seda/                 seda.css + tarjetas.css (tokens, rejillas), Fondo (shader de tela), Cifra (dígitos
@@ -91,12 +98,14 @@ panel/src/
   estado/deck.ts        deck visible, estado del audio y resultado de cada toque
   ia/PaginaIA.tsx       sesiones (estado, pedido, qué hace, pasos), uso de 7 días y límites; estado/ia.ts,
                         lib/sonido.ts (campanita con WebAudio para los avisos de la IA)
-  paginas/Paginas.tsx   Inicio, Música y Rendimiento (App.tsx las ordena: Inicio, Música, Deck, Avisos, IA, Rendimiento)
+  pantalla/             PaginaPantalla (tarjeta y pantalla completa en un portal), video.ts (VideoDecoder + lienzo)
+  paginas/Paginas.tsx   Inicio, Música y Rendimiento (App.tsx las ordena: Inicio, Música, Deck, Avisos, IA, Rendimiento, Pantalla)
   platform/             web o android: direcciones del agente y si se permite el simulador
 android/.../MainActivity.java   pantalla encendida, pantalla completa, pide 120 Hz; registra MiradorPlugin
 android/.../MiradorPlugin.java  `buscar`: PCs con Mirador en la red (UDP, como syncDiscover de Mitzi)
 docs/capturas/          capturas del README, hechas con el simulador (FORMATO=jpg en scripts/capturas.mjs)
-pruebas/fase0/          pruebas desechables (C#, Capacitor, hooks); ver docs/decisiones.md
+pruebas/                seguridad.test.ts (npm test) y resolver.mjs (que Node encuentre los .ts). Las de la
+                        fase 0 se borraron: commit 737ccad, ver docs/decisiones.md
 docs/pruebas/           listas de pruebas para el autor
 ```
 
@@ -112,7 +121,8 @@ docs/pruebas/           listas de pruebas para el autor
 - **La tela del fondo no se redibuja cada cuadro**: un lienzo WebGL a pantalla completa cambiando sin parar le costaba ~7 ms por cuadro a la WebView de Huawei. El shader pinta dos fotos de vez en cuando y CSS las mueve (`Fondo.tsx`). Todo lo que se redibuja solo debe pausarse con `estaPaginando()` mientras se pasa de página.
 - **Medir con poca batería engaña**: Huawei ajusta el rendimiento y `gfxinfo` da números muy distintos entre pasadas. Medir con la tablet cargada y repetir.
 - **Firewall de Windows**: si la ventana de permiso se cierra sin aceptar (o la red es «Pública»), Windows crea reglas que BLOQUEAN a ese electron.exe; la tablet no entra por Wi-Fi aunque todo lo demás esté bien. Revisar con `Get-NetFirewallApplicationFilter` y usar `scripts/firewall-wifi.ps1`.
-- **Con las temperaturas completas activas**, la tarea «Mirador Sensores» corre con administrador y tiene tomado `dist-sensores/`: `npm run build` falla al copiarlo. Si `sensores/` no cambió, compilar lo demás por separado; si cambió, «Quitar las temperaturas completas» en la bandeja, compilar y volver a activar.
+- **Discos y memorias USB**: LibreHardwareMonitor 0.9.6 lee los discos con DiskInfoToolkit, que deja un oyente estático que abre cada disco que se conecta (Rufus decía que la USB estaba en uso). El proceso de sensores nunca activa los discos: `Discos.cs` corre `MiradorSensores.exe --discos` una vez por minuto, solo si no hay ningún disco USB (árbol de dispositivos, sin abrir nada).
+- **Con las temperaturas completas activas**, la tarea «Mirador Sensores» corre con administrador una **copia** en `C:\Program Files\Mirador\sensores` (si corriera desde la carpeta de Mirador, que tu usuario puede cambiar, cualquier programa podría volverse administrador). Al recompilar `sensores/` (o actualizar Mirador) la copia queda vieja: la bandeja ofrece «Actualizar las temperaturas completas…». La copia se cierra sola si ya no existe el original (`--origen` en Program.cs).
 - **Canvas que se corre sobre sí mismo** (espectrograma): `drawImage(canvas, -x, 0)` con el modo normal acumula transparencia; usar `globalCompositeOperation = 'copy'`.
 - **Listas con desplazamiento propio dentro de una página** necesitan `touch-action: pan-y`: con `auto` el navegador se queda con el gesto horizontal (manda `pointercancel`) y el paginador no se mueve. Pasó en Avisos: no se podía salir de la página.
 - **Notificaciones**: `ClearNotifications` no borra nada desde una app sin paquete; `RemoveNotification` (una por una) sí. Y de una app sin registrar en Windows (Mirador en desarrollo, que manda su globo al conectar Claude) solo pedir `AppInfo` lanza NotImplementedException: cada notificación se lee aparte, si no una sola deja a la tablet sin ninguna. Y nunca ocultar algo «borrado» sin confirmar: la página Avisos lo vuelve a mostrar si la PC lo sigue informando a los 3 s.
@@ -129,7 +139,7 @@ docs/pruebas/           listas de pruebas para el autor
 - **Gradle**: a veces falla con `Could not move temporary workspace` (antivirus): reintentar.
 - **Espectro de una sola app**: NAudio 2.2.1 no trae la «captura de un proceso»; `CapturaDeApp.cs` llama a mano a `ActivateAudioInterfaceAsync` (`VAD\Process_Loopback`, el aviso tiene que ser `IAgileObject`) y el formato se pide (float 48 kHz estéreo + `AutoConvertPcm`), no se lee. El proceso se busca por nombre (Metrolist.Desktop → Metrolist.exe) y se toma el padre: el audio de Chrome o Electron sale de un hijo. Si no se encuentra (Firefox se presenta con un número), se escucha todo.
 - **Hooks de Claude**: el agente responde 204 vacío a todo (un JSON sería una decisión para Claude). El POST se rechaza con `Origin`, con otro `Host` o sin `Content-Type: application/json` (ver `recibirEvento` en servidor.ts). Para probar sin tocar tu `~/.claude/settings.json`: `CLAUDE_CONFIG_DIR=<carpeta de prueba>` y mandar eventos a mano con `fetch` (misma forma que los de Claude Code).
-- **Sonido en la WebView**: el `AudioContext` no suena hasta el primer toque en la pantalla (`lib/sonido.ts` lo despierta ahí); antes, el aviso solo se ve.
+- **Sonido en la WebView**: el `AudioContext` no suena hasta el primer toque en la pantalla (`lib/sonido.ts` lo despierta ahí); antes, el aviso solo se ve. El sonido de la PC usa ese mismo contexto y se prende con su botón (un toque). Desde `scripts/cdp.mjs` un `.click()` cuenta como toque (`userGesture`). El navegador de la propia PC no puede pedir el sonido: tocaría lo que se está capturando (eco sin fin).
 - **Instalador (electron-builder)**: `build.files` deja fuera `node_modules` y agrega a mano los paquetes del agente (`ws`, `systeminformation`, `qrcode-generator`); un import nuevo sin sumarlo ahí rompe la app instalada al abrir (`ERR_MODULE_NOT_FOUND`): lo detecta `scripts/revisar-asar.mjs`. Los `.exe` van en `resources/programas/<programa>/` (desde app.asar no se ejecutan) y cada uno en su carpeta: juntos, LibreHardwareMonitor perdía su `System.Threading.AccessControl`. El ayudante usa `NAudio.Wasapi` + `NAudio.Core`: el paquete `NAudio` completo arrastra WPF y WinForms (185 → 95 MB).
 - **Desinstalar / actualizar**: `resources/instalador.nsh` deja `programas/sensores/salir-sensores` (sensores con administrador tiene tomados sus archivos y se cierra solo al verlo) y, al desinstalar de verdad, corre `Mirador.exe --desinstalar` (quita hooks de Claude e inicio con Windows). `app.setAppUserModelId` va antes de todo: la entrada de «Iniciar con Windows» se llama como ese id. Para probar sin tocar tu Claude real: `CLAUDE_CONFIG_DIR=<carpeta de prueba>` al correr el desinstalador.
 - **Letras**: la tablet nunca sale a internet (CSP): las busca el agente en lrclib.net (primero `get` exacto con duración; si no, `search` con el título limpio de «(Official Video)» y la duración más parecida, ±5 s). Cada letra trae la clave «título|artista» de su canción: el panel ignora la de otra. Al probar con música real, no capturar ni leer el texto (es de canciones reales): contar líneas y la actual con `scripts/cdp.mjs`. La letra del simulador es inventada. `mask-image` en Chrome 114 va con `-webkit-`.
@@ -137,6 +147,13 @@ docs/pruebas/           listas de pruebas para el autor
 - **Acento desde la portada**: `--acento` está registrada con `@property` (para fundirse), y por eso `getComputedStyle` la da como `rgb(…)`, no `#hex`: para leer colores usar `rgb()` de `musica/colores.ts`.
 - **Fondo y precisión**: en la tablet el shader calcula con 16 bits; nada que crezca sin límite (como el tiempo) debe entrar tal cual. Los ángulos se reducen a una vuelta en JavaScript (`fasesDeTela`). Para probar horas de uso al instante: `?tela=20000`.
 - `dotnet new` sobrescribe `Program.cs`: crear el proyecto antes de escribir el código.
+- **adb al prender la PC**: el servidor de adb no está corriendo y `adb devices` (con el límite de 5 s de `usb.ts`) se cortaba antes de que terminara de arrancar, una y otra vez: sin USB después de reiniciar. `usb.ts` lo arranca aparte (`start-server`, suelto). El acceso directo de desarrollo deja lo que escribe el agente en `%LOCALAPPDATA%\Mirador-desarrollo\agente.log`.
+- **La tablet no entra por Wi-Fi y tampoco se puede vincular**: tras 10 fallos (firma o código), `servidor.ts` bloquea esa IP 10 minutos, y el bloqueo rechaza también el vínculo por código. Abrir «Vincular por Wi-Fi» en la PC quita los bloqueos (`perdonar`). El motivo de cada rechazo queda en `agente-errores.log` (acceso directo de desarrollo) como «Wi-Fi <ip>: …» o «USB: …». Tocar «Vincular» con la PC sin código cierra con 4006 y no cuenta como fallo. Por USB nunca se cuenta (la IP es 127.0.0.1: bloquearía al navegador).
+- **USB y vínculo**: si la tablet firma mal por USB (la PC perdió el vínculo, u otra PC), pide uno nuevo y la PC pregunta. Tras un «No», 10 minutos sin volver a preguntar (cierre 4007). Un APK de antes del protocolo 2 no entra ni por USB: reinstalarlo.
+- **Pantalla de la PC**: FFmpeg sale de winget (`agente/pantalla.ts` lo busca en `WinGet\Packages`; `MIRADOR_FFMPEG` fuerza otro). Con las dos gráficas de esta PC, AMF rechaza los cuadros de `ddagrab` directo («SubmitInput() failed with error 18»): pasan por `hwdownload`. En «ultralowlatency» AMF ignora `-g`: el cuadro clave se fuerza (`-force_key_frames`). El monitor virtual es el `output_idx=1` de DXGI (`MIRADOR_PANTALLA` fuerza otro). Se conecta/desconecta con `ChangeDisplaySettingsEx` (`Sistema.MonitorVirtual`), no con la tubería de Virtual Display Driver (con 0 monitores vuelve a crear uno). Desinstalarlo: Administrador de dispositivos → Adaptadores de pantalla → Virtual Display Driver → Desinstalar. No capturar la tablet mientras muestra la PC (se ve lo que hay en tu pantalla): medir con los números de la tarjeta.
+- **`Start-Process -WindowStyle Hidden` con Electron** esconde la primera ventana que abre (la pregunta de vincular la tablet quedaba invisible): `abrir-desarrollo.ps1` no lo usa.
+- **La app de Claude (de la Microsoft Store) redirige `AppData`** de todo lo que se abre desde su terminal a `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\{Roaming,Local}`, y además lo cierra todo al cerrarse Claude. Un agente abierto desde ahí usa **otra copia** de `%APPDATA%\Mirador` (otros vínculos: la tablet «no existe en esta PC» para el Mirador de verdad) y escribe sus registros en otra `Mirador-desarrollo`. El Android SDK se instaló así: solo `platform-tools` está copiado a la carpeta real (`npm run android` solo funciona desde Claude). Para abrir Mirador desde Claude: `explorer.exe "<escritorio>\Mirador (desarrollo).lnk"`; para leer o cambiar algo de la carpeta real, un `.lnk` a un script abierto con `explorer.exe` (desde la terminal de Claude solo se ve la copia).
+- `usb.ts` le pone a cada comando de adb un límite propio: si el servidor de adb se cerraba entre la revisión y el comando, adb arrancaba otro, ese se quedaba con la salida y la revisión de cada 3 s se detenía para siempre.
 - `adb` está en `%LOCALAPPDATA%\Android\Sdk\platform-tools` (no en el PATH). Capturas de la tablet: `adb exec-out screencap -p`. Fluidez: `adb shell dumpsys gfxinfo io.github.luisnajm26creator.mirador`.
 
 ## Forma de trabajar

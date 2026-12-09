@@ -6,6 +6,8 @@ import { Vincular } from '../vincular/Vincular'
 import { useColoresApp } from '../musica/colores'
 import { PaginaDeck } from '../deck/PaginaDeck'
 import { PaginaIA } from '../ia/PaginaIA'
+import { PaginaJuego } from '../juego/PaginaJuego'
+import { PaginaPantalla } from '../pantalla/PaginaPantalla'
 import { usePanel } from '../estado/panel'
 import { Inicio, Musica, Rendimiento } from '../paginas/Paginas'
 import { platform } from '../platform'
@@ -38,7 +40,9 @@ const PAGINAS = [
   { id: 'deck', titulo: 'Deck', contenido: <PaginaDeck /> },
   { id: 'avisos', titulo: 'Avisos', contenido: <PaginaAvisos /> },
   { id: 'ia', titulo: 'IA', contenido: <PaginaIA /> },
+  { id: 'juego', titulo: 'Juego', contenido: <PaginaJuego /> },
   { id: 'rendimiento', titulo: 'Rendimiento', contenido: <Rendimiento /> },
+  { id: 'pantalla', titulo: 'Pantalla', contenido: <PaginaPantalla /> },
 ]
 
 export function App() {

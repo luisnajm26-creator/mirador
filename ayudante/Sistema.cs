@@ -163,6 +163,75 @@ public static class Sistema
         return r == 0 ? null : $"Windows no dejó cambiar «No molestar» (0x{r:X8})";
     }
 
+    // ---------- monitor virtual (la tablet como segunda pantalla) ----------
+
+    // El monitor de Virtual Display Driver solo se conecta al escritorio mientras la tablet lo ve:
+    // desconectado, Windows no le dibuja nada (no gasta gráfica) y las ventanas no se pierden ahí.
+    // Es lo mismo que «Desconectar esta pantalla» de Configuración, y no pide administrador.
+    // (Su tubería acepta SETDISPLAYCOUNT 0, pero el controlador vuelve a crear uno.)
+
+    /// <summary>Conecta o desconecta el monitor virtual. Devuelve null si salió bien o el motivo.</summary>
+    public static string? MonitorVirtual(bool conectar)
+    {
+        string? nombre = null;
+        var otros = new List<string>();
+        for (int i = 0; ; i++)
+        {
+            var dd = new DISPLAY_DEVICE { cb = Marshal.SizeOf<DISPLAY_DEVICE>() };
+            if (!EnumDisplayDevices(null, i, ref dd, 0)) break;
+            if (dd.DeviceString.Contains("Virtual Display")) nombre = dd.DeviceName;
+            else if ((dd.StateFlags & ATTACHED_TO_DESKTOP) != 0) otros.Add(dd.DeviceName);
+        }
+        if (nombre == null) return "No está instalado el monitor virtual (Virtual Display Driver)";
+
+        var modo = new DEVMODE { dmSize = (short)Marshal.SizeOf<DEVMODE>(), dmFields = DM_POSITION | DM_PELSWIDTH | DM_PELSHEIGHT };
+        if (conectar)
+        {
+            // desconectado, Windows olvida su tamaño: el más grande que ofrece (2200×1440, el de la tablet,
+            // si está en vdd_settings.xml), a la derecha de los otros monitores
+            var m = new DEVMODE { dmSize = modo.dmSize };
+            for (int i = 0; EnumDisplaySettings(nombre, i, ref m); i++)
+                if ((long)m.dmPelsWidth * m.dmPelsHeight > (long)modo.dmPelsWidth * modo.dmPelsHeight)
+                    (modo.dmPelsWidth, modo.dmPelsHeight) = (m.dmPelsWidth, m.dmPelsHeight);
+            foreach (var otro in otros)
+                if (EnumDisplaySettings(otro, ENUM_CURRENT_SETTINGS, ref m))
+                    modo.dmPositionX = Math.Max(modo.dmPositionX, m.dmPositionX + m.dmPelsWidth);
+        }
+        // con tamaño 0 se desconecta; NORESET + el segundo llamado lo aplican de una vez
+        int r = ChangeDisplaySettingsEx(nombre, ref modo, IntPtr.Zero, CDS_UPDATEREGISTRY | CDS_NORESET, IntPtr.Zero);
+        if (r == 0) r = ChangeDisplaySettingsEx(null, IntPtr.Zero, IntPtr.Zero, 0, IntPtr.Zero);
+        return r == 0 ? null : $"Windows no dejó {(conectar ? "conectar" : "desconectar")} el monitor virtual ({r})";
+    }
+
+    const int DM_POSITION = 0x20, DM_PELSWIDTH = 0x80000, DM_PELSHEIGHT = 0x100000;
+    const int CDS_UPDATEREGISTRY = 0x1, CDS_NORESET = 0x10000000, ATTACHED_TO_DESKTOP = 0x1, ENUM_CURRENT_SETTINGS = -1;
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct DISPLAY_DEVICE
+    {
+        public int cb;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string DeviceName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceString;
+        public int StateFlags;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceID;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 128)] public string DeviceKey;
+    }
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    struct DEVMODE
+    {
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmDeviceName;
+        public short dmSpecVersion, dmDriverVersion, dmSize, dmDriverExtra;
+        public int dmFields, dmPositionX, dmPositionY, dmDisplayOrientation, dmDisplayFixedOutput;
+        public short dmColor, dmDuplex, dmYResolution, dmTTOption, dmCollate;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)] public string dmFormName;
+        public short dmLogPixels;
+        public int dmBitsPerPel, dmPelsWidth, dmPelsHeight, dmDisplayFlags, dmDisplayFrequency,
+            dmICMMethod, dmICMIntent, dmMediaType, dmDitherType, dmReserved1, dmReserved2, dmPanningWidth, dmPanningHeight;
+    }
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplayDevices(string? dispositivo, int i, ref DISPLAY_DEVICE dd, int banderas);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern bool EnumDisplaySettings(string dispositivo, int i, ref DEVMODE modo);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettingsEx(string dispositivo, ref DEVMODE modo, IntPtr ventana, int banderas, IntPtr extra);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] static extern int ChangeDisplaySettingsEx(string? dispositivo, IntPtr modo, IntPtr ventana, int banderas, IntPtr extra);
+
     [DllImport("ntdll.dll")] static extern unsafe int NtQueryWnfStateData(ref ulong nombre, IntPtr tipo, IntPtr alcance, out uint cambio, void* datos, ref uint largo);
     [DllImport("ntdll.dll")] static extern unsafe int NtUpdateWnfStateData(ref ulong nombre, void* datos, uint largo, IntPtr tipo, IntPtr alcance, uint sello, uint revisar);
 }

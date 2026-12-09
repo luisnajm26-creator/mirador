@@ -3,6 +3,7 @@
 //   Manda:   musica, portada, espectro, audio, notificaciones, iconoApp, y las respuestas: hecho, icono
 //   Recibe:  { "tipo": "control", "accion": "reproducir-pausa" | "siguiente" | "anterior" | "buscar", "posicion": s }
 //            { "tipo": "espectro", "activo": true | false }
+//            { "tipo": "sonido", "activo": true | false, "fuente": "musica" | "todo" }  (manda sonido: el audio en PCM, Transmision.cs)
 //            { "tipo": "teclas", "id": "...", "teclas": ["ctrl", "shift", "m"] }      → hecho
 //            { "tipo": "volumen", "id": "...", "accion": "subir" | "bajar" | "silenciar" } → hecho
 //            { "tipo": "microfono", "id": "..." }                                    → hecho
@@ -23,6 +24,7 @@ using Mirador.Ayudante;
 var salida = new Salida();
 var musica = new Musica(salida);
 var audio = new Audio(salida, () => musica.Sonando, () => musica.AppId);
+var transmision = new Transmision(salida, () => musica.AppId);
 var volumen = new Volumen(salida);
 var notificaciones = new Notificaciones(salida);
 await musica.IniciarAsync();
@@ -48,6 +50,10 @@ while ((linea = Console.In.ReadLine()) != null)
                 break;
             case "espectro":
                 audio.Activar(raiz.GetProperty("activo").GetBoolean());
+                break;
+            case "sonido":
+                transmision.Activar(raiz.GetProperty("activo").GetBoolean(),
+                    raiz.TryGetProperty("fuente", out var f) && f.GetString() == "musica");
                 break;
             case "teclas":
                 Hecho(Teclas.Apretar(raiz.GetProperty("teclas").EnumerateArray().Select(t => t.GetString() ?? "").ToList()));
@@ -93,6 +99,9 @@ while ((linea = Console.In.ReadLine()) != null)
                 break;
             case "noMolestar":
                 Hecho(Sistema.PonerNoMolestar(raiz.GetProperty("activo").GetBoolean()));
+                break;
+            case "monitorVirtual":
+                Hecho(Sistema.MonitorVirtual(raiz.GetProperty("activo").GetBoolean()));
                 break;
             case "ping":
                 juegos.Ping(raiz.GetProperty("activo").GetBoolean());

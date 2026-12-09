@@ -396,6 +396,30 @@ kbd {
   color: var(--rojo);
 }
 
+/* ---------- OBS (SeccionObs) ---------- */
+
+.seccion-obs {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 10px;
+  padding-top: 18px;
+  border-top: 1px solid var(--pista);
+}
+.obs-estado {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--ambar) 14%, transparent);
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--tinta-2);
+}
+.obs-estado.bien {
+  background: color-mix(in srgb, var(--verde) 14%, transparent);
+  color: var(--verde);
+}
+
 /* ---------- modo (EditorModo) ---------- */
 
 .modo-lista {

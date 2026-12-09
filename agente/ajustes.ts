@@ -8,8 +8,8 @@
  *   se puede leer) y si la repetición se enciende sola al jugar.
  */
 import crypto from 'node:crypto'
-import fs from 'node:fs'
 import path from 'node:path'
+import { guardarJson, leerJson } from './archivo.js'
 
 interface Ajustes {
   equipoId: string
@@ -22,27 +22,21 @@ interface Ajustes {
 export function iniciarAjustes(carpeta: string) {
   const archivo = path.join(carpeta, 'ajustes.json')
   let ajustes: Ajustes = { equipoId: '', silenciadas: [] }
-  try {
-    const leido = JSON.parse(fs.readFileSync(archivo, 'utf8')) as Partial<Ajustes>
-    if (Array.isArray(leido.silenciadas)) ajustes.silenciadas = leido.silenciadas.filter(s => s && typeof s.app === 'string')
-    if (typeof leido.equipoId === 'string') ajustes.equipoId = leido.equipoId
-    if (leido.inicioConfigurado === true) ajustes.inicioConfigurado = true
-    if (leido.letras === false) ajustes.letras = false
-    const o = leido.obs
-    if (o && typeof o === 'object')
-      ajustes.obs = {
-        activo: o.activo === true,
-        puerto: Number.isInteger(o.puerto) && o.puerto > 0 && o.puerto < 65536 ? o.puerto : 4455,
-        contrasenaCifrada: typeof o.contrasenaCifrada === 'string' ? o.contrasenaCifrada : null,
-        automatica: o.automatica !== false,
-      }
-  } catch {
-    // primera vez
-  }
-  const guardar = () => {
-    fs.mkdirSync(carpeta, { recursive: true })
-    fs.writeFileSync(archivo, JSON.stringify(ajustes, null, 2))
-  }
+  // primera vez: {}
+  const leido = leerJson(archivo, d => (d && typeof d === 'object' && !Array.isArray(d) ? (d as Partial<Ajustes>) : null)) ?? {}
+  if (Array.isArray(leido.silenciadas)) ajustes.silenciadas = leido.silenciadas.filter(s => s && typeof s.app === 'string')
+  if (typeof leido.equipoId === 'string') ajustes.equipoId = leido.equipoId
+  if (leido.inicioConfigurado === true) ajustes.inicioConfigurado = true
+  if (leido.letras === false) ajustes.letras = false
+  const o = leido.obs
+  if (o && typeof o === 'object')
+    ajustes.obs = {
+      activo: o.activo === true,
+      puerto: Number.isInteger(o.puerto) && o.puerto > 0 && o.puerto < 65536 ? o.puerto : 4455,
+      contrasenaCifrada: typeof o.contrasenaCifrada === 'string' ? o.contrasenaCifrada : null,
+      automatica: o.automatica !== false,
+    }
+  const guardar = () => guardarJson(archivo, ajustes)
   if (!ajustes.equipoId) {
     ajustes.equipoId = crypto.randomUUID()
     guardar()

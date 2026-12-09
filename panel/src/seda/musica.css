@@ -237,6 +237,7 @@
   margin-top: 8px;
 }
 .control {
+  flex-shrink: 0;
   display: grid;
   place-items: center;
   width: 52px;
@@ -261,6 +262,69 @@
 .control:disabled {
   opacity: 0.35;
   cursor: default;
+}
+.control-sonido {
+  position: relative;
+  margin-left: 6px;
+}
+/* encendido: una capa con el color de la música que aparece con opacidad (nada de animar colores) */
+.control-sonido::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: color-mix(in srgb, var(--musica) 28%, transparent);
+  opacity: 0;
+  transition: opacity 300ms ease;
+}
+.control-sonido.activo::before {
+  opacity: 1;
+}
+.control-sonido svg {
+  position: relative;
+}
+.control-sonido.activo {
+  color: var(--musica);
+}
+/* solo la música / todo: dos mitades iguales y una marca que se desliza (solo transform) */
+.fuente-sonido {
+  position: relative;
+  align-self: flex-start;
+  margin-top: 12px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 4px;
+  border-radius: 999px;
+  background: var(--pista);
+}
+.fuente-sonido button {
+  position: relative;
+  padding: 8px 14px;
+  border: 0;
+  background: none;
+  color: var(--tinta);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  opacity: 0.55;
+  cursor: pointer;
+  transition: opacity 300ms ease;
+}
+.fuente-sonido button[aria-checked='true'] {
+  opacity: 1;
+}
+.fuente-marca {
+  position: absolute;
+  top: 4px;
+  bottom: 4px;
+  left: 4px;
+  width: calc(50% - 4px);
+  border-radius: 999px;
+  background: color-mix(in srgb, var(--musica) 28%, transparent);
+  transition: transform 400ms var(--curva);
+}
+.fuente-sonido.en-todo .fuente-marca {
+  transform: translateX(100%);
 }
 .control-principal {
   position: relative;

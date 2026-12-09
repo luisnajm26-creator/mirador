@@ -12,6 +12,7 @@
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
 import net from 'node:net'
+import path from 'node:path'
 import { promisify } from 'node:util'
 import type { Sensores } from '../shared/protocolo.js'
 
@@ -72,6 +73,22 @@ export function iniciarSensores(exe: string, script: string, alCambiar: () => vo
   }
   const vigilante = setInterval(revisarEstado, 2000)
 
+  /**
+   * ¿La copia que corre la tarea (en Program Files, ver tarea-sensores.ps1) es distinta del programa
+   * de ahora? Copy-Item conserva la fecha del archivo: si el .dll cambió, la copia es vieja. Una
+   * tarea de antes de la copia (corre el .exe de la carpeta de Mirador) también cuenta como vieja.
+   */
+  function copiaVieja() {
+    if (!tareaActiva) return false
+    try {
+      const actual = fs.statSync(path.join(path.dirname(exe), 'MiradorSensores.dll'))
+      const copia = fs.statSync(path.join(process.env.ProgramFiles ?? 'C:\\Program Files', 'Mirador', 'sensores', 'MiradorSensores.dll'))
+      return actual.size !== copia.size || actual.mtimeMs !== copia.mtimeMs
+    } catch {
+      return fs.existsSync(exe)
+    }
+  }
+
   async function existeTarea() {
     try {
       await ejecutar('schtasks', ['/query', '/tn', TAREA], { windowsHide: true })
@@ -119,6 +136,7 @@ export function iniciarSensores(exe: string, script: string, alCambiar: () => vo
     actuales: (): Sensores | null => (ultima && Date.now() - ultima.t <= VIGENCIA_MS ? ultima.datos : null),
     estado,
     tareaActiva: () => tareaActiva,
+    copiaVieja,
     /** Crea la tarea programada (pide permiso de administrador). Devuelve false si se canceló. */
     async activar() {
       try {

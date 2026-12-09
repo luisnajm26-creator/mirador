@@ -1,0 +1,101 @@
+/* ---------- página Pantalla (prueba): la pantalla de la PC en vivo ---------- */
+
+.pantalla {
+  grid-template-columns: 1fr;
+  grid-template-rows: 1fr;
+  grid-template-areas: 'pantalla';
+}
+.t-pantalla {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.pantalla-marco {
+  position: relative;
+  flex: 1;
+  min-height: 0;
+  display: grid;
+  place-items: center;
+  border-radius: 18px;
+  background: #000;
+  overflow: hidden;
+}
+/* el lienzo mide lo que mide la pantalla de la PC; aquí se ajusta sin deformarse */
+.pantalla-lienzo {
+  max-width: 100%;
+  max-height: 100%;
+  opacity: 0;
+  transition: opacity 400ms ease;
+}
+.pantalla-marco.activo .pantalla-lienzo {
+  opacity: 1;
+}
+.pantalla-ver {
+  position: absolute;
+  padding: 16px 28px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--acento);
+  color: #fff;
+  font-family: var(--letra);
+  font-size: 17px;
+  font-weight: 850;
+  cursor: pointer;
+  transition:
+    opacity 300ms ease,
+    transform 260ms var(--curva);
+}
+.pantalla-ver:active {
+  transform: scale(0.96);
+}
+.pantalla-ver:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.pantalla-marco.activo .pantalla-ver {
+  opacity: 0;
+  pointer-events: none;
+}
+.pantalla-botones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+/* encima de todo (también de la píldora de arriba), en negro; el lienzo a 1:1 con la tablet */
+.pantalla-completa {
+  position: fixed;
+  inset: 0;
+  z-index: 100;
+  display: grid;
+  place-items: center;
+  background: #000;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 300ms ease;
+}
+.pantalla-completa.visible {
+  opacity: 1;
+  pointer-events: auto;
+}
+.pantalla-completa .pantalla-lienzo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 1;
+}
+.pantalla-dejar {
+  padding: 10px 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pista);
+  color: var(--tinta);
+  font-family: var(--letra);
+  font-size: 14px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: opacity 300ms ease;
+}
+.pantalla-dejar:disabled {
+  opacity: 0;
+  pointer-events: none;
+}

@@ -6,17 +6,20 @@
  * se quedan en pantalla. En el navegador de desarrollo, si a los 2,5 s no apareció el agente,
  * se usan datos inventados; en cuanto el agente aparece, se pasa a los reales.
  */
-import { ESPECTRO, leerMensaje, PROTOCOLO, type AccionMusica, type AccionNotificacion, type DeAgente, type DePanel, type Sistema } from '../../../shared/protocolo'
+import { CIERRE, ESPECTRO, leerMensaje, PANTALLA, PROTOCOLO, SONIDO, type AccionMusica, type AccionNotificacion, type AccionObs, type DeAgente, type DePanel, type FuenteSonido, type Sistema } from '../../../shared/protocolo'
 import { recibirIconoApp, recibirNotificaciones } from '../estado/avisos'
 import { recibirAvisoIA, recibirSesionesIA, recibirUsoIA } from '../estado/ia'
+import { cuadrosDelSistema, recibirJuego, recibirObs } from '../estado/juego'
 import { historial, vaciarHistorial } from '../estado/historial'
 import { recibirEspectro, recibirLetra, recibirMusica, recibirPortada, useMusica } from '../estado/musica'
 import { usePanel } from '../estado/panel'
 import { forzarSimulador, type Platform } from '../platform'
 import { marcarResultado, useDeck } from '../estado/deck'
-import { crearSimulador, equipoDePrueba, simularBoton, simularControl, simularNotificacion } from './simulador'
+import { crearSimulador, equipoDePrueba, simularBoton, simularControl, simularNotificacion, simularObs } from './simulador'
 import { BINARIO, crearSesion, TEXTO, type Sesion } from './cifrado'
 import { firmar, guardarVinculo, leerVinculo } from './vinculo'
+import { cambiarSonido, elegirFuente, recibirSonido, useSonido } from '../musica/transmision'
+import { cambiarPantalla, recibirCuadro, recibirRetraso, usePantalla } from '../pantalla/video'
 
 let iniciada = false
 /** Pide conectarse ya (por ejemplo, recién vinculada por Wi-Fi); lo pone `iniciarConexion`. */
@@ -24,6 +27,8 @@ let alReconectar: (() => void) | null = null
 export const reconectarAhora = () => alReconectar?.()
 /** Manda un mensaje al agente si hay conexión (lo pone `conectar`). */
 let enviarAlAgente: ((m: DePanel) => void) | null = null
+/** Por USB, la PC no reconoció la firma (perdió el vínculo, o es otra PC): se pide uno nuevo. */
+let vinculoRechazadoUsb = false
 
 /**
  * Un botón de la música. La pantalla responde al instante (sin esperar a la PC): luego llega
@@ -54,6 +59,42 @@ export function tocarBoton(id: string) {
   }, 8000)
 }
 
+/** El botón del sonido de la PC (página Música): prende el sonido aquí y se lo pide a la PC. */
+export function alternarSonido() {
+  const { activo, fuente } = useSonido.getState()
+  cambiarSonido(!activo)
+  enviarAlAgente?.({ tipo: 'sonido', activo: !activo, fuente })
+}
+
+/** Ver (o dejar de ver) la pantalla de la PC aquí. */
+export function verPantalla(activo: boolean) {
+  cambiarPantalla(activo)
+  enviarAlAgente?.({ tipo: 'pantalla', activo })
+}
+
+/** Ya se dibujó el cuadro que salió del agente en `t`: el agente calcula el retraso. */
+export function ecoPantalla(t: number) {
+  enviarAlAgente?.({ tipo: 'pantallaEco', t })
+}
+
+/** Solo la música o todo el audio de la PC; si ya está sonando, la PC cambia de captura al momento. */
+export function cambiarFuenteSonido(fuente: FuenteSonido) {
+  elegirFuente(fuente)
+  if (useSonido.getState().activo) enviarAlAgente?.({ tipo: 'sonido', activo: true, fuente })
+}
+
+/** Un botón de OBS de la página Juego: la respuesta llega como la de un botón con id «obs:<acción>». */
+export function accionObs(accion: AccionObs) {
+  const id = `obs:${accion}`
+  marcarResultado(id, 'enviando')
+  if (usePanel.getState().conexion === 'simulador') return void simularObs(accion)
+  if (!enviarAlAgente) return marcarResultado(id, 'error', 'Sin conexión con la PC')
+  enviarAlAgente({ tipo: 'obs', accion })
+  setTimeout(() => {
+    if (useDeck.getState().resultados[id]?.estado === 'enviando') marcarResultado(id, 'error', 'La PC no respondió')
+  }, 8000)
+}
+
 /** Descartar notificaciones o silenciar apps. */
 export function accionNotificacion(a: AccionNotificacion) {
   if (usePanel.getState().conexion === 'simulador') return simularNotificacion(a)
@@ -79,6 +120,7 @@ function guardarSistema(s: Sistema) {
   const cpuTemp = s.sensores?.cpu.temperatura
   if (cpuTemp != null) historial.cpuTemperatura.agregar(cpuTemp)
   usePanel.setState({ sistema: s })
+  cuadrosDelSistema(s)
 }
 
 export function iniciarConexion(platform: Platform) {
@@ -105,6 +147,8 @@ export function iniciarConexion(platform: Platform) {
       alAvisoIA: recibirAvisoIA,
       alLetra: recibirLetra,
       alModo: (activo, noMolestar) => useDeck.setState({ modo: { activo, noMolestar } }),
+      alJuego: recibirJuego,
+      alObs: recibirObs,
     })
   }
 
@@ -156,7 +200,7 @@ export function iniciarConexion(platform: Platform) {
       siguiente()
       return
     }
-    // Por Wi-Fi, después de firmar el reto todo va cifrado (ver cifrado.ts). Las colas mantienen
+    // Por USB y Wi-Fi, después de firmar el reto todo va cifrado (ver cifrado.ts). Las colas mantienen
     // el orden: cifrar y descifrar con WebCrypto es asíncrono y los mensajes no deben cruzarse.
     let sesion: Promise<Sesion> | null = null
     let salida = Promise.resolve()
@@ -183,16 +227,19 @@ export function iniciarConexion(platform: Platform) {
       rondasFallidas = 0
       ronda = []
       enviarAlAgente = enviar
-      // por Wi-Fi el saludo va después de entrar (antes de la firma la PC no escucha nada más)
-      if (via !== 'wifi') saludar()
+      // la tablet saluda después de entrar (antes de la firma la PC no escucha nada más)
+      if (via === 'navegador') saludar()
     }
 
     const recibirBinario = (cuadro: Uint8Array) => {
-      if (cuadro[0] === ESPECTRO && usePanel.getState().conexion === 'conectada') recibirEspectro(cuadro)
+      if (usePanel.getState().conexion !== 'conectada') return
+      if (cuadro[0] === ESPECTRO) recibirEspectro(cuadro)
+      else if (cuadro[0] === SONIDO) recibirSonido(cuadro)
+      else if (cuadro[0] === PANTALLA) recibirCuadro(cuadro)
     }
     ws.onmessage = e => {
       if (sesion) {
-        // ya dentro por Wi-Fi: todo llega cifrado (y en binario)
+        // ya dentro: todo llega cifrado (y en binario)
         if (!(e.data instanceof ArrayBuffer)) return
         const paquete = e.data
         const s = sesion
@@ -207,10 +254,14 @@ export function iniciarConexion(platform: Platform) {
         })
         return
       }
-      if (e.data instanceof ArrayBuffer) return recibirBinario(new Uint8Array(e.data))
+      if (via === 'navegador' && e.data instanceof ArrayBuffer) return recibirBinario(new Uint8Array(e.data))
       if (typeof e.data !== 'string') return
       const m = leerMensaje<DeAgente>(e.data)
-      if (m) procesar(m)
+      if (!m) return
+      // La tablet, antes de entrar, solo escucha el reto (y por el cable, el vínculo nuevo). Sin esto,
+      // cualquier aparato de la red que se hiciera pasar por la PC podía mandar un «vinculo» falso.
+      if (via !== 'navegador' && m.tipo !== 'reto' && !(m.tipo === 'vinculo' && via === 'usb')) return
+      procesar(m)
     }
 
     function procesar(m: DeAgente) {
@@ -223,14 +274,26 @@ export function iniciarConexion(platform: Platform) {
             vaciarHistorial()
           }
           usePanel.setState({ conexion: 'conectada', equipo: m.equipo, via })
-          if (via === 'wifi') saludar()
-          // por el cable, la tablet pide (o renueva) su vínculo para cuando no haya cable
-          if (via === 'usb' && platform.tipo === 'android') enviar({ tipo: 'vincular', id: leerVinculo()?.id, dispositivo: platform.nombre })
+          if (via !== 'navegador') saludar()
+          // la PC olvida quién pidió el sonido al cortarse la conexión: se le vuelve a pedir
+          if (useSonido.getState().activo) enviar({ tipo: 'sonido', activo: true, fuente: useSonido.getState().fuente })
+          if (usePantalla.getState().activo) {
+            cambiarPantalla(true) // decodificador nuevo: la PC empieza desde un cuadro clave
+            enviar({ tipo: 'pantalla', activo: true })
+          }
+          // por el cable, la tablet renueva su vínculo (las IPs de la PC pueden haber cambiado)
+          if (via === 'usb') enviar({ tipo: 'vincular', dispositivo: platform.nombre })
           break
         case 'reto': {
-          // por Wi-Fi: hay que firmar el reto para entrar; desde ahí, todo cifrado con la llave
-          // que sale del vínculo y de este reto
+          // hay que firmar el reto para entrar; desde ahí, todo cifrado con las llaves que salen
+          // del vínculo y de este reto. Por el cable y sin vínculo que sirva, se pide uno: la PC
+          // pregunta en pantalla y, si lo aceptan, lo manda y cierra para entrar ya con él
+          if (sesion) break
           const v = leerVinculo()
+          if (via === 'usb' && (!v || vinculoRechazadoUsb)) {
+            enviar({ tipo: 'vincular', dispositivo: platform.nombre })
+            break
+          }
           if (!v) break
           void firmar(v, m.reto).then(firma => {
             enviar({ tipo: 'respuesta', id: v.id, firma })
@@ -239,6 +302,8 @@ export function iniciarConexion(platform: Platform) {
           break
         }
         case 'vinculo':
+          // solo por el cable (lo filtra onmessage): por la red nadie puede cambiar el vínculo
+          vinculoRechazadoUsb = false
           guardarVinculo(m.vinculo)
           usePanel.setState({ vinculo: m.vinculo.direcciones })
           break
@@ -262,6 +327,12 @@ export function iniciarConexion(platform: Platform) {
           break
         case 'deck':
           useDeck.setState({ deck: m.deck })
+          break
+        case 'juego':
+          recibirJuego(m.juego)
+          break
+        case 'obs':
+          recibirObs(m.obs)
           break
         case 'modo':
           useDeck.setState({ modo: { activo: m.activo, noMolestar: m.noMolestar } })
@@ -287,11 +358,15 @@ export function iniciarConexion(platform: Platform) {
         case 'usoIA':
           recibirUsoIA(m.uso)
           break
+        case 'pantallaRetraso':
+          recibirRetraso(m.ms)
+          break
       }
     }
 
-    ws.onclose = () => {
+    ws.onclose = e => {
       clearTimeout(plazo)
+      if (via === 'usb' && e.code === CIERRE.firmaIncorrecta) vinculoRechazadoUsb = true
       if (enviarAlAgente === enviar) enviarAlAgente = null
       if (usePanel.getState().conexion === 'conectada') usePanel.setState({ conexion: 'buscando', latencia: null })
       siguiente()

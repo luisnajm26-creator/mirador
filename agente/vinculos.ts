@@ -3,12 +3,12 @@
  * por el cable USB. Se guardan en la carpeta de datos del agente (vinculos.json), nunca en el repo.
  */
 import crypto from 'node:crypto'
-import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { FIRMA_PREFIJO } from '../shared/protocolo.js'
+import { guardarJson, leerJson } from './archivo.js'
 
-interface Guardado {
+export interface Vinculo {
   id: string
   /** nombre de la tablet («BTK-W09») */
   nombre: string
@@ -27,19 +27,14 @@ export function direccionesLocales() {
 
 export function iniciarVinculos(carpeta: string) {
   const archivo = path.join(carpeta, 'vinculos.json')
-  let vinculos: Guardado[] = []
-  try {
-    vinculos = JSON.parse(fs.readFileSync(archivo, 'utf8'))
-  } catch {
-    // primera vez, o archivo roto: sin vínculos
-  }
-  const guardar = () => {
-    fs.mkdirSync(carpeta, { recursive: true })
-    fs.writeFileSync(archivo, JSON.stringify(vinculos, null, 2))
-  }
+  // primera vez: sin vínculos
+  let vinculos: Vinculo[] =
+    leerJson(archivo, d => (Array.isArray(d) ? (d as Vinculo[]).filter(v => v && typeof v.id === 'string' && typeof v.llave === 'string') : null)) ?? []
+  const guardar = () => guardarJson(archivo, vinculos)
 
   return {
     lista: () => vinculos.map(v => v.nombre),
+    existe: (id: string) => vinculos.some(v => v.id === id),
     /** Por USB: si la tablet ya tiene vínculo, el mismo (con su nombre al día); si no, uno nuevo. */
     obtener(id: string | undefined, nombre: string) {
       let v = id ? vinculos.find(x => x.id === id) : undefined
@@ -52,7 +47,7 @@ export function iniciarVinculos(carpeta: string) {
     },
     /** Vínculo nuevo con una llave ya acordada (el emparejamiento por código). */
     crear(nombre: string, llave: string) {
-      const v: Guardado = { id: crypto.randomUUID(), nombre: nombre.slice(0, 60), llave, creado: new Date().toISOString() }
+      const v: Vinculo = { id: crypto.randomUUID(), nombre: nombre.slice(0, 60), llave, creado: new Date().toISOString() }
       vinculos.push(v)
       guardar()
       return v

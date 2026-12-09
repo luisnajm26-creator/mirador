@@ -4,18 +4,15 @@
  * recibe el estado (con el ping). El total de cada día por juego se guarda en <datos>/juegos.json
  * (30 días).
  */
-import fs from 'node:fs'
 import path from 'node:path'
 import type { EstadoJuego } from '../shared/protocolo.js'
+import { guardarJson, leerJson } from './archivo.js'
+import { fechaLocal } from './uso.js'
 import type { JuegoDetectado } from './ayudante.js'
 
 const DIAS_GUARDADOS = 30
 
-/** «2026-12-01» en la hora de esta PC. */
-function hoy() {
-  const d = new Date()
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
-}
+const hoy = () => fechaLocal(Date.now())
 
 export function iniciarJuegos(
   carpeta: string,
@@ -28,20 +25,18 @@ export function iniciarJuegos(
   },
 ) {
   const archivo = path.join(carpeta, 'juegos.json')
-  let dias: Record<string, Record<string, number>> = {}
-  try {
-    const leido = JSON.parse(fs.readFileSync(archivo, 'utf8'))
-    if (leido && typeof leido.dias === 'object') dias = leido.dias
-  } catch {
-    // primera vez
-  }
+  // primera vez: sin días
+  let dias: Record<string, Record<string, number>> =
+    leerJson(archivo, d => {
+      const leido = d as { dias?: unknown } | null
+      return leido && leido.dias && typeof leido.dias === 'object' ? (leido.dias as Record<string, Record<string, number>>) : null
+    }) ?? {}
   let sinGuardar = 0
   const guardar = () => {
     const corte = Object.keys(dias).sort().slice(0, -DIAS_GUARDADOS)
     for (const d of corte) delete dias[d]
     try {
-      fs.mkdirSync(carpeta, { recursive: true })
-      fs.writeFileSync(archivo, JSON.stringify({ dias }, null, 2))
+      guardarJson(archivo, { dias })
     } catch {}
     sinGuardar = 0
   }

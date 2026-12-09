@@ -51,9 +51,12 @@ export function prepararEditor(opciones: {
     opciones.alGuardar()
     return true
   })
-  manejar('deck:probar', async (_e, boton: BotonDeck) => {
+  manejar('deck:probar', async (_e, boton: unknown) => {
+    // la misma revisión que al guardar: se prueba exactamente lo que se guardaría
+    const limpio = normalizarDeck({ paginas: [{ botones: [boton] }] })?.paginas[0].botones[0]
+    if (!limpio) return { ok: false, error: 'Botón inválido' }
     try {
-      await opciones.probar(boton)
+      await opciones.probar(limpio)
       return { ok: true }
     } catch (error) {
       return { ok: false, error: error instanceof Error ? error.message : String(error) }

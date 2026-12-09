@@ -11,6 +11,7 @@
  */
 import { execFile } from 'node:child_process'
 import type { AccionDeck, ModoDeck } from '../shared/protocolo.js'
+import { procesoValido } from './deck.js'
 import { ejecutar } from './acciones.js'
 import type { iniciarAyudante } from './ayudante.js'
 
@@ -61,9 +62,6 @@ export async function appsAbiertas(): Promise<{ proceso: string; nombre: string 
     return []
   }
 }
-
-/** Un nombre de proceso razonable («Discord», «Teams», «steam»): sin rutas ni comodines. */
-const procesoValido = (p: string) => /^[\w .()+-]{1,80}$/.test(p)
 
 export function iniciarModos(opciones: { ayudante: Ayudante; alCambiar: (activo: string | null, noMolestar: boolean) => void }) {
   const { ayudante } = opciones

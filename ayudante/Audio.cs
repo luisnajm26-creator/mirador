@@ -120,7 +120,8 @@ public sealed class Audio(Salida salida, Func<bool> hayMusica, Func<string?> app
         if (cuadros > 0) ultimoDato = Stopwatch.GetTimestamp();
     }
 
-    static bool Vive(int pid)
+    /// <summary>Si el proceso sigue abierto (también lo usa Transmision.cs).</summary>
+    internal static bool Vive(int pid)
     {
         try
         {

@@ -14,14 +14,9 @@ release/
 # Letras copiadas al instalar (scripts/copiar-letras.mjs)
 panel/public/fonts/
 
-# C# (pruebas y, después, ayudante/ y sensores/)
+# C# (ayudante/ y sensores/)
 bin/
 obj/
-
-# Pruebas de la fase 0: lo generado y lo medido
-pruebas/fase0/tablet/android/
-pruebas/fase0/tablet/resultados.jsonl
-pruebas/fase0/claude-hook/eventos.jsonl
 
 # Configuración local y secretos
 .env

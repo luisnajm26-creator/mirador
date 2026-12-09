@@ -1,17 +1,20 @@
 /**
  * Servidor del agente en el puerto 47200.
  * - WebSocket: los paneles se conectan aquí.
- *   · Por USB: `adb reverse` hace que el «localhost:47200» de la tablet sea el de la PC. Es de
- *     confianza (hace falta el cable y la depuración USB), y por ahí la tablet pide su vínculo.
+ *   · Por USB: `adb reverse` hace que el «localhost:47200» de la tablet sea el puerto PUERTO_USB
+ *     de la PC. Cualquier app de la tablet puede abrir ese puerto, así que también ahí la tablet
+ *     firma un reto con la llave de su vínculo. Sin vínculo, pide uno y en la PC se pregunta.
  *   · Por Wi-Fi: desde la red local. Antes de ver nada, la tablet tiene que firmar un reto con la
  *     llave de su vínculo (ver vinculos.ts). Sin firma, no recibe datos ni puede mandar controles.
+ *   · El navegador de esta PC (Vite o el panel de abajo) entra sin firma: un programa de la PC ya
+ *     tiene los permisos de tu usuario.
  * - HTTP: sirve el panel compilado (dist/) solo a esta misma PC, para verlo en su navegador.
  *   Y recibe los eventos de las IAs (fase 7): POST /claude (hooks de Claude Code), /claude/linea
  *   (su línea de estado) y /ia/evento (otras IAs). También solo desde esta PC (ver recibirEvento).
  *
  *     Después de la firma, todo va cifrado con una llave propia de esa conexión (cifrado.ts).
  *
- * La tablet se vincula por USB o con un código (fase 6).
+ * La tablet se vincula por USB (aceptándolo en la PC) o con un código (fase 6).
  */
 import crypto from 'node:crypto'
 import fs from 'node:fs'
@@ -21,17 +24,21 @@ import { WebSocket, WebSocketServer } from 'ws'
 import { CSP } from '../shared/csp.js'
 import {
   ACCIONES_MUSICA,
+  CIERRE,
   leerMensaje,
   type AccionNotificacion,
   type AvisoIA,
   type EstadoNotificaciones,
   type EstadoJuego,
   type EstadoObs,
+  type FuenteSonido,
   ACCIONES_OBS,
   type AccionObs,
   type Letra,
   PROTOCOLO,
   PUERTO,
+  PUERTO_USB,
+  PANTALLA,
   type AccionMusica,
   type DeAgente,
   type DeckVisible,
@@ -45,24 +52,29 @@ import {
   type UsoIA,
 } from '../shared/protocolo.js'
 import { BINARIO, crearSesion, TEXTO } from './cifrado.js'
-import { direccionesLocales, type iniciarVinculos } from './vinculos.js'
+import { direccionesLocales, type iniciarVinculos, type Vinculo } from './vinculos.js'
 
 export interface Panel {
   dispositivo: string
   via: 'usb' | 'navegador' | 'wifi'
   /** ida y vuelta del último ping, en ms */
   latencia: number | null
+  /** si pidió ver la pantalla de la PC */
+  pantalla: boolean
+  /** se le saltaron cuadros (iba atrasado): hasta el próximo cuadro clave no se le manda nada */
+  esperaClave: boolean
+  /** si pidió el sonido de la PC, y de dónde */
+  sonido: FuenteSonido | null
 }
 
 /**
  * Quién puede conectarse. Una página cualquiera abierta en el navegador de la PC también podría
  * abrir ws://localhost:47200 (los WebSocket no tienen la protección CORS), así que se revisa
- * de dónde viene: la app de la tablet (Capacitor sirve desde http://localhost), Vite en
- * desarrollo y el propio panel servido por el agente.
+ * de dónde viene: la app de la tablet (Capacitor sirve desde http://localhost; por USB o Wi-Fi),
+ * y en esta PC Vite en desarrollo y el propio panel servido por el agente.
  */
 const ORIGEN_APP = 'http://localhost'
 const ORIGENES = new Set([
-  ORIGEN_APP,
   'http://localhost:5173',
   'http://127.0.0.1:5173',
   `http://localhost:${PUERTO}`,
@@ -89,7 +101,14 @@ function servirArchivo(carpeta: string, pedido: http.IncomingMessage, respuesta:
     respuesta.writeHead(403).end()
     return
   }
-  const ruta = decodeURIComponent(new URL(pedido.url ?? '/', 'http://x').pathname)
+  let ruta: string
+  try {
+    ruta = decodeURIComponent(new URL(pedido.url ?? '/', 'http://x').pathname)
+  } catch {
+    // «/%E0%A4%A» no se puede decodificar: sin esto, el error tumbaba el agente
+    respuesta.writeHead(400).end()
+    return
+  }
   const archivo = path.resolve(carpeta, '.' + (ruta === '/' ? '/index.html' : ruta))
   // nada fuera de dist/ (por ejemplo «/../package.json»)
   if (!archivo.startsWith(carpeta + path.sep) || !fs.existsSync(archivo) || !fs.statSync(archivo).isFile()) {
@@ -156,6 +175,18 @@ function recibirEvento(pedido: http.IncomingMessage, respuesta: http.ServerRespo
 const FALLOS_MAXIMOS = 10
 const BLOQUEO_MS = 10 * 60_000
 
+/**
+ * Por qué se rechazó una conexión de la tablet: sin esto no hay forma de saber por qué no entra.
+ * `quien` es «Wi-Fi <ip>» o «USB».
+ */
+const ultimosAvisos = new Map<string, string>()
+function avisar(quien: string, motivo: string) {
+  // la tablet reintenta cada pocos segundos: el mismo motivo seguido se escribe una sola vez
+  if (ultimosAvisos.get(quien) === motivo) return
+  ultimosAvisos.set(quien, motivo)
+  console.warn(`${new Date().toLocaleTimeString()} ${quien}: ${motivo}`)
+}
+
 export function iniciarServidor(opciones: {
   carpetaPanel: string
   version: string
@@ -175,7 +206,9 @@ export function iniciarServidor(opciones: {
   /** id fijo de esta PC (va en el vínculo) */
   equipoId: string
   /** una tablet sin vínculo manda su sobre con el código; null si el código no sirve */
-  alEmparejar: (sobre: Sobre) => Sobre | null
+  alEmparejar: (sobre: Sobre) => Sobre | null | 'sin-codigo'
+  /** por USB, una tablet pide un vínculo nuevo: ¿lo acepta la persona en la PC? */
+  confirmarVinculo: (dispositivo: string) => Promise<boolean>
   /** eventos de las IAs (ya revisado que vienen de esta PC) */
   alClaude: (d: Record<string, unknown>) => void
   alLineaClaude: (d: Record<string, unknown>) => void
@@ -214,14 +247,25 @@ export function iniciarServidor(opciones: {
     verifyClient: ({ origin, req }: { origin?: string; req: http.IncomingMessage }) => {
       const ip = req.socket.remoteAddress ?? ''
       const f = fallos.get(ip)
-      if (f && f.cuantos >= FALLOS_MAXIMOS && Date.now() < f.hasta) return false
+      if (f && f.cuantos >= FALLOS_MAXIMOS && Date.now() < f.hasta) {
+        avisar(`Wi-Fi ${ip}`, `bloqueada ${Math.ceil((f.hasta - Date.now()) / 60_000)} min más por ${f.cuantos} fallos`)
+        return false
+      }
       // desde la red, solo la app de la tablet (el navegador de otra PC no tiene nada que hacer aquí)
-      if (!esLocal(ip)) return origin === ORIGEN_APP
+      if (!esLocal(ip)) {
+        if (origin !== ORIGEN_APP) avisar(`Wi-Fi ${ip}`, `origen no permitido: ${origin}`)
+        return origin === ORIGEN_APP
+      }
       return !origin || ORIGENES.has(origin)
     },
   })
 
-  // por Wi-Fi, cada conexión tiene su llave (ver cifrado.ts); por USB y en la PC, sin cifrar
+  // USB: solo escucha en esta PC; lo que llega aquí viene del cable (adb reverse). El Origin se
+  // revisa igual: así una página abierta en el navegador de la PC no puede hacerse pasar por la tablet.
+  const servidorUsb = http.createServer((_, respuesta) => respuesta.writeHead(404).end())
+  const wssUsb = new WebSocketServer({ server: servidorUsb, maxPayload: 64 * 1024, verifyClient: ({ origin }: { origin?: string }) => origin === ORIGEN_APP })
+
+  // la tablet (USB o Wi-Fi) tiene su llave en cada conexión (ver cifrado.ts); el navegador de la PC, sin cifrar
   const sesiones = new Map<WebSocket, ReturnType<typeof crearSesion>>()
 
   /** Manda algo a un panel: cifrado si llegó por Wi-Fi. */
@@ -233,15 +277,25 @@ export function iniciarServidor(opciones: {
   }
   const enviar = (ws: WebSocket, m: DeAgente) => mandar(ws, TEXTO, JSON.stringify(m))
 
-  wss.on('connection', (ws, pedido) => {
+  const alConectar = (ws: WebSocket, pedido: http.IncomingMessage) => {
     const ip = pedido.socket.remoteAddress ?? ''
-    const local = esLocal(ip)
     const panel: Panel = {
       dispositivo: 'Panel',
-      via: !local ? 'wifi' : pedido.headers.origin === ORIGEN_APP ? 'usb' : 'navegador',
+      via: pedido.socket.localPort === PUERTO_USB ? 'usb' : esLocal(ip) ? 'navegador' : 'wifi',
       latencia: null,
+      sonido: null,
+      pantalla: false,
+      esperaClave: true,
     }
+    const quien = panel.via === 'usb' ? 'USB' : `Wi-Fi ${ip}`
     let aceptado = false
+    /** el vínculo con el que firmó (USB o Wi-Fi) */
+    let vinculoId: string | null = null
+    const darVinculo = (v: Vinculo) =>
+      enviar(ws, {
+        tipo: 'vinculo',
+        vinculo: { id: v.id, llave: v.llave, direcciones: direccionesLocales(), puerto: PUERTO, equipo: opciones.equipo.nombre, equipoId: opciones.equipoId },
+      })
 
     /** Desde aquí recibe datos y puede mandar controles. */
     const aceptar = () => {
@@ -264,13 +318,25 @@ export function iniciarServidor(opciones: {
       if (ia.uso) enviar(ws, { tipo: 'usoIA', uso: ia.uso })
     }
 
-    // por Wi-Fi: primero el reto; si en 5 s no llega una firma correcta, se cierra
+    // la tablet: primero el reto; si en 5 s no llega una firma correcta, se cierra
     const reto = crypto.randomBytes(32).toString('base64')
     let plazo: ReturnType<typeof setTimeout> | undefined
-    if (local) aceptar()
+    if (panel.via === 'navegador') aceptar()
     else {
       enviar(ws, { tipo: 'reto', reto })
-      plazo = setTimeout(() => ws.close(4001, 'sin firma'), 5000)
+      plazo = setTimeout(() => {
+        avisar(quien, 'no firmó el reto en 5 s')
+        ws.close(CIERRE.sinFirma, 'sin firma')
+      }, 5000)
+    }
+    /** Un intento fallido por Wi-Fi; por USB no se cuenta (la IP es la de esta PC: bloquearía también al navegador). */
+    const fallo = () => {
+      if (panel.via !== 'wifi') return ''
+      const f = fallos.get(ip) ?? { cuantos: 0, hasta: 0 }
+      f.cuantos++
+      f.hasta = Date.now() + BLOQUEO_MS
+      fallos.set(ip, f)
+      return `; fallo ${f.cuantos}`
     }
 
     // ping cada 3 s: mide la ida y vuelta, y si no contesta en 10 s se da por perdido
@@ -279,7 +345,10 @@ export function iniciarServidor(opciones: {
     let siguiente = 1
     const latido = setInterval(() => {
       if (!aceptado) return
-      if (Date.now() - ultimoPong > 10_000) return ws.terminate()
+      if (Date.now() - ultimoPong > 10_000) {
+        if (panel.via !== 'navegador') avisar(quien, 'no contestó el ping en 10 s')
+        return ws.terminate()
+      }
       const id = siguiente++
       pings.set(id, performance.now())
       enviar(ws, { tipo: 'ping', id })
@@ -289,7 +358,7 @@ export function iniciarServidor(opciones: {
       let texto: string
       const sesion = sesiones.get(ws)
       if (sesion) {
-        // ya entró por Wi-Fi: todo tiene que venir cifrado con su llave; lo demás se ignora
+        // la tablet ya entró: todo tiene que venir cifrado con su llave; lo demás se ignora
         if (!binario) return
         const claro = sesion.descifrar(Buffer.isBuffer(datos) ? datos : Buffer.from(datos as ArrayBuffer))
         if (!claro || claro.tipo !== TEXTO) return
@@ -304,35 +373,56 @@ export function iniciarServidor(opciones: {
       if (!aceptado) {
         // sin vínculo, por Wi-Fi: vincular con el código que muestra la PC. Un sobre que no abre
         // cuenta como fallo (para la IP y para el código, que a los 5 deja de valer)
-        if (m.tipo === 'emparejar' && !local) {
+        if (m.tipo === 'emparejar' && panel.via === 'wifi') {
           clearTimeout(plazo)
           const respuesta = m.sobre && typeof m.sobre === 'object' ? opciones.alEmparejar(m.sobre) : null
+          if (respuesta === 'sin-codigo') {
+            // la PC no está mostrando un código: no es un intento de adivinarlo, no cuenta como fallo
+            avisar(quien, 'quiso vincularse con código, pero la PC no muestra ninguno')
+            ws.close(CIERRE.sinCodigo, 'sin código')
+            return
+          }
           if (!respuesta) {
-            const f = fallos.get(ip) ?? { cuantos: 0, hasta: 0 }
-            f.cuantos++
-            f.hasta = Date.now() + BLOQUEO_MS
-            fallos.set(ip, f)
-            ws.close(4005, 'código incorrecto o vencido')
+            avisar(quien, `código incorrecto o vencido${fallo()}`)
+            ws.close(CIERRE.codigoIncorrecto, 'código incorrecto o vencido')
             return
           }
           enviar(ws, { tipo: 'emparejado', sobre: respuesta })
           // listo: la tablet se vuelve a conectar, ya con su vínculo (reto y firma)
-          setTimeout(() => ws.close(4010, 'vinculada'), 500)
+          setTimeout(() => ws.close(CIERRE.vinculada, 'vinculada'), 500)
+          return
+        }
+        // por el cable, sin vínculo (o con uno que esta PC ya no tiene): uno nuevo, si la persona
+        // lo acepta en la PC. Cualquier app de la tablet podría pedirlo; quien está frente a la PC decide
+        if (m.tipo === 'vincular' && panel.via === 'usb') {
+          clearTimeout(plazo)
+          const nombre = String(m.dispositivo).slice(0, 60)
+          void opciones.confirmarVinculo(nombre).then(si => {
+            if (ws.readyState !== WebSocket.OPEN) return
+            if (!si) {
+              avisar(quien, `en la PC no se aceptó el vínculo de ${nombre}`)
+              ws.close(CIERRE.vinculoRechazado, 'vínculo rechazado')
+              return
+            }
+            darVinculo(opciones.vinculos.obtener(undefined, nombre))
+            opciones.alCambiar()
+            // la tablet se vuelve a conectar, ya con su vínculo (reto y firma)
+            setTimeout(() => ws.close(CIERRE.vinculada, 'vinculada'), 500)
+          })
           return
         }
         // antes de entrar, lo único que se escucha es la firma
         if (m.tipo !== 'respuesta') return
         const vinculo = opciones.vinculos.comprobar(String(m.id), reto, String(m.firma))
         if (!vinculo) {
-          const f = fallos.get(ip) ?? { cuantos: 0, hasta: 0 }
-          f.cuantos++
-          f.hasta = Date.now() + BLOQUEO_MS
-          fallos.set(ip, f)
-          ws.close(4003, 'firma incorrecta')
+          avisar(quien, `firma incorrecta del vínculo ${String(m.id).slice(0, 8)}… (${opciones.vinculos.existe(String(m.id)) ? 'la llave no coincide' : 'ese vínculo no existe en esta PC'}${fallo()})`)
+          ws.close(CIERRE.firmaIncorrecta, 'firma incorrecta')
           return
         }
         clearTimeout(plazo)
-        fallos.delete(ip)
+        if (panel.via === 'wifi') fallos.delete(ip)
+        avisar(quien, `entró ${vinculo.nombre} (vínculo ${vinculo.id.slice(0, 8)}…)`)
+        vinculoId = vinculo.id
         panel.dispositivo = vinculo.nombre
         // desde aquí, todo cifrado con la llave de esta conexión
         sesiones.set(ws, crearSesion(vinculo.llave, reto))
@@ -372,14 +462,25 @@ export function iniciarServidor(opciones: {
         else if (m.accion === 'descartarTodas') opciones.alNotificacion({ accion: 'descartarTodas' })
         else if (m.accion === 'silenciarApp' && typeof m.app === 'string') opciones.alNotificacion({ accion: 'silenciarApp', app: m.app, nombre: String(m.nombre ?? '') })
         else if (m.accion === 'mostrarApp' && typeof m.app === 'string') opciones.alNotificacion({ accion: 'mostrarApp', app: m.app })
+      } else if (m.tipo === 'pantalla') {
+        // el navegador de esta PC no: se vería a sí mismo dentro de sí mismo
+        panel.pantalla = m.activo === true && panel.via !== 'navegador'
+        panel.esperaClave = true
+        opciones.alCambiar()
+      } else if (m.tipo === 'pantallaEco') {
+        if (!Number.isFinite(m.t)) return
+        // ida (agente → tablet → dibujado) + vuelta del eco; la vuelta se resta con la mitad del ping
+        const ida = ((Math.round(performance.now()) - m.t) >>> 0) - (panel.latencia ?? 0) / 2
+        if (ida >= 0 && ida < 10_000) enviar(ws, { tipo: 'pantallaRetraso', ms: Math.round(ida) })
+      } else if (m.tipo === 'sonido') {
+        // el navegador de esta PC no: tocaría el sonido que se está capturando y haría eco sin fin
+        panel.sonido = m.activo === true && panel.via !== 'navegador' ? (m.fuente === 'musica' ? 'musica' : 'todo') : null
+        opciones.alCambiar()
       } else if (m.tipo === 'vincular') {
-        // el vínculo solo se da por el cable (la app de la tablet por USB), nunca por la red
-        if (panel.via !== 'usb') return
-        const v = opciones.vinculos.obtener(typeof m.id === 'string' ? m.id : undefined, String(m.dispositivo).slice(0, 60))
-        enviar(ws, {
-          tipo: 'vinculo',
-          vinculo: { id: v.id, llave: v.llave, direcciones: direccionesLocales(), puerto: PUERTO, equipo: opciones.equipo.nombre, equipoId: opciones.equipoId },
-        })
+        // ya dentro por el cable: renueva el vínculo con el que firmó (con las IPs de ahora). Nunca
+        // por la red, y nunca otro vínculo que el suyo
+        if (panel.via !== 'usb' || !vinculoId) return
+        darVinculo(opciones.vinculos.obtener(vinculoId, String(m.dispositivo).slice(0, 60)))
         opciones.alCambiar()
       }
     })
@@ -391,11 +492,15 @@ export function iniciarServidor(opciones: {
       opciones.alCambiar()
     })
     ws.on('error', () => ws.terminate())
-  })
+  }
+  wss.on('connection', alConectar)
+  wssUsb.on('connection', alConectar)
 
   servidor.on('error', e => console.error('Servidor:', e))
+  servidorUsb.on('error', e => console.error('Servidor USB:', e))
   // en todas las interfaces: la tablet puede llegar por Wi-Fi (con firma)
   servidor.listen(PUERTO, '0.0.0.0')
+  servidorUsb.listen(PUERTO_USB, '127.0.0.1')
 
   const aTodos = (texto: string) => {
     for (const ws of paneles.keys()) mandar(ws, TEXTO, texto)
@@ -417,6 +522,31 @@ export function iniciarServidor(opciones: {
     /** el espectro, 60 por segundo: binario y sin esperar (si un panel va lento, se salta cuadros) */
     enviarEspectro(cuadro: Buffer) {
       for (const ws of paneles.keys()) if (ws.bufferedAmount < 64 * 1024) mandar(ws, BINARIO, cuadro)
+    },
+    /**
+     * Un cuadro de la pantalla, solo a quien la pidió. Si un panel va atrasado (más de 1 MB sin
+     * salir), se le saltan cuadros hasta el próximo clave: sin él no podría seguir decodificando.
+     */
+    enviarPantalla(cuadro: Buffer, clave: boolean) {
+      let paquete: Buffer | null = null
+      for (const [ws, p] of paneles) {
+        if (!p.pantalla) continue
+        if (ws.bufferedAmount > 1024 * 1024) p.esperaClave = true
+        else if (clave) p.esperaClave = false
+        if (p.esperaClave) continue
+        if (!paquete) {
+          paquete = Buffer.alloc(6 + cuadro.length)
+          paquete[0] = PANTALLA
+          paquete[1] = clave ? 1 : 0
+          paquete.writeUInt32BE(Math.round(performance.now()) >>> 0, 2)
+          cuadro.copy(paquete, 6)
+        }
+        mandar(ws, BINARIO, paquete)
+      }
+    },
+    /** el sonido, solo a quien lo pidió; si un panel va atrasado se saltan paquetes (la tablet lo aguanta) */
+    enviarSonido(paquete: Buffer) {
+      for (const [ws, p] of paneles) if (p.sonido !== null && ws.bufferedAmount < 64 * 1024) mandar(ws, BINARIO, paquete)
     },
     enviarLetra(l: Letra) {
       letra = l
@@ -458,14 +588,26 @@ export function iniciarServidor(opciones: {
     enviarUsoIA(uso: UsoIA) {
       aTodos(JSON.stringify({ tipo: 'usoIA', uso } satisfies DeAgente))
     },
-    /** Cierra las conexiones por Wi-Fi (al olvidar los vínculos). */
-    cerrarWifi() {
-      for (const [ws, p] of paneles) if (p.via === 'wifi') ws.close(4004, 'vínculo olvidado')
+    /**
+     * Quita los bloqueos por intentos fallidos. Se llama al abrir «Vincular por Wi-Fi» en la PC:
+     * quien está ahí es el dueño. Pasó: la tablet acumuló 10 fallos, su IP quedó bloqueada
+     * 10 minutos y el vínculo con código tampoco entraba, sin ningún aviso.
+     */
+    perdonar() {
+      if (fallos.size > 0) console.warn(`${new Date().toLocaleTimeString()} Wi-Fi: se quitan los bloqueos de ${[...fallos.keys()].join(', ')}`)
+      fallos.clear()
+      ultimosAvisos.clear()
+    },
+    /** Cierra las conexiones de la tablet, por USB o Wi-Fi (al olvidar los vínculos). */
+    cerrarTablets() {
+      for (const [ws, p] of paneles) if (p.via !== 'navegador') ws.close(CIERRE.vinculoOlvidado, 'vínculo olvidado')
     },
     cerrar() {
       for (const ws of paneles.keys()) ws.terminate()
       wss.close()
+      wssUsb.close()
       servidor.close()
+      servidorUsb.close()
     },
   }
 }

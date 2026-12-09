@@ -20,6 +20,9 @@ import {
   type UsoIA,
   type Letra,
   claveCancion,
+  type AccionObs,
+  type EstadoJuego,
+  type EstadoObs,
 } from '../../../shared/protocolo'
 
 const GB = 1024 ** 3
@@ -143,6 +146,23 @@ export function simularNotificacion(a: AccionNotificacion) {
 }
 
 let modoSim: string | null = null
+let obsSim: EstadoObs = { conectado: true, repeticion: true, grabando: false, clip: { nombre: 'Replay 2026-12-02 19-41-08.mkv', cuando: Date.now() - 6 * 60_000 } }
+let alObsSim: ((o: EstadoObs) => void) | null = null
+const mandarObs = () => alObsSim?.(obsSim)
+
+/** Los botones de OBS de la página Juego, cuando se usa el simulador. */
+export function simularObs(accion: AccionObs) {
+  setTimeout(() => {
+    const id = `obs:${accion}`
+    if (accion === 'guardar') {
+      if (!obsSim.repeticion) return alResultado?.(id, false, 'La repetición instantánea está apagada')
+      obsSim = { ...obsSim, clip: { nombre: `Replay ${new Date().toISOString().slice(0, 19).replace('T', ' ').replace(/:/g, '-')}.mkv`, cuando: Date.now() } }
+    } else if (accion === 'repeticion') obsSim = { ...obsSim, repeticion: !obsSim.repeticion }
+    else obsSim = { ...obsSim, grabando: !obsSim.grabando }
+    mandarObs()
+    alResultado?.(id, true)
+  }, 200)
+}
 let alModo: ((activo: string | null, noMolestar: boolean) => void) | null = null
 
 /** Un botón del deck, cuando se usa el simulador: responde como la PC (y el volumen cambia de verdad). */
@@ -184,6 +204,8 @@ export function crearSimulador(
     alAvisoIA: (a: AvisoIA) => void
     alLetra: (l: Letra) => void
     alModo: (activo: string | null, noMolestar: boolean) => void
+    alJuego: (j: EstadoJuego | null) => void
+    alObs: (o: EstadoObs) => void
   },
 ) {
   alAudio = deck.alAudio
@@ -210,8 +232,27 @@ export function crearSimulador(
   const fps = caminante(144, 60, 165, 10)
   let encendida = 3 * 86400 + 4 * 3600 + 17 * 60
 
+  // un juego abierto desde hace 47 min (hoy, 1 h 52 min), con OBS y la repetición encendida
+  const juegoDesde = Date.now() - 47 * 60_000
+  let hoyJugado = 112 * 60
+  const ping = caminante(24, 12, 60, 6)
+  alObsSim = deck.alObs
+  mandarObs()
+  const tiemposDeCuadro = () => {
+    const tiempos: number[] = []
+    let t = 0
+    while (t < 1000) {
+      // ~144 FPS (6,9 ms) con un poco de ruido y, de vez en cuando, un tirón
+      const d = Math.random() < 0.01 ? 18 + Math.random() * 14 : 6.94 + (Math.random() - 0.5) * 1.4
+      tiempos.push(Math.round(d * 100) / 100)
+      t += d
+    }
+    return tiempos
+  }
+
   const latido = () => {
     const carga = cpu()
+    deck.alJuego({ pid: 4242, nombre: 'Juego de Prueba', proceso: 'JuegoDePrueba', primerPlano: true, desde: juegoDesde, hoy: hoyJugado++, ping: Math.round(ping()) })
     const cargaGpu = gpu()
     const tGpu = tempGpu()
     alLlegar({
@@ -244,6 +285,7 @@ export function crearSimulador(
           { nombre: 'Fan #1', rpm: 460 },
           { nombre: 'Fan #2', rpm: 1240 },
         ],
+        cuadros: { pid: 4242, proceso: 'JuegoDePrueba', tiempos: tiemposDeCuadro() },
       },
     })
   }

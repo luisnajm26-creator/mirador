@@ -44,6 +44,7 @@ export function puenteSimulado() {
       },
     ],
   }
+  let obs = { activo: true, puerto: 4455, hayContrasena: true, automatica: true, estado: { conectado: true, repeticion: true, grabando: false } }
   return {
     leer: async () => structuredClone(deck),
     guardar: async (d: Deck) => {
@@ -54,6 +55,11 @@ export function puenteSimulado() {
     elegirPrograma: async () => null,
     elegirImagen: async () => null,
     icono: async () => null,
+    obsLeer: async () => obs,
+    obsGuardar: async (c: { activo: boolean; puerto: number; contrasena?: string | null; automatica: boolean }) => {
+      obs = { ...obs, activo: c.activo, puerto: c.puerto, automatica: c.automatica, hayContrasena: c.contrasena === undefined ? obs.hayContrasena : !!c.contrasena }
+      return obs
+    },
     sistema: async () => ({
       salidas: [
         { id: 'a', nombre: 'Altavoces (Realtek Audio)', predeterminada: true },

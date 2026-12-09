@@ -1,6 +1,6 @@
 # Decisiones de la fase 0
 
-Pruebas desechables en `pruebas/fase0/` para saber, antes de construir, qué funciona de verdad en esta PC (Ryzen 5 7600X, RX 5700 XT, Windows 11) y en la MatePad 11.5 (BTK-W09, Android 12, WebView de Huawei 114). Fecha: 2026-11-30.
+Pruebas desechables en `pruebas/fase0/` (ya borradas: están en el commit `737ccad`, `git show 737ccad:pruebas/fase0/...`) para saber, antes de construir, qué funciona de verdad en esta PC (Ryzen 5 7600X, RX 5700 XT, Windows 11) y en la MatePad 11.5 (BTK-W09, Android 12, WebView de Huawei 114). Fecha: 2026-11-30.
 
 | # | Pregunta | Resultado | Decisión |
 |---|---|---|---|
@@ -99,6 +99,14 @@ Pruebas desechables en `pruebas/fase0/` para saber, antes de construir, qué fun
 - **Colores desde la portada en toda la app**: el acento (`--acento`, `--acento-2`) toma los de la portada mientras hay música (los de temperatura y GPU no cambian). Se funde en 1,4 s gracias a `@property`.
 - **Modos del deck**: un tipo de botón más («modo») que abre y cierra apps, cambia la salida de audio y el volumen, «No molestar», el plan de energía y el brillo. Encender guarda una foto de cómo estaba la PC; apagar vuelve a ella (las apps se quedan). Probado con el ayudante real: energía y «No molestar» cambian y vuelven exactos.
 - **«No molestar»** también en la tablet: sin avisos emergentes de Windows ni sonido de la IA mientras el modo lo pida.
+
+## Pantalla de la PC en la tablet (prueba, como Spacedesk)
+
+- **Captura y compresión con FFmpeg** (winget `Gyan.FFmpeg`, GPL: falta decidir cómo va en el instalador): `ddagrab` (Desktop Duplication) + `h264_amf` (el codificador de la AMD) en «ultralowlatency», 12 Mbit/s, un cuadro clave por segundo. CPU ~3 %. En la tablet, `VideoDecoder` (WebCodecs) con el chip y un lienzo.
+- **Segunda pantalla**: Virtual Display Driver (MIT, firmado), un monitor virtual de 2200×1440 (el tamaño de la tablet, en `C:\VirtualDisplayDriver\vdd_settings.xml`). Instalarlo pide administrador una vez; después se conecta y desconecta sin administrador.
+- **Solo mientras se ve** (pedido del autor: que no gaste al final del día): al dejar de ver, cerrar la app o salir de Mirador, el ayudante lo desconecta del escritorio (como «Desconectar esta pantalla»). Su tubería (`SETDISPLAYCOUNT 0`) no servía: el controlador vuelve a crear un monitor. Al arrancar, el agente lo desconecta por si quedó prendido.
+- **Pantalla completa** sí; **toque** no (el autor no le ve uso).
+- **Medido por USB**: 60 fps, 40–66 ms. Por Wi-Fi (espejo): 60 fps, 29–99 ms. Con la tablet al 4 % de batería bajó a 20 fps y 1 s: medir cargada.
 
 ## Notas
 

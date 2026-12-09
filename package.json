@@ -15,6 +15,7 @@
     "sensores": "dotnet publish sensores -c Release -o dist-sensores",
     "ayudante": "dotnet publish ayudante -c Release -o dist-ayudante",
     "build": "tsc -b && vite build && tsc -p agente/tsconfig.json && npm run sensores && npm run ayudante",
+    "test": "node --import ./pruebas/resolver.mjs --test pruebas/seguridad.test.ts",
     "typecheck": "tsc -b && tsc -p agente/tsconfig.json --noEmit",
     "android": "node scripts/android.mjs",
     "iconos": "electron scripts/generar-iconos.mjs",

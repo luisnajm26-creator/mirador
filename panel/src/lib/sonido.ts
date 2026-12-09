@@ -7,7 +7,8 @@
  */
 let contexto: AudioContext | null = null
 
-function obtener() {
+/** El contexto de audio de toda la app (también lo usa el sonido de la PC, musica/transmision.ts). */
+export function obtener() {
   if (!contexto) {
     try {
       contexto = new AudioContext()

@@ -15,17 +15,28 @@ using Mirador.Sensores;
 
 const string Tuberia = "mirador-sensores";
 
-// Al actualizar o desinstalar, el instalador deja el archivo «salir-sensores» junto a este .exe
-// (resources/instalador.nsh): este programa puede estar corriendo con administrador (la tarea) y
-// tener tomados sus archivos, y el instalador, sin administrador, no podría cerrarlo ni
-// reemplazarlos. Al verlo, lo borra y se cierra; después el agente vuelve a correr la tarea.
-var senal = Path.Combine(AppContext.BaseDirectory, "salir-sensores");
+// La copia que lee los discos (Discos.cs): lee, escribe y termina. Va antes que todo lo demás para
+// no tocar la señal de salida ni abrir otra sesión de tiempos de cuadro.
+if (args.Contains("--discos"))
+{
+    Discos.Escribir();
+    return;
+}
+
+// Al actualizar o desinstalar, el instalador deja el archivo «salir-sensores» junto al .exe de
+// Mirador (resources/instalador.nsh) y este programa, al verlo, lo borra y se cierra; después el
+// agente vuelve a correr la tarea. Con administrador, la tarea corre una copia en Program Files
+// (ver agente/tarea-sensores.ps1) y le dice con --origen dónde está el original: la señal se busca
+// ahí, y si el original ya no existe (Mirador desinstalado), la copia se cierra.
+var iOrigen = Array.IndexOf(args, "--origen");
+var origen = iOrigen >= 0 && iOrigen + 1 < args.Length ? args[iOrigen + 1] : AppContext.BaseDirectory;
+var senal = Path.Combine(origen, "salir-sensores");
 try { File.Delete(senal); } catch { }
 new Thread(() =>
 {
     while (true)
     {
-        if (File.Exists(senal))
+        if (File.Exists(senal) || !File.Exists(Path.Combine(origen, "MiradorSensores.exe")))
         {
             try { File.Delete(senal); } catch { }
             Environment.Exit(0);
@@ -40,12 +51,14 @@ var pc = new Computer
     IsGpuEnabled = true,
     IsMemoryEnabled = true,
     IsMotherboardEnabled = true,
-    IsStorageEnabled = true,
+    // los discos nunca aquí: abrirlos deja tomadas las memorias USB (Discos.cs)
+    IsStorageEnabled = false,
 };
 pc.Open();
 // los tiempos de cuadro de los juegos (ETW): solo con administrador
 var cuadros = new Cuadros();
 cuadros.Iniciar();
+var discos = new Discos();
 var opciones = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
 if (args.Contains("--una"))
@@ -53,11 +66,12 @@ if (args.Contains("--una"))
     Actualizar(pc);
     Thread.Sleep(1000); // la carga necesita dos lecturas
     Actualizar(pc);
-    Console.WriteLine(JsonSerializer.Serialize(Lectura.Tomar(pc), opciones));
+    Console.WriteLine(JsonSerializer.Serialize(Lectura.Tomar(pc, Discos.UnaVez()), opciones));
     pc.Close();
     return;
 }
 
+discos.Iniciar();
 while (true)
 {
     try
@@ -70,7 +84,7 @@ while (true)
         while (tubo.IsConnected)
         {
             Actualizar(pc);
-            escritor.WriteLine(JsonSerializer.Serialize(Lectura.Tomar(pc) with { Cuadros = cuadros.Tomar() }, opciones));
+            escritor.WriteLine(JsonSerializer.Serialize(Lectura.Tomar(pc, discos.Ultimos) with { Cuadros = cuadros.Tomar() }, opciones));
             // cada segundo exacto, sin que el error se acumule
             vuelta++;
             var espera = vuelta * 1000 - reloj.ElapsedMilliseconds;

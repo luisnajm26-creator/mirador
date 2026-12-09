@@ -31,7 +31,15 @@ public record Lectura(bool Administrador, Cpu Cpu, Gpu? Gpu, Ram Ram, List<Disco
         return null;
     }
 
-    public static Lectura Tomar(Computer pc)
+    /// <summary>Los discos con temperatura. Se leen en otro proceso: ver Discos.cs.</summary>
+    public static List<Disco> DiscosDe(Computer pc) =>
+        pc.Hardware.SelectMany(Todo)
+            .Where(h => h.HardwareType == HardwareType.Storage)
+            .Select(h => new Disco(h.Name, Valor(h, SensorType.Temperature, "Composite Temperature", "Temperature", "Temperature #1")))
+            .Where(d => d.Temperatura != null)
+            .ToList();
+
+    public static Lectura Tomar(Computer pc, List<Disco> discos)
     {
         var todo = pc.Hardware.SelectMany(Todo).ToList();
 
@@ -62,11 +70,6 @@ public record Lectura(bool Administrador, Cpu Cpu, Gpu? Gpu, Ram Ram, List<Disco
             .SelectMany(h => h.Sensors)
             .Where(s => s.SensorType == SensorType.Temperature && s.Name.StartsWith("DIMM") && s.Value is > 0)
             .Select(s => s.Value!.Value)
-            .ToList();
-
-        var discos = todo.Where(h => h.HardwareType == HardwareType.Storage)
-            .Select(h => new Disco(h.Name, Valor(h, SensorType.Temperature, "Composite Temperature", "Temperature", "Temperature #1")))
-            .Where(d => d.Temperatura != null)
             .ToList();
 
         // ventiladores de la placa (los que giran) y el de la gráfica va aparte

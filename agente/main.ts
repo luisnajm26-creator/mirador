@@ -3,7 +3,7 @@
  * los datos de esta PC.
  */
 import { spawnSync } from 'node:child_process'
-import { app, Menu, nativeImage, safeStorage, shell, Tray } from 'electron'
+import { app, dialog, Menu, nativeImage, safeStorage, shell, Tray } from 'electron'
 import path from 'node:path'
 import { deckVisible, PUERTO, textoQr, type BotonDeck, type Notificacion } from '../shared/protocolo.js'
 import { ejecutar } from './acciones.js'
@@ -23,6 +23,7 @@ import { crearLector, leerEquipo } from './datos.js'
 import { iniciarDeck } from './deck.js'
 import { prepararEditor } from './editor.js'
 import { iniciarSensores } from './sensores.js'
+import { iniciarPantalla } from './pantalla.js'
 import { iniciarServidor } from './servidor.js'
 import { vigilarUsb } from './usb.js'
 import { direccionesLocales, iniciarVinculos } from './vinculos.js'
@@ -93,6 +94,8 @@ async function arrancar() {
   }
   const empezarEmparejamiento = () => {
     terminarEmparejamiento()
+    // si la tablet quedó bloqueada por intentos fallidos, el código tampoco entraría
+    servidor.perdonar()
     // MIRADOR_CODIGO: un código fijo, solo para probar (desarrollo)
     const codigo = process.env.MIRADOR_CODIGO || codigoNuevo()
     const hasta = Date.now() + 10 * 60_000
@@ -104,6 +107,33 @@ async function arrancar() {
     const direcciones = direccionesLocales()
     // si la persona cierra la ventana, el código deja de valer
     ventanaVincular.mostrar(codigo, textoQr(direcciones, PUERTO, codigo), direcciones, hasta, terminarEmparejamiento)
+  }
+  /**
+   * Por USB, una tablet sin vínculo pide uno. Cualquier app de la tablet puede abrir ese puerto, así
+   * que se pregunta aquí. Una pregunta a la vez y, tras un «No», 10 minutos sin volver a preguntar
+   * (si no, una app insistente llenaría la pantalla de ventanas).
+   */
+  let preguntando = false
+  let ultimoNo = 0
+  async function confirmarVinculo(dispositivo: string) {
+    if (preguntando || Date.now() - ultimoNo < 10 * 60_000) return false
+    preguntando = true
+    try {
+      const { response } = await dialog.showMessageBox({
+        type: 'question',
+        title: 'Mirador',
+        message: `¿Vincular la tablet «${dispositivo}»?`,
+        detail: 'La pidió por el cable USB. Con el vínculo podrá ver los datos de esta PC y usar el deck, también por Wi-Fi.\n\nSi no estás conectando tu tablet ahora, elige «No».',
+        buttons: ['Vincular', 'No'],
+        defaultId: 0,
+        cancelId: 1,
+        noLink: true,
+      })
+      if (response !== 0) ultimoNo = Date.now()
+      return response === 0
+    } finally {
+      preguntando = false
+    }
   }
   responderBusquedas(() => ({ id: ajustes.equipoId(), nombre: equipo.nombre }))
   // las notificaciones tal cual las lee el ayudante; a la tablet van sin las apps silenciadas
@@ -152,6 +182,10 @@ async function arrancar() {
     termina: () => void obs.alTerminarJuego(),
     ping: activo => ayudante.ping(activo),
   })
+  const pantalla = iniciarPantalla(
+    (cuadro, clave) => servidor.enviarPantalla(cuadro, clave),
+    si => ayudante.monitorVirtual(si),
+  )
   const servidor = iniciarServidor({
     carpetaPanel: path.join(raiz, 'dist'),
     version: app.getVersion(),
@@ -160,14 +194,18 @@ async function arrancar() {
     alCambiar: () => {
       // el espectro (60 por segundo) solo se calcula si alguien está mirando
       ayudante.espectro(servidor.paneles().length > 0)
+      void pantalla.activar(servidor.paneles().some(p => p.pantalla))
+      // una sola captura para todos: si algún panel pidió todo, todo; si no, solo la música
+      const fuentes = servidor.paneles().map(p => p.sonido)
+      ayudante.sonido(fuentes.includes('todo') ? 'todo' : fuentes.includes('musica') ? 'musica' : null)
       actualizarMenu()
     },
     alControlarMusica: (accion, posicion) => ayudante.controlar(accion, posicion),
     deckVisible: () => deckVisible(deck.actual()),
     equipoId: ajustes.equipoId(),
     alEmparejar: sobre => {
-      // ¿hay un código vigente?
-      if (!emparejando || Date.now() > emparejando.hasta) return null
+      // ¿hay un código vigente? Si no, la tablet lo intentó con la ventana cerrada: no es un fallo
+      if (!emparejando || Date.now() > emparejando.hasta) return 'sin-codigo'
       const codigo = emparejando.codigo
       try {
         const pedido = abrirSobre<{ publica: string; dispositivo: string }>(codigo, 'pedido', sobre)
@@ -195,6 +233,7 @@ async function arrancar() {
         return null
       }
     },
+    confirmarVinculo,
     alClaude: d => {
       ia.claude(d)
       // terminó un turno: hay tokens nuevos en sus registros
@@ -240,6 +279,7 @@ async function arrancar() {
     },
     portada: p => servidor.enviarPortada(p),
     espectro: cuadro => servidor.enviarEspectro(cuadro),
+    sonido: paquete => servidor.enviarSonido(paquete),
     audio: estado => servidor.enviarAudio(estado),
     notificaciones: (permitido, lista) => {
       notificaciones = { permitido, lista }
@@ -249,6 +289,8 @@ async function arrancar() {
     juego: j => juegos.alDetectar(j),
     ping: ms => juegos.alPing(ms),
   })
+  // si el agente se cerró de golpe mientras la tablet veía la pantalla, el monitor virtual quedó conectado
+  void ayudante.monitorVirtual(false)
   // modos del deck: un botón que hace varias cosas; tocarlo otra vez lo apaga
   const modos = iniciarModos({ ayudante, alCambiar: (activo, noMolestar) => servidor.enviarModo(activo, noMolestar) })
   const tocar = (boton: BotonDeck) =>
@@ -376,11 +418,16 @@ async function arrancar() {
                 label: 'Olvidar las tablets vinculadas por Wi-Fi',
                 click: () => {
                   vinculos.olvidarTodos()
-                  servidor.cerrarWifi()
+                  servidor.cerrarTablets()
                   actualizarMenu()
                 },
               },
             ]
+          : []),
+        // la tarea corre una copia en Program Files (ver tarea-sensores.ps1): tras actualizar Mirador
+        // (o recompilar los sensores) la copia queda vieja hasta volver a copiarla, con permiso
+        ...(sensores.copiaVieja()
+          ? [{ label: 'Actualizar las temperaturas completas… (pide permiso)', click: () => void sensores.activar() }]
           : []),
         // la temperatura de la CPU (y RAM, discos, ventiladores) necesita administrador
         sensores.tareaActiva()
@@ -457,10 +504,13 @@ async function arrancar() {
         { type: 'separator' },
         {
           label: 'Salir',
-          click: () => {
-            usb.parar()
+          click: async () => {
+            // primero el reverse, con el puerto todavía abierto (ver usb.parar)
+            await usb.parar()
             juegos.cerrar()
             sensores.cerrar()
+            // antes que cerrar el ayudante: él desconecta el monitor virtual
+            void pantalla.activar(false)
             ayudante.cerrar()
             servidor.cerrar()
             app.quit()

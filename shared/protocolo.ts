@@ -10,8 +10,14 @@
  */
 
 export const PUERTO = 47200
+/**
+ * Por USB, `adb reverse` lleva el «localhost:47200» de la tablet a este otro puerto de la PC (que
+ * solo escucha en la propia PC). Así el agente sabe que algo viene del cable por el puerto al que
+ * llegó, y no por el Origin, que cualquier app de la tablet puede inventar.
+ */
+export const PUERTO_USB = 47201
 /** Sube cuando un cambio rompe la compatibilidad entre versiones del agente y del panel. */
-export const PROTOCOLO = 1
+export const PROTOCOLO = 2
 
 /** Lo que no cambia mientras la PC está encendida. Se manda una vez, al conectar. */
 export interface Equipo {
@@ -119,6 +125,21 @@ export type AccionMusica = (typeof ACCIONES_MUSICA)[number]
  */
 export const ESPECTRO = 1
 export const BANDAS = 64
+/**
+ * El sonido de la PC, solo a los paneles que lo pidieron (`{ tipo: 'sonido', activo }`):
+ *   [0] = SONIDO · [1..4] frecuencia (Hz, uint32 little endian) · [5..] PCM de 16 bits estéreo
+ *   intercalado (izq, der, izq, der…, little endian), tal cual llega de Windows (en esta PC, ~50 ms por paquete).
+ */
+export const SONIDO = 2
+/**
+ * La pantalla de la PC (prueba), solo a los paneles que la pidieron (`{ tipo: 'pantalla', activo }`):
+ *   [0] = PANTALLA · [1] 1 si es cuadro clave · [2..5] cuándo salió del agente (ms, uint32 big endian)
+ *   · [6..] un cuadro H.264 en formato Annex B (empieza con su AUD; los clave traen SPS y PPS).
+ */
+export const PANTALLA = 3
+
+/** De dónde sale el sonido que se manda: solo la app de la música, o todo lo que suena en la PC. */
+export type FuenteSonido = 'musica' | 'todo'
 
 // ---------- deck ----------
 
@@ -306,7 +327,19 @@ export const PREGUNTA_UDP = 'MIRADOR?'
 export const RESPUESTA_UDP = 'MIRADOR!'
 export const FIRMA_PREFIJO = 'mirador-wifi-1|'
 /** Para derivar la llave de cada conexión por Wi-Fi (HKDF): ver agente/cifrado.ts. */
-export const SESION_INFO = 'mirador-sesion-1'
+export const SESION_INFO = 'mirador-sesion-2'
+/** Cierres con motivo (los códigos 4000-4999 son libres para cada app). */
+export const CIERRE = {
+  sinFirma: 4001,
+  firmaIncorrecta: 4003,
+  vinculoOlvidado: 4004,
+  codigoIncorrecto: 4005,
+  /** la tablet quiso vincularse con código, pero la PC no está mostrando ninguno */
+  sinCodigo: 4006,
+  /** por USB: en la PC dijeron que no al vínculo nuevo */
+  vinculoRechazado: 4007,
+  vinculada: 4010,
+} as const
 
 /* ---------- juego y OBS ---------- */
 
@@ -457,15 +490,20 @@ export type DeAgente =
   /** una IA terminó o te necesita: el panel lo muestra emergente con un sonido */
   | { tipo: 'avisoIA'; aviso: AvisoIA }
   | { tipo: 'usoIA'; uso: UsoIA }
+  /** de la salida del agente hasta que la tablet dibujó el cuadro, en ms (sin la captura y la compresión) */
+  | { tipo: 'pantallaRetraso'; ms: number }
 
 /** Mensajes del panel a la PC. */
 export type DePanel =
   | { tipo: 'hola'; protocolo: number; version: string; dispositivo: string }
   | { tipo: 'pong'; id: number }
   | { tipo: 'musica'; accion: AccionMusica; posicion?: number }
-  /** por USB: dame (o renuévame) el vínculo para conectarme por Wi-Fi */
-  | { tipo: 'vincular'; id?: string; dispositivo: string }
-  /** por Wi-Fi: la firma del reto con la llave del vínculo `id` */
+  /**
+   * por USB: sin vínculo (o con uno que la PC ya no tiene), pide uno nuevo y la PC lo pregunta en
+   * pantalla; ya dentro (con firma), renueva el suyo (las IPs de la PC pueden cambiar)
+   */
+  | { tipo: 'vincular'; dispositivo: string }
+  /** por USB o Wi-Fi: la firma del reto con la llave del vínculo `id` */
   | { tipo: 'respuesta'; id: string; firma: string }
   /** por Wi-Fi, sin vínculo: la parte pública de la tablet en un sobre con el código de la PC */
   | { tipo: 'emparejar'; sobre: Sobre }
@@ -474,6 +512,12 @@ export type DePanel =
   | ({ tipo: 'notificacion' } & AccionNotificacion)
   /** un botón de OBS en la página Juego (solo las de ACCIONES_OBS) */
   | { tipo: 'obs'; accion: AccionObs }
+  /** que la PC le mande (o deje de mandarle) su pantalla a este panel (ver PANTALLA) */
+  | { tipo: 'pantalla'; activo: boolean }
+  /** de vez en cuando: ya se dibujó el cuadro que salió del agente en `t` (para medir el retraso) */
+  | { tipo: 'pantallaEco'; t: number }
+  /** que la PC le mande (o deje de mandarle) su sonido a este panel */
+  | { tipo: 'sonido'; activo: boolean; fuente: FuenteSonido }
 
 /** Para leer un mensaje que llegó por la red sin confiar en él a ciegas. */
 export function leerMensaje<T extends { tipo: string }>(texto: string): T | null {

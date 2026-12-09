@@ -24,7 +24,11 @@ import {
   IconoVolumenMenos,
   IconoWeb,
   IconoModo,
+  IconoClip,
+  IconoRepeticion,
+  IconoGrabar,
 } from '../seda/Iconos'
+import { useJuego } from '../estado/juego'
 
 /** El ícono del tipo, cuando el botón no trae imagen propia (también lo usa el editor de la PC). */
 export function IconoDelTipo({ boton, audio }: { boton: Pick<BotonVisible, 'tipo' | 'detalle'>; audio: EstadoAudio | null }) {
@@ -43,6 +47,8 @@ export function IconoDelTipo({ boton, audio }: { boton: Pick<BotonVisible, 'tipo
       return boton.detalle === 'subir' ? <IconoVolumenMas /> : boton.detalle === 'bajar' ? <IconoVolumenMenos /> : <IconoSilencio />
     case 'modo':
       return <IconoModo />
+    case 'obs':
+      return boton.detalle === 'repeticion' ? <IconoRepeticion /> : boton.detalle === 'grabar' ? <IconoGrabar /> : <IconoClip />
   }
 }
 
@@ -52,8 +58,11 @@ export function BotonDeck({ boton, orden }: { boton: BotonVisible; orden: number
   const yo = useRef<HTMLButtonElement>(null)
 
   const modoActivo = useDeck(s => s.modo.activo)
+  const obs = useJuego(s => s.obs)
   const encendido =
     (boton.tipo === 'modo' && modoActivo === boton.id) ||
+    (boton.tipo === 'obs' && boton.detalle === 'repeticion' && !!obs?.repeticion) ||
+    (boton.tipo === 'obs' && boton.detalle === 'grabar' && !!obs?.grabando) ||
     (boton.tipo === 'microfono' && !!audio?.microfono?.silenciado) || (boton.tipo === 'volumen' && boton.detalle === 'silenciar' && !!audio?.silenciado)
   const nivel = boton.tipo === 'volumen' && boton.detalle !== 'silenciar' && audio ? audio.volumen : null
   const estilo = { '--c': boton.color ?? 'var(--acento)', '--i': orden } as CSSProperties

@@ -6,7 +6,7 @@
  * se guarda solo (medio segundo después) y la tablet se actualiza al momento.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import type { AccionDeck, BotonDeck, Deck, ModoDeck, TipoBoton } from '../../../shared/protocolo'
+import { ACCIONES_OBS, type AccionDeck, type BotonDeck, type Deck, type EstadoObs, type ModoDeck, type TipoBoton } from '../../../shared/protocolo'
 import { IconoDelTipo } from '../deck/BotonDeck'
 import { etiquetaTecla, MODIFICADORES, teclaDeEvento } from './teclas'
 
@@ -19,6 +19,17 @@ interface ApiEditor {
   icono(ruta: string): Promise<string | null>
   /** para armar un modo: salidas de audio, planes de energía, apps abiertas, brillo y volumen de ahora */
   sistema(): Promise<DatosSistema>
+  /** la conexión con OBS (la contraseña nunca vuelve: solo si hay una) */
+  obsLeer(): Promise<ConfigObs>
+  obsGuardar(c: { activo: boolean; puerto: number; contrasena?: string | null; automatica: boolean }): Promise<ConfigObs>
+}
+
+interface ConfigObs {
+  activo: boolean
+  puerto: number
+  hayContrasena: boolean
+  automatica: boolean
+  estado: EstadoObs
 }
 
 interface DatosSistema {
@@ -42,6 +53,7 @@ const TIPOS: { tipo: TipoBoton; nombre: string; detalle: string }[] = [
   { tipo: 'microfono', nombre: 'Micrófono', detalle: 'Silenciarlo o activarlo' },
   { tipo: 'comando', nombre: 'Comando', detalle: 'Lo que escribas, con cmd.exe' },
   { tipo: 'modo', nombre: 'Modo', detalle: 'Gamer, trabajo, película: apps, audio, energía…' },
+  { tipo: 'obs', nombre: 'OBS', detalle: 'Guardar un clip, repetición o grabar' },
 ]
 
 const COLORES = ['#3a7afe', '#8d6bff', '#ef4d5a', '#f0a020', '#22b07d', '#14b8c4', '#ec4899', '#64748b']
@@ -59,7 +71,9 @@ const accionNueva = (tipo: TipoBoton): AccionDeck =>
             ? { tipo }
             : tipo === 'comando'
               ? { tipo, comando: '' }
-              : { tipo: 'modo', modo: { abrir: [], cerrar: [] } }
+              : tipo === 'obs'
+                ? { tipo, accion: 'guardar' }
+                : { tipo: 'modo', modo: { abrir: [], cerrar: [] } }
 
 const nombreNuevo: Record<TipoBoton, string> = {
   app: 'Programa',
@@ -69,12 +83,80 @@ const nombreNuevo: Record<TipoBoton, string> = {
   microfono: 'Micrófono',
   comando: 'Comando',
   modo: 'Modo',
+  obs: 'Guardar clip',
 }
 
 /** «C:\…\Discord.lnk» → «Discord» */
 const nombreDeRuta = (ruta: string) => ruta.split(/[\\/]/).pop()?.replace(/\.(exe|lnk|url|bat|cmd)$/i, '') ?? 'Programa'
 
 // ---------- piezas ----------
+
+/** La conexión con OBS (Herramientas → Ajustes del servidor WebSocket en OBS). */
+function SeccionObs({ api }: { api: ApiEditor }) {
+  const [config, setConfig] = useState<ConfigObs | null>(null)
+  const [contrasena, setContrasena] = useState('')
+  const [guardando, setGuardando] = useState(false)
+  useEffect(() => {
+    void api.obsLeer().then(setConfig)
+    // el estado de la conexión cambia solo (OBS se abre o se cierra): se vuelve a leer cada 3 s
+    const reloj = setInterval(() => void api.obsLeer().then(c => setConfig(x => (x ? { ...x, estado: c.estado } : c))), 3000)
+    return () => clearInterval(reloj)
+  }, [api])
+  if (!config) return null
+
+  const guardar = async (cambios: Partial<{ activo: boolean; puerto: number; automatica: boolean }>, nueva?: string | null) => {
+    setGuardando(true)
+    try {
+      setConfig(
+        await api.obsGuardar({
+          activo: cambios.activo ?? config.activo,
+          puerto: cambios.puerto ?? config.puerto,
+          automatica: cambios.automatica ?? config.automatica,
+          contrasena: nueva,
+        }),
+      )
+      if (nueva !== undefined) setContrasena('')
+    } finally {
+      setGuardando(false)
+    }
+  }
+  const e = config.estado
+  return (
+    <div className="seccion-obs">
+      <h2>OBS</h2>
+      <p className="campo-ayuda">
+        En OBS (28 o más nuevo): <b>Herramientas → Ajustes del servidor WebSocket</b> → «Activar servidor WebSocket». Ahí están el puerto y la contraseña («Mostrar información de
+        conexión»). Para guardar clips, activa también <b>Ajustes → Salida → Búfer de repetición</b>.
+      </p>
+      <label className="casilla">
+        <input type="checkbox" checked={config.activo} onChange={x => void guardar({ activo: x.target.checked })} />
+        Conectar con OBS
+      </label>
+      {config.activo && (
+        <>
+          <Campo etiqueta="Puerto">
+            <input type="number" min={1} max={65535} value={config.puerto} onChange={x => void guardar({ puerto: Number(x.target.value) || 4455 })} />
+          </Campo>
+          <Campo etiqueta="Contraseña" ayuda={config.hayContrasena ? 'Ya hay una guardada (cifrada por Windows). Escribe otra solo para cambiarla.' : 'Si en OBS desactivaste la autenticación, déjala vacía.'}>
+            <div className="fila">
+              <input type="password" value={contrasena} onChange={x => setContrasena(x.target.value)} placeholder={config.hayContrasena ? '••••••••' : 'La de OBS'} />
+              <button type="button" className="boton-editor" disabled={guardando || !contrasena} onClick={() => void guardar({}, contrasena)}>
+                Guardar
+              </button>
+            </div>
+          </Campo>
+          <label className="casilla">
+            <input type="checkbox" checked={config.automatica} onChange={x => void guardar({ automatica: x.target.checked })} />
+            Encender la repetición al abrir un juego (y apagarla al cerrarlo)
+          </label>
+          <p className={`obs-estado ${e.conectado ? 'bien' : ''}`}>
+            {e.conectado ? `Conectado${e.repeticion ? ' · repetición encendida' : ''}${e.grabando ? ' · grabando' : ''}` : (e.motivo ?? 'Sin conexión')}
+          </p>
+        </>
+      )}
+    </div>
+  )
+}
 
 /** Un valor de 0 a 100 que el modo puede cambiar o dejar como esté. */
 function Deslizador(props: { etiqueta: string; valor: number | undefined; inicial: number; poner: (v: number | undefined) => void; ayuda?: ReactNode }) {
@@ -358,6 +440,27 @@ function EditorAccion(props: { boton: BotonDeck; cambiar: (b: BotonDeck) => void
       return <p className="campo-ayuda">Silencia o activa el micrófono predeterminado de Windows. En la tablet el botón se queda encendido mientras está en silencio.</p>
     case 'modo':
       return <EditorModo boton={boton} modo={a.modo} cambiar={cambiar} api={api} />
+    case 'obs':
+      return (
+        <Campo etiqueta="Qué hace" ayuda="Necesita OBS abierto y conectado (sin botón elegido: sección OBS).">
+          <div className="segmentos">
+            {ACCIONES_OBS.map(x => (
+              <button
+                key={x}
+                type="button"
+                className={a.accion === x ? 'activo' : ''}
+                onClick={() => {
+                  const nombres = { guardar: 'Guardar clip', repeticion: 'Repetición', grabar: 'Grabar' }
+                  const nombreAnterior = nombres[a.accion]
+                  cambiar({ ...boton, accion: { ...a, accion: x }, nombre: boton.nombre === nombreAnterior ? nombres[x] : boton.nombre })
+                }}
+              >
+                {{ guardar: 'Guardar clip', repeticion: 'Repetición sí/no', grabar: 'Grabar sí/no' }[x]}
+              </button>
+            ))}
+          </div>
+        </Campo>
+      )
     case 'comando':
       return (
         <>
@@ -561,6 +664,7 @@ export function Editor() {
                   Borrar esta página
                 </button>
               )}
+              <SeccionObs api={api} />
             </>
           ) : !boton ? (
             <>

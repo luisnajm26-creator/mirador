@@ -31,7 +31,7 @@ interface Suma {
 export const carpetaClaude = () => process.env.CLAUDE_CONFIG_DIR || path.join(os.homedir(), '.claude')
 
 /** «2026-11-30» en la hora de esta PC (no en UTC: el día termina a medianoche de aquí). */
-function fechaLocal(ms: number) {
+export function fechaLocal(ms: number) {
   const d = new Date(ms)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }

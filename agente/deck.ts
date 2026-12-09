@@ -3,9 +3,12 @@
  * Aquí viven las acciones (rutas, comandos); a la tablet solo le llega `deckVisible`.
  */
 import crypto from 'node:crypto'
-import fs from 'node:fs'
 import path from 'node:path'
-import type { AccionDeck, BotonDeck, Deck, ModoDeck } from '../shared/protocolo.js'
+import { guardarJson, leerJson } from './archivo.js'
+import { ACCIONES_OBS, type AccionDeck, type BotonDeck, type Deck, type ModoDeck } from '../shared/protocolo.js'
+
+/** Un nombre de proceso razonable («Discord», «Teams», «steam»): sin rutas ni comodines. */
+export const procesoValido = (p: string) => /^[\w .()+-]{1,80}$/.test(p)
 
 const boton = (nombre: string, accion: AccionDeck, color?: string): BotonDeck => ({ id: crypto.randomUUID(), nombre, accion, color })
 
@@ -41,7 +44,7 @@ export function normalizarModo(m: unknown): ModoDeck {
       .filter(a => a && typeof a.ruta === 'string' && a.ruta)
       .map(a => ({ ruta: texto(a.ruta, 500), argumentos: a.argumentos ? texto(a.argumentos, 500) : undefined, nombre: texto(a.nombre, 60) })),
     cerrar: lista<ModoDeck['cerrar'][number]>(x.cerrar)
-      .filter(c => c && /^[\w .()+-]{1,80}$/.test(String(c.proceso)))
+      .filter(c => c && procesoValido(String(c.proceso)))
       .map(c => ({ proceso: String(c.proceso), nombre: texto(c.nombre || c.proceso, 60), forzar: c.forzar === true })),
     salida: x.salida && typeof x.salida.id === 'string' ? { id: texto(x.salida.id, 200), nombre: texto(x.salida.nombre, 100) } : undefined,
     volumen: porciento(x.volumen),
@@ -64,7 +67,7 @@ export function normalizarDeck(d: unknown): Deck | null {
     filas,
     paginas: x.paginas.slice(0, 20).map(p => {
       const botones = (Array.isArray(p.botones) ? p.botones : []).slice(0, columnas * filas).map(b =>
-        b && typeof b === 'object' && b.accion && tipos.includes(b.accion.tipo) && (b.accion.tipo !== 'obs' || ['guardar', 'repeticion', 'grabar'].includes(b.accion.accion))
+        b && typeof b === 'object' && b.accion && tipos.includes(b.accion.tipo) && (b.accion.tipo !== 'obs' || (ACCIONES_OBS as readonly string[]).includes(b.accion.accion))
           ? { id: String(b.id || crypto.randomUUID()), nombre: String(b.nombre ?? '').slice(0, 40), icono: typeof b.icono === 'string' && b.icono.startsWith('data:image/') ? b.icono : undefined, color: /^#[0-9a-f]{6}$/i.test(String(b.color)) ? b.color : undefined, accion: b.accion.tipo === 'modo' ? { tipo: 'modo' as const, modo: normalizarModo(b.accion.modo) } : b.accion }
           : null,
       )
@@ -76,19 +79,14 @@ export function normalizarDeck(d: unknown): Deck | null {
 
 export function iniciarDeck(carpeta: string) {
   const archivo = path.join(carpeta, 'deck.json')
-  let deck: Deck = deckInicial()
-  try {
-    deck = normalizarDeck(JSON.parse(fs.readFileSync(archivo, 'utf8'))) ?? deck
-  } catch {
-    // primera vez: el deck inicial
-  }
+  // primera vez (o archivo roto): el deck inicial
+  let deck: Deck = leerJson(archivo, normalizarDeck) ?? deckInicial()
 
   return {
     actual: () => deck,
     guardar(nuevo: Deck) {
       deck = nuevo
-      fs.mkdirSync(carpeta, { recursive: true })
-      fs.writeFileSync(archivo, JSON.stringify(deck, null, 2))
+      guardarJson(archivo, deck)
     },
     buscar(id: string) {
       for (const p of deck.paginas) for (const b of p.botones) if (b?.id === id) return b
