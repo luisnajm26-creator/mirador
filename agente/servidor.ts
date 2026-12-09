@@ -37,6 +37,8 @@ import {
   ACCIONES_DISCORD,
   type AccionDiscord,
   type EstadoDiscord,
+  type Chat,
+  type ResumenChat,
   type Letra,
   PROTOCOLO,
   PUERTO,
@@ -210,6 +212,9 @@ export function iniciarServidor(opciones: {
   alObs: (accion: AccionObs) => Promise<{ ok: boolean; error?: string }>
   /** un botón de la tarjeta Discord (ya validado); responde como un botón del deck */
   alDiscord: (accion: AccionDiscord) => Promise<{ ok: boolean; error?: string }>
+  /** los chats de Claude, para leerlos en la tablet */
+  alChats: () => Promise<ResumenChat[]>
+  alChat: (id: string) => Promise<Chat | null>
   alAudio: (accion: AccionAudio) => Promise<{ ok: boolean; error?: string }>
   /** id fijo de esta PC (va en el vínculo) */
   equipoId: string
@@ -474,6 +479,18 @@ export function iniciarServidor(opciones: {
         if (!(ACCIONES_DISCORD as readonly string[]).includes(m.accion)) return
         const id = `discord:${m.accion}`
         void opciones.alDiscord(m.accion).then(r => enviar(ws, { tipo: 'deckHecho', id, ...r }))
+      } else if (m.tipo === 'chats') {
+        void opciones.alChats().then(
+          chats => enviar(ws, { tipo: 'chats', chats }),
+          e => console.warn('Chats:', e),
+        )
+      } else if (m.tipo === 'chat') {
+        const id = m.id
+        if (typeof id !== 'string') return
+        void opciones.alChat(id).then(
+          chat => enviar(ws, { tipo: 'chat', id, chat }),
+          e => console.warn('Chats:', e),
+        )
       } else if (m.tipo === 'notificacion') {
         // solo estas acciones, con datos de la forma correcta
         if (m.accion === 'descartar' && Number.isInteger(m.id)) opciones.alNotificacion({ accion: 'descartar', id: m.id })

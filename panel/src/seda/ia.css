@@ -512,3 +512,112 @@
     opacity: 0;
   }
 }
+
+/* ---------- chats ---------- */
+
+.sesion-leer,
+.ia-chats,
+.chat-volver {
+  border: 0;
+  border-radius: 999px;
+  background: var(--pista);
+  color: var(--tinta);
+  font-family: var(--letra);
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+.sesion-leer:active,
+.ia-chats:active,
+.chat-volver:active,
+.chats-uno:active {
+  transform: scale(0.97);
+}
+.sesion-leer {
+  flex: none;
+  padding: 6px 12px;
+  font-size: 12.5px;
+}
+.ia-chats {
+  flex: none;
+  margin-top: auto;
+  padding: 11px;
+  font-size: 14px;
+}
+.chats {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.chats-uno {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 12px 15px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--pista);
+  color: var(--tinta);
+  font-family: var(--letra);
+  text-align: left;
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+.chats-uno b {
+  font-size: 15px;
+  font-weight: 800;
+}
+.chats-uno span {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--tinta-2);
+}
+.chat-volver {
+  padding: 7px 13px;
+  margin-bottom: 10px;
+  font-size: 13px;
+}
+/* alto fijo: la conversación se desplaza sola y «volver» y la X se quedan arriba */
+.chat {
+  height: calc(100vh - 230px);
+  overflow-y: auto;
+  touch-action: pan-y;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.chat-mensaje {
+  flex: none;
+  max-width: 88%;
+  padding: 10px 14px;
+  border-radius: 16px;
+  font-size: 14.5px;
+  font-weight: 650;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.chat-mensaje.tu {
+  align-self: flex-end;
+  background: color-mix(in srgb, var(--acento) 24%, transparent);
+}
+.chat-mensaje.claude {
+  align-self: flex-start;
+  background: var(--pista);
+}
+.chat-accion {
+  flex: none;
+  margin: 0;
+  padding-left: 4px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--tinta-3);
+}
+.chat-nota {
+  margin: 20px 0;
+  text-align: center;
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--tinta-2);
+}

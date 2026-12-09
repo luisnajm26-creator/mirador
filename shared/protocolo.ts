@@ -449,7 +449,31 @@ export interface Letra {
 export const claveCancion = (titulo: string, artista: string) => `${titulo}|${artista}`
 
 /* ---------- IA (fase 7): lo que hacen Claude y otras IAs en la PC ----------
- * Solo de ida: la tablet mira y avisa, nunca le manda nada a una IA (ni aprueba permisos). */
+ * La tablet mira, avisa y puede leer los chats; todavía no le manda nada a una IA (ni aprueba
+ * permisos). */
+
+/** Un chat de Claude Code guardado en la PC. */
+export interface ResumenChat {
+  id: string
+  titulo: string
+  proyecto: string
+  /** cuándo cambió por última vez (ms) */
+  actualizado: number
+}
+
+export interface MensajeChat {
+  de: 'tu' | 'claude' | 'accion'
+  texto: string
+  /** cuántas acciones seguidas resume (solo se ve la última) */
+  veces?: number
+}
+
+export interface Chat {
+  id: string
+  titulo: string
+  /** los últimos mensajes, del más viejo al más nuevo */
+  mensajes: MensajeChat[]
+}
 
 /** trabajando: haciendo algo; esperando: te necesita (un permiso, una pregunta); listo: terminó su turno */
 export type EstadoSesionIA = 'trabajando' | 'esperando' | 'listo'
@@ -547,6 +571,9 @@ export type DeAgente =
   /** una IA terminó o te necesita: el panel lo muestra emergente con un sonido */
   | { tipo: 'avisoIA'; aviso: AvisoIA }
   | { tipo: 'usoIA'; uso: UsoIA }
+  /** solo a quien los pidió */
+  | { tipo: 'chats'; chats: ResumenChat[] }
+  | { tipo: 'chat'; id: string; chat: Chat | null }
   /** de la salida del agente hasta que la tablet dibujó el cuadro, en ms (sin la captura y la compresión) */
   | { tipo: 'pantallaRetraso'; ms: number }
 
@@ -573,6 +600,9 @@ export type DePanel =
   | { tipo: 'obs'; accion: AccionObs }
   /** silenciarse, ensordecerse o traer Discord al frente (solo las de ACCIONES_DISCORD) */
   | { tipo: 'discord'; accion: AccionDiscord }
+  /** la lista de chats de Claude, o uno (para leerlos) */
+  | { tipo: 'chats' }
+  | { tipo: 'chat'; id: string }
   /** que la PC le mande (o deje de mandarle) su pantalla a este panel (ver PANTALLA) */
   | { tipo: 'pantalla'; activo: boolean; ajustes?: AjustesPantalla }
   /** de vez en cuando: ya se dibujó el cuadro que salió del agente en `t` (para medir el retraso) */

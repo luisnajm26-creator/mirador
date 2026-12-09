@@ -22,6 +22,8 @@ import {
   claveCancion,
   type AccionDiscord,
   type AccionObs,
+  type Chat,
+  type ResumenChat,
   type EstadoJuego,
   type EstadoDiscord,
   type EstadoObs,
@@ -173,6 +175,27 @@ export function simularDiscord(accion: AccionDiscord) {
     alResultado?.(`discord:${accion}`, true)
   }, 200)
 }
+
+/** Chats inventados, para la hoja «Chats de Claude». */
+export const chatsDePrueba = (): ResumenChat[] => [
+  { id: 'demo-1', titulo: 'Arreglar el botón de guardar', proyecto: 'Mirador', actualizado: Date.now() - 2 * 60_000 },
+  { id: 'demo-2', titulo: 'Notificaciones en segundo plano', proyecto: 'Cabina', actualizado: Date.now() - 3 * 3600_000 },
+  { id: 'demo-3', titulo: 'Convertir un PDF a EPUB', proyecto: 'Libros', actualizado: Date.now() - 2 * 86400_000 },
+]
+
+export const chatDePrueba = (id: string): Chat => ({
+  id,
+  titulo: chatsDePrueba().find(c => c.id === id)?.titulo ?? 'Arreglar el botón de guardar',
+  mensajes: [
+    { de: 'tu', texto: 'El botón de guardar a veces no responde. ¿Puedes revisarlo?' },
+    { de: 'accion', texto: 'Leyendo Editor.tsx', veces: 3 },
+    { de: 'claude', texto: 'Ya encontré el problema: el botón se desactivaba mientras se guardaba y, si fallaba, nunca volvía a activarse.' },
+    { de: 'tu', texto: 'Arréglalo, por favor.' },
+    { de: 'accion', texto: 'Editando Editor.tsx', veces: 1 },
+    { de: 'accion', texto: 'Correr las pruebas', veces: 2 },
+    { de: 'claude', texto: 'Listo. Ahora el botón vuelve a activarse aunque falle, y muestra el motivo debajo.\n\nLas pruebas pasan.' },
+  ],
+})
 
 let modoSim: string | null = null
 let obsSim: EstadoObs = { conectado: true, repeticion: true, grabando: false, clip: { nombre: 'Replay 2026-12-02 19-41-08.mkv', cuando: Date.now() - 6 * 60_000 } }

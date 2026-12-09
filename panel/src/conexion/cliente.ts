@@ -9,13 +9,14 @@
 import { CIERRE, ESPECTRO, leerMensaje, PANTALLA, PROTOCOLO, SONIDO, type AccionAudio, type AccionDiscord, type AjustesPantalla, type AccionMusica, type AccionNotificacion, type AccionObs, type DeAgente, type DePanel, type FuenteSonido, type Sistema } from '../../../shared/protocolo'
 import { recibirIconoApp, recibirNotificaciones } from '../estado/avisos'
 import { recibirAvisoIA, recibirSesionesIA, recibirUsoIA } from '../estado/ia'
+import { recibirChat, recibirChats } from '../estado/chats'
 import { cuadrosDelSistema, recibirDiscord, recibirJuego, recibirObs } from '../estado/juego'
 import { historial, vaciarHistorial } from '../estado/historial'
 import { recibirEspectro, recibirLetra, recibirMusica, recibirPortada, useMusica } from '../estado/musica'
 import { usePanel } from '../estado/panel'
 import { forzarSimulador, type Platform } from '../platform'
 import { marcarResultado, useDeck } from '../estado/deck'
-import { crearSimulador, equipoDePrueba, simularBoton, simularControl, simularDiscord, simularNotificacion, simularObs } from './simulador'
+import { crearSimulador, equipoDePrueba, simularBoton, chatDePrueba, chatsDePrueba, simularControl, simularDiscord, simularNotificacion, simularObs } from './simulador'
 import { BINARIO, crearSesion, TEXTO, type Sesion } from './cifrado'
 import { firmar, guardarVinculo, leerVinculo } from './vinculo'
 import { cambiarSonido, elegirFuente, recibirSonido, useSonido } from '../musica/transmision'
@@ -87,6 +88,17 @@ export function ecoPantalla(t: number) {
 export function cambiarFuenteSonido(fuente: FuenteSonido) {
   elegirFuente(fuente)
   if (useSonido.getState().activo) enviarAlAgente?.({ tipo: 'sonido', activo: true, fuente })
+}
+
+/** La lista de chats de Claude, o uno: la respuesta llega como mensaje aparte. */
+export function pedirChats() {
+  if (usePanel.getState().conexion === 'simulador') return recibirChats(chatsDePrueba())
+  enviarAlAgente?.({ tipo: 'chats' })
+}
+
+export function pedirChat(id: string) {
+  if (usePanel.getState().conexion === 'simulador') return recibirChat(id, chatDePrueba(id))
+  enviarAlAgente?.({ tipo: 'chat', id })
 }
 
 /** Un botón de la tarjeta Discord: la respuesta llega como la de un botón con id «discord:<acción>». */
@@ -391,6 +403,12 @@ export function iniciarConexion(platform: Platform) {
           break
         case 'usoIA':
           recibirUsoIA(m.uso)
+          break
+        case 'chats':
+          recibirChats(m.chats)
+          break
+        case 'chat':
+          recibirChat(m.id, m.chat)
           break
         case 'pantallaRetraso':
           recibirRetraso(m.ms)

@@ -270,7 +270,11 @@
   margin-bottom: 14px;
 }
 .hoja-cabeza h2 {
-  margin: 0;
+  min-width: 0;
+  margin: 0 12px 0 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font-size: 19px;
   font-weight: 850;
 }

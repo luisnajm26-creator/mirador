@@ -20,7 +20,7 @@ El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase
 | `npm run dev` | El panel en el navegador (Vite, puerto 5173). Sin agente, a los 2,5 s usa el **simulador** (datos inventados) |
 | `npm run agente` | Compila y abre el agente (ícono azul en la bandeja). Para no chocar con otra copia: `npx electron . --user-data-dir=<carpeta aparte>`. Con `-- --editor` abre el editor del deck y con `-- --vincular` el código para vincular. Desarrollo: `MIRADOR_CAPTURA=<png>` captura esa ventana, `MIRADOR_CODIGO=<8 caracteres>` fija el código, `MIRADOR_SIN_USB=1` fuerza el Wi-Fi |
 | Acceso directo «Mirador (desarrollo)» | Lo crea `powershell -File scripts\acceso-directo.ps1` (`-Inicio`: también al prender la PC). Corre `scripts/abrir-desarrollo.ps1`: cierra la versión instalada y la de desarrollo, compila agente y panel solo si cambiaron y abre Electron sin terminal |
-| `npm test` | Pruebas de lo que está escrito dos veces y debe dar los mismos bytes (cifrado, firma, vínculo por código) y de `normalizarDeck` (`pruebas/seguridad.test.ts`), y la conexión con Discord contra uno de mentira (`pruebas/discord.test.ts`). Node sobre los .ts |
+| `npm test` | Pruebas de lo que está escrito dos veces y debe dar los mismos bytes (cifrado, firma, vínculo por código) y de `normalizarDeck` (`pruebas/seguridad.test.ts`), y la conexión con Discord contra uno de mentira (`pruebas/discord.test.ts`) y los chats y límites de Claude (`pruebas/chats.test.ts`). Node sobre los .ts |
 | `npm run build` | `tsc -b` + `vite build` (→ `dist/`) + compila el agente (→ `dist-agente/`) + `npm run sensores` |
 | `npm run ayudante` | Compila el ayudante (C#, .NET 8, sin administrador: música y espectro) en `dist-ayudante/`. El agente lo abre solo |
 | `npm run sensores` | Compila el programa de sensores (C#, .NET 8) en `dist-sensores/`. Probar una lectura: `dist-sensores\MiradorSensores.exe --una` |
@@ -57,7 +57,9 @@ agente/                 main.ts (bandeja, ciclo de 1 s), servidor.ts (HTTP + Web
                         editor.ts + preload.cts (ventana «Editar el deck» y su puente seguro),
                         salud.ts (lo de hoy para la tarjeta «Salud»: uso, sin pausa, máximas y tiempo caliente; salud.json),
                         ia.ts (eventos de Claude/otras IAs → sesiones, pasos y avisos), uso.ts (tokens de
-                        ~/.claude/projects, leídos por partes; límites de la línea de estado),
+                        ~/.claude/projects, leídos por partes; límites de la línea de estado, guardados en
+                        limites.json), chats.ts (los chats de Claude para leerlos en la tablet: solo cuando
+                        se piden, y solo lo escrito, las respuestas y qué acciones hizo),
                         claudeCode.ts (pone/quita los hooks http y la línea de estado en settings.json),
                         letras.ts (busca la letra en lrclib.net al cambiar de canción; caché en <datos>/letras),
                         modos.ts (encender/apagar un modo: foto de antes, aplicar, volver; planes de energía,
@@ -104,7 +106,8 @@ panel/src/
   editor/               Editor (ventana de la PC, modo #editor), teclas.ts (nombres = ayudante/Teclas.cs),
                         simulado.ts (puente de mentira con ?simulador#editor)
   estado/deck.ts        deck visible, estado del audio y resultado de cada toque
-  ia/PaginaIA.tsx       sesiones (estado, pedido, qué hace, pasos), uso de 7 días y límites; estado/ia.ts,
+  ia/PaginaIA.tsx       sesiones (estado, pedido, qué hace, pasos), uso de 7 días y límites; Chats.tsx (hoja con
+                        la lista y la conversación; estado/chats.ts), estado/ia.ts,
                         lib/sonido.ts (campanita con WebAudio para los avisos de la IA)
   pantalla/             PaginaPantalla (tarjeta y pantalla completa en un portal), video.ts (VideoDecoder + lienzo),
                         Ajustes (hoja: ampliar o duplicar, resolución, 30/60 y calidad; se guardan en la tablet)

@@ -11,11 +11,14 @@
  * estado de Claude Code (ver claudeCode.ts), que se los manda al agente. Lo único que sí queda
  * escrito es cuando se llega al límite («You've hit your 5-hour limit»), con la hora a la que se
  * reinicia: eso se usa para el aviso de «bloqueado».
+ * La línea de estado solo corre en la terminal, así que lo último que mandó se guarda
+ * (limites.json) y cada porcentaje vale hasta que su ventana se reinicia.
  */
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import type { LimiteIA, UsoIA } from '../shared/protocolo.js'
+import { guardarJson, leerJson } from './archivo.js'
 
 const DIAS = 7
 const CADA_MS = 30_000
@@ -36,14 +39,24 @@ export function fechaLocal(ms: number) {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
 }
 
-export function iniciarUso(eventos: { cambio: (uso: UsoIA) => void; conectado: () => boolean }) {
+/** Los porcentajes que siguen diciendo algo: los de una ventana que ya se reinició, no. */
+export function limitesVigentes(l: UsoIA['limites'], ahora = Date.now()): UsoIA['limites'] {
+  if (!l) return null
+  // sin hora de reinicio, a las 6 h ya no dice nada
+  const vale = (v?: LimiteIA) => (v && ahora < (v.reinicia ?? l.cuando + 6 * 3600_000) ? v : undefined)
+  const cincoHoras = vale(l.cincoHoras)
+  const sieteDias = vale(l.sieteDias)
+  return cincoHoras || sieteDias ? { cincoHoras, sieteDias, cuando: l.cuando } : null
+}
+
+export function iniciarUso(eventos: { cambio: (uso: UsoIA) => void; conectado: () => boolean }, archivoLimites: string) {
   // por día → por modelo → suma
   const porDia = new Map<string, Map<string, Suma>>()
   // una respuesta larga se escribe en varias líneas con el mismo id y los mismos tokens: se cuenta una vez
   const vistos = new Map<string, string>() // id del mensaje → día
   const leidos = new Map<string, number>() // archivo → bytes ya leídos
   let bloqueo: UsoIA['bloqueo'] = null
-  let limites: UsoIA['limites'] = null
+  let limites: UsoIA['limites'] = leerJson(archivoLimites, d => (typeof (d as any)?.cuando === 'number' ? (d as NonNullable<UsoIA['limites']>) : null))
   let ultimo = ''
   let leyendo = false
 
@@ -148,9 +161,7 @@ export function iniciarUso(eventos: { cambio: (uso: UsoIA) => void; conectado: (
       .map(([modelo, s]) => ({ modelo, ...s }))
       .sort((a, b) => b.entrada + b.salida - (a.entrada + a.salida))
     if (bloqueo && bloqueo.hasta < Date.now()) bloqueo = null
-    // los límites de hace más de 6 h ya no dicen nada (la ventana de 5 h pasó)
-    const lim = limites && Date.now() - limites.cuando < 6 * 3600_000 ? limites : null
-    return { dias, hoy: hoyModelos, limites: lim, bloqueo, conectado: eventos.conectado() }
+    return { dias, hoy: hoyModelos, limites: limitesVigentes(limites), bloqueo, conectado: eventos.conectado() }
   }
 
   function avisarSiCambio() {
@@ -203,6 +214,7 @@ export function iniciarUso(eventos: { cambio: (uso: UsoIA) => void; conectado: (
       const sieteDias = limite(r.seven_day)
       if (!cincoHoras && !sieteDias) return
       limites = { cincoHoras, sieteDias, cuando: Date.now() }
+      guardarJson(archivoLimites, limites)
       avisarSiCambio()
     },
     /** Después de una respuesta de Claude hay tokens nuevos: se revisa sin esperar los 30 s. */

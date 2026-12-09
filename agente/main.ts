@@ -13,6 +13,7 @@ import { responderBusquedas } from './busqueda.js'
 import { abrirSobre, acordarLlave, cerrarSobre, codigoNuevo } from './emparejar.js'
 import { crearVentanaVincular } from './ventanaVincular.js'
 import { iniciarAyudante } from './ayudante.js'
+import { iniciarChats } from './chats.js'
 import { iniciarClaudeCode } from './claudeCode.js'
 import { iniciarIA } from './ia.js'
 import { iniciarLetras } from './letras.js'
@@ -172,7 +173,8 @@ async function arrancar() {
     },
     aviso: a => servidor.enviarAvisoIA(a),
   })
-  const uso = iniciarUso({ cambio: u => servidor.enviarUsoIA(u), conectado: () => claudeCode.conectado() })
+  const uso = iniciarUso({ cambio: u => servidor.enviarUsoIA(u), conectado: () => claudeCode.conectado() }, path.join(app.getPath('userData'), 'limites.json'))
+  const chats = iniciarChats()
   // letras sincronizadas (lrclib.net): se buscan al cambiar de canción
   const letras = iniciarLetras(app.getPath('userData'), { cambio: l => servidor.enviarLetra(l), activas: () => ajustes.letras() })
   let ultimaMusica: Parameters<typeof letras.alCambiarMusica>[0] = { activa: false }
@@ -278,6 +280,8 @@ async function arrancar() {
       if (d.hook_event_name === 'Stop') uso.revisarPronto()
     },
     alLineaClaude: d => uso.linea(d),
+    alChats: () => chats.lista(),
+    alChat: id => chats.leer(id),
     alEventoIA: d => ia.generico(d),
     estadoIA: () => ({ sesiones: ia.lista(), uso: uso.actual() }),
     alAudio: async accion => {

@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react'
 import { usePresencia } from '../lib/presencia'
 import { IconoCampana, IconoIA, IconoInicio, IconoMando, IconoMedidor, IconoNota, IconoPantalla, IconoRejilla } from '../seda/Iconos'
 import { DetalleAviso } from '../avisos/Detalle'
+import { HojaChats } from '../ia/Chats'
 import { HojaPantalla } from '../pantalla/Ajustes'
 import { Emergente } from '../avisos/Emergente'
 import { PaginaAvisos } from '../avisos/PaginaAvisos'
@@ -61,6 +62,7 @@ export function App() {
           <Controles />
           <DetalleAviso />
           <HojaPantalla />
+          <HojaChats />
           <Emergente />
           <Vincular />
         </div>

@@ -4,11 +4,14 @@
  *   está haciendo ahora y su lista de pasos.
  * - Uso: tokens de hoy y de los últimos 7 días, por modelo (de los registros de Claude Code).
  * - Límites: los del plan (5 horas y semana), si la línea de estado de Claude Code los manda.
+ * - Chats: se pueden leer (Chats.tsx).
  * Todo es solo para mirar: desde aquí no se le manda nada a ninguna IA.
  */
 import { useEffect, useRef, useState } from 'react'
 import type { LimiteIA, SesionIA } from '../../../shared/protocolo'
+import { abrirChats, verChat } from '../estado/chats'
 import { useIA } from '../estado/ia'
+import { hace } from '../lib/hace'
 import { Cifra } from '../seda/Cifra'
 import { IconoIA, IconoMedidor, IconoPalomita, IconoReloj } from '../seda/Iconos'
 import { Barra, Etiqueta, Tarjeta } from '../seda/Tarjeta'
@@ -75,6 +78,11 @@ function Sesion({ s, orden }: { s: SesionIA; orden: number }) {
         <span className="sesion-tiempo">
           {ESTADOS[s.estado]} · <Transcurrido desde={s.desde} />
         </span>
+        {s.fuente === 'Claude' && (
+          <button className="sesion-leer" onClick={() => verChat(s.id)}>
+            Leer ›
+          </button>
+        )}
       </header>
 
       {s.pedido && <p className="sesion-pedido">«{s.pedido}»</p>}
@@ -153,6 +161,9 @@ function Sesiones() {
           ))}
         </div>
       )}
+      <button className="ia-chats" onClick={abrirChats}>
+        Ver todos los chats
+      </button>
     </Tarjeta>
   )
 }
@@ -268,14 +279,25 @@ function Limites() {
         </div>
       )}
       {limites ? (
-        <div className="limites">
-          <Limite nombre="5 horas" l={limites.cincoHoras} />
-          <Limite nombre="Semana" l={limites.sieteDias} />
-        </div>
+        <>
+          <div className="limites">
+            <Limite nombre="5 horas" l={limites.cincoHoras} />
+            <Limite nombre="Semana" l={limites.sieteDias} />
+          </div>
+          <span className="detalle">Medido {hace(limites.cuando)} en la terminal</span>
+        </>
       ) : (
         !bloqueo && (
           <p className="ia-nota">
-            Los porcentajes los da la línea de estado de Claude Code: aparecen aquí después de usar <b>claude</b> en la terminal.
+            {uso?.conectado === false ? (
+              <>
+                Primero conecta Claude Code: en la PC, ícono de Mirador → <b>Conectar Claude Code</b>.
+              </>
+            ) : (
+              <>
+                La app de Claude no los comparte. En la PC abre una terminal, escribe <b>claude</b> y mándale un mensaje: aparecen aquí y se quedan hasta que se reinicien.
+              </>
+            )}
           </p>
         )
       )}
