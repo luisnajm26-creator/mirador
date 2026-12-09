@@ -8,6 +8,7 @@
  * - Sin `description` en la configuración, VideoDecoder espera Annex B, que es como llega.
  */
 import { create } from 'zustand'
+import { ajustesDePantalla, type AjustesPantalla } from '../../../shared/protocolo'
 import { estaPaginando } from '../anim/tiempo'
 import { ecoPantalla } from '../conexion/cliente'
 
@@ -19,9 +20,28 @@ interface EstadoPantalla {
   mbits: number
   /** de la salida del agente hasta dibujarse, en ms (lo mide el agente con el eco) */
   retraso: number | null
+  /** cómo se pide la pantalla (se recuerdan en la tablet) */
+  ajustes: AjustesPantalla
+  /** si la hoja de ajustes está abierta */
+  ajustando: boolean
 }
 
-export const usePantalla = create<EstadoPantalla>(() => ({ activo: false, fps: 0, mbits: 0, retraso: null }))
+const CLAVE_AJUSTES = 'mirador.pantalla'
+
+function ajustesGuardados() {
+  try {
+    return ajustesDePantalla(JSON.parse(localStorage.getItem(CLAVE_AJUSTES) ?? 'null'))
+  } catch {
+    return ajustesDePantalla(null)
+  }
+}
+
+export const usePantalla = create<EstadoPantalla>(() => ({ activo: false, fps: 0, mbits: 0, retraso: null, ajustes: ajustesGuardados(), ajustando: false }))
+
+export function guardarAjustes(ajustes: AjustesPantalla) {
+  localStorage.setItem(CLAVE_AJUSTES, JSON.stringify(ajustes))
+  usePantalla.setState({ ajustes })
+}
 
 let lienzo: HTMLCanvasElement | null = null
 let decodificador: VideoDecoder | null = null

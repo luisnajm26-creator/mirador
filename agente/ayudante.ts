@@ -191,8 +191,9 @@ export function iniciarAyudante(exe: string, eventos: EventosAyudante) {
     brillo: (valor: number) => hecho({ tipo: 'brillo', valor: Math.round(valor) }),
     noMolestar: (activo: boolean) => hecho({ tipo: 'noMolestar', activo }),
     /** Conecta o desconecta el monitor virtual (la tablet como segunda pantalla); false si no se pudo. */
-    async monitorVirtual(activo: boolean) {
-      const r = await pedir({ tipo: 'monitorVirtual', activo })
+    async monitorVirtual(activo: boolean, resolucion: string | null = null) {
+      const [ancho, alto] = resolucion?.split('x').map(Number) ?? [0, 0]
+      const r = await pedir({ tipo: 'monitorVirtual', activo, ancho, alto })
       if (!r.ok) console.warn(`Monitor virtual: ${String(r.error)}`)
       return r.ok === true
     },

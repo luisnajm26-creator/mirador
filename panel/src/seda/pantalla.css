@@ -99,3 +99,53 @@
   opacity: 0;
   pointer-events: none;
 }
+
+/* ---------- la hoja de ajustes ---------- */
+
+.pantalla-ajustes {
+  margin-right: auto;
+}
+.ajuste {
+  margin-top: 18px;
+  transition: opacity 300ms ease;
+}
+.ajuste.apagado {
+  opacity: 0.35;
+  pointer-events: none;
+}
+.ajuste h3 {
+  margin: 0 0 8px;
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--tinta-2);
+}
+.ajuste p {
+  margin: 8px 0 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--tinta-2);
+}
+.ajuste-opciones {
+  display: flex;
+  gap: 8px;
+}
+.ajuste-opciones button {
+  flex: 1;
+  padding: 13px 8px;
+  border: 0;
+  border-radius: 14px;
+  background: var(--pista);
+  color: var(--tinta);
+  font-family: var(--letra);
+  font-size: 14.5px;
+  font-weight: 750;
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+.ajuste-opciones button:active {
+  transform: scale(0.96);
+}
+.ajuste-opciones button[aria-checked='true'] {
+  background: var(--acento);
+  color: #fff;
+}

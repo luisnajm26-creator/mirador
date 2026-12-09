@@ -16,3 +16,15 @@ Antes de empezar: agente nuevo abierto en la PC (acceso directo «Mirador (desar
 | 10 | Con la pantalla a la vista, pasa de página varias veces | El deslizamiento sigue suave |
 | 11 | Abre el panel en el navegador de la PC (`http://localhost:47200`) | El botón dice «Ábrela desde la tablet» y no se puede tocar |
 | 12 | Si las letras se ven muy chicas en la tablet | En Configuración → Pantalla, elige el monitor virtual y pon la escala en 150 % (Windows la recuerda) |
+
+## Ajustes
+
+| # | Qué hacer | Qué debe pasar |
+|---|---|---|
+| 13 | Página Pantalla → «Ajustes» | Se abre la hoja: modo, resolución, cuadros por segundo y calidad |
+| 14 | Viendo la pantalla, cambiar la resolución a 1920 × 1080 | En un par de segundos el video cambia (quedan franjas arriba y abajo) |
+| 15 | Poner 30 cuadros | Arriba de la tarjeta dice unos 30 fps |
+| 16 | Poner calidad «Ligera» | Llega cerca de 6 Mbit/s; se ve un poco menos nítido |
+| 17 | Cambiar a «Duplicar» | Ves lo mismo que en tu monitor y el monitor virtual desaparece; la resolución queda apagada |
+| 18 | Volver a «Ampliar» | Regresa el segundo monitor |
+| 19 | Cerrar la app de la tablet y abrirla | Los ajustes siguen como los dejaste |

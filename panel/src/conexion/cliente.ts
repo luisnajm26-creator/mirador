@@ -6,7 +6,7 @@
  * se quedan en pantalla. En el navegador de desarrollo, si a los 2,5 s no apareció el agente,
  * se usan datos inventados; en cuanto el agente aparece, se pasa a los reales.
  */
-import { CIERRE, ESPECTRO, leerMensaje, PANTALLA, PROTOCOLO, SONIDO, type AccionAudio, type AccionDiscord, type AccionMusica, type AccionNotificacion, type AccionObs, type DeAgente, type DePanel, type FuenteSonido, type Sistema } from '../../../shared/protocolo'
+import { CIERRE, ESPECTRO, leerMensaje, PANTALLA, PROTOCOLO, SONIDO, type AccionAudio, type AccionDiscord, type AjustesPantalla, type AccionMusica, type AccionNotificacion, type AccionObs, type DeAgente, type DePanel, type FuenteSonido, type Sistema } from '../../../shared/protocolo'
 import { recibirIconoApp, recibirNotificaciones } from '../estado/avisos'
 import { recibirAvisoIA, recibirSesionesIA, recibirUsoIA } from '../estado/ia'
 import { cuadrosDelSistema, recibirDiscord, recibirJuego, recibirObs } from '../estado/juego'
@@ -19,7 +19,7 @@ import { crearSimulador, equipoDePrueba, simularBoton, simularControl, simularDi
 import { BINARIO, crearSesion, TEXTO, type Sesion } from './cifrado'
 import { firmar, guardarVinculo, leerVinculo } from './vinculo'
 import { cambiarSonido, elegirFuente, recibirSonido, useSonido } from '../musica/transmision'
-import { cambiarPantalla, recibirCuadro, recibirRetraso, usePantalla } from '../pantalla/video'
+import { cambiarPantalla, guardarAjustes, recibirCuadro, recibirRetraso, usePantalla } from '../pantalla/video'
 
 let iniciada = false
 /** Pide conectarse ya (por ejemplo, recién vinculada por Wi-Fi); lo pone `iniciarConexion`. */
@@ -69,7 +69,13 @@ export function alternarSonido() {
 /** Ver (o dejar de ver) la pantalla de la PC aquí. */
 export function verPantalla(activo: boolean) {
   cambiarPantalla(activo)
-  enviarAlAgente?.({ tipo: 'pantalla', activo })
+  enviarAlAgente?.({ tipo: 'pantalla', activo, ajustes: usePantalla.getState().ajustes })
+}
+
+/** Otros ajustes: se guardan y, si se está viendo, la PC cambia la captura al momento. */
+export function ajustarPantalla(cambio: Partial<AjustesPantalla>) {
+  guardarAjustes({ ...usePantalla.getState().ajustes, ...cambio })
+  if (usePantalla.getState().activo) verPantalla(true)
 }
 
 /** Ya se dibujó el cuadro que salió del agente en `t`: el agente calcula el retraso. */

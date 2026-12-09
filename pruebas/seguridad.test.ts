@@ -17,6 +17,7 @@ import { iniciarVinculos } from '../agente/vinculos.ts'
 import * as tablet from '../panel/src/conexion/cifrado.ts'
 import { emparejar } from '../panel/src/conexion/emparejar.ts'
 import { firmar } from '../panel/src/conexion/vinculo.ts'
+import { ajustesDePantalla } from '../shared/protocolo.ts'
 
 const llave = Buffer.alloc(32, 7).toString('base64')
 const reto = Buffer.alloc(32, 9).toString('base64')
@@ -115,4 +116,10 @@ test('deck: un botón con datos malos se descarta y uno bueno se queda', () => {
   )
   assert.equal(c.accion.modo.energia, undefined)
   assert.equal(normalizarDeck({ paginas: [] }), null)
+})
+
+test('ajustes de pantalla: lo que venga raro de la tablet no llega a FFmpeg', () => {
+  assert.deepEqual(ajustesDePantalla({ modo: 'x', resolucion: '1920x1080; calc', fps: 1000, mbits: '99M' }), { modo: 'ampliar', resolucion: null, fps: 60, mbits: 12 })
+  assert.deepEqual(ajustesDePantalla({ modo: 'duplicar', resolucion: '1920x1080', fps: 30, mbits: 6 }), { modo: 'duplicar', resolucion: '1920x1080', fps: 30, mbits: 6 })
+  assert.equal(ajustesDePantalla(undefined).fps, 60)
 })

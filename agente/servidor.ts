@@ -42,6 +42,8 @@ import {
   PUERTO,
   PUERTO_USB,
   PANTALLA,
+  ajustesDePantalla,
+  type AjustesPantalla,
   type AccionAudio, type AccionMusica,
   type DeAgente,
   type DeckVisible,
@@ -62,8 +64,8 @@ export interface Panel {
   via: 'usb' | 'navegador' | 'wifi'
   /** ida y vuelta del último ping, en ms */
   latencia: number | null
-  /** si pidió ver la pantalla de la PC */
-  pantalla: boolean
+  /** cómo pidió ver la pantalla de la PC; null si no la pidió */
+  pantalla: AjustesPantalla | null
   /** se le saltaron cuadros (iba atrasado): hasta el próximo cuadro clave no se le manda nada */
   esperaClave: boolean
   /** si pidió el sonido de la PC, y de dónde */
@@ -291,7 +293,7 @@ export function iniciarServidor(opciones: {
       via: pedido.socket.localPort === PUERTO_USB ? 'usb' : esLocal(ip) ? 'navegador' : 'wifi',
       latencia: null,
       sonido: null,
-      pantalla: false,
+      pantalla: null,
       esperaClave: true,
     }
     const quien = panel.via === 'usb' ? 'USB' : `Wi-Fi ${ip}`
@@ -480,7 +482,7 @@ export function iniciarServidor(opciones: {
         else if (m.accion === 'mostrarApp' && typeof m.app === 'string') opciones.alNotificacion({ accion: 'mostrarApp', app: m.app })
       } else if (m.tipo === 'pantalla') {
         // el navegador de esta PC no: se vería a sí mismo dentro de sí mismo
-        panel.pantalla = m.activo === true && panel.via !== 'navegador'
+        panel.pantalla = m.activo === true && panel.via !== 'navegador' ? ajustesDePantalla(m.ajustes) : null
         panel.esperaClave = true
         opciones.alCambiar()
       } else if (m.tipo === 'pantallaEco') {

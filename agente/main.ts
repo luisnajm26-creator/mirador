@@ -26,7 +26,7 @@ import { iniciarDiscord } from './discord.js'
 import { prepararEditor } from './editor.js'
 import { iniciarSalud } from './salud.js'
 import { iniciarSensores } from './sensores.js'
-import { iniciarPantalla } from './pantalla.js'
+import { iniciarPantalla, resolucionesVirtuales } from './pantalla.js'
 import { iniciarServidor } from './servidor.js'
 import { vigilarUsb } from './usb.js'
 import { direccionesLocales, iniciarVinculos } from './vinculos.js'
@@ -85,7 +85,7 @@ async function arrancar() {
         tareaSensores: path.join(raiz, 'agente', 'tarea-sensores.ps1'),
       }
 
-  const equipo = await leerEquipo()
+  const equipo = { ...(await leerEquipo()), resoluciones: resolucionesVirtuales() }
   const vinculos = iniciarVinculos(app.getPath('userData'))
   const deck = iniciarDeck(app.getPath('userData'))
   const ajustes = iniciarAjustes(app.getPath('userData'))
@@ -220,7 +220,7 @@ async function arrancar() {
   })
   const pantalla = iniciarPantalla(
     (cuadro, clave) => servidor.enviarPantalla(cuadro, clave),
-    si => ayudante.monitorVirtual(si),
+    (si, resolucion) => ayudante.monitorVirtual(si, resolucion),
   )
   const servidor = iniciarServidor({
     carpetaPanel: path.join(raiz, 'dist'),
@@ -231,7 +231,8 @@ async function arrancar() {
       // el espectro (60 por segundo) solo se calcula si alguien está mirando
       ayudante.espectro(servidor.paneles().length > 0)
       ayudante.ping(servidor.paneles().length > 0)
-      void pantalla.activar(servidor.paneles().some(p => p.pantalla))
+      // una sola captura: la del primer panel que la pidió
+      void pantalla.activar(servidor.paneles().find(p => p.pantalla)?.pantalla ?? null)
       // una sola captura para todos: si algún panel pidió todo, todo; si no, solo la música
       const fuentes = servidor.paneles().map(p => p.sonido)
       ayudante.sonido(fuentes.includes('todo') ? 'todo' : fuentes.includes('musica') ? 'musica' : null)
@@ -589,7 +590,7 @@ async function arrancar() {
             juegos.cerrar()
             sensores.cerrar()
             // antes que cerrar el ayudante: él desconecta el monitor virtual
-            void pantalla.activar(false)
+            void pantalla.activar(null)
             ayudante.cerrar()
             servidor.cerrar()
             app.quit()

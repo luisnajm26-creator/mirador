@@ -36,6 +36,7 @@ export const equipoDePrueba: Equipo = {
   hilos: 12,
   gpus: ['AMD Radeon RX 5700 XT'],
   ramTotal: 32 * GB,
+  resoluciones: ['2200x1440', '1920x1080'],
 }
 
 /** Un valor que camina al azar sin salirse de sus límites. */

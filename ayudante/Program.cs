@@ -101,7 +101,7 @@ while ((linea = Console.In.ReadLine()) != null)
                 Hecho(Sistema.PonerNoMolestar(raiz.GetProperty("activo").GetBoolean()));
                 break;
             case "monitorVirtual":
-                Hecho(Sistema.MonitorVirtual(raiz.GetProperty("activo").GetBoolean()));
+                Hecho(Sistema.MonitorVirtual(raiz.GetProperty("activo").GetBoolean(), raiz.GetProperty("ancho").GetInt32(), raiz.GetProperty("alto").GetInt32()));
                 break;
             case "ping":
                 juegos.Ping(raiz.GetProperty("activo").GetBoolean());

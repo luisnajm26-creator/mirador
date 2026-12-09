@@ -106,7 +106,8 @@ panel/src/
   estado/deck.ts        deck visible, estado del audio y resultado de cada toque
   ia/PaginaIA.tsx       sesiones (estado, pedido, qué hace, pasos), uso de 7 días y límites; estado/ia.ts,
                         lib/sonido.ts (campanita con WebAudio para los avisos de la IA)
-  pantalla/             PaginaPantalla (tarjeta y pantalla completa en un portal), video.ts (VideoDecoder + lienzo)
+  pantalla/             PaginaPantalla (tarjeta y pantalla completa en un portal), video.ts (VideoDecoder + lienzo),
+                        Ajustes (hoja: ampliar o duplicar, resolución, 30/60 y calidad; se guardan en la tablet)
   paginas/Paginas.tsx   Inicio, Música y Rendimiento (App.tsx las ordena: Inicio, Música, Deck, Avisos, IA, Juego, Rendimiento, Pantalla)
   platform/             web o android: direcciones del agente y si se permite el simulador
 android/.../MainActivity.java   pantalla encendida, pantalla completa, pide 120 Hz; registra MiradorPlugin

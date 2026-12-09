@@ -42,6 +42,9 @@ export function PaginaPantalla() {
           </button>
         </div>
         <div className="pantalla-botones">
+          <button className="pantalla-dejar pantalla-ajustes" onClick={() => usePantalla.setState({ ajustando: true })}>
+            Ajustes
+          </button>
           <button className="pantalla-dejar" onClick={() => setCompleta(true)} disabled={!activo}>
             Pantalla completa
           </button>

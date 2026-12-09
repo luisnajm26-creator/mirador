@@ -171,7 +171,7 @@ public static class Sistema
     // (Su tubería acepta SETDISPLAYCOUNT 0, pero el controlador vuelve a crear uno.)
 
     /// <summary>Conecta o desconecta el monitor virtual. Devuelve null si salió bien o el motivo.</summary>
-    public static string? MonitorVirtual(bool conectar)
+    public static string? MonitorVirtual(bool conectar, int ancho = 0, int alto = 0)
     {
         string? nombre = null;
         var otros = new List<string>();
@@ -187,12 +187,16 @@ public static class Sistema
         var modo = new DEVMODE { dmSize = (short)Marshal.SizeOf<DEVMODE>(), dmFields = DM_POSITION | DM_PELSWIDTH | DM_PELSHEIGHT };
         if (conectar)
         {
-            // desconectado, Windows olvida su tamaño: el más grande que ofrece (2200×1440, el de la tablet,
-            // si está en vdd_settings.xml), a la derecha de los otros monitores
+            // desconectado, Windows olvida su tamaño: el pedido si lo ofrece; si no, el más grande
+            // (2200×1440, el de la tablet, si está en vdd_settings.xml). A la derecha de los otros
             var m = new DEVMODE { dmSize = modo.dmSize };
             for (int i = 0; EnumDisplaySettings(nombre, i, ref m); i++)
-                if ((long)m.dmPelsWidth * m.dmPelsHeight > (long)modo.dmPelsWidth * modo.dmPelsHeight)
+            {
+                bool pedido = m.dmPelsWidth == ancho && m.dmPelsHeight == alto;
+                if (pedido || (long)m.dmPelsWidth * m.dmPelsHeight > (long)modo.dmPelsWidth * modo.dmPelsHeight)
                     (modo.dmPelsWidth, modo.dmPelsHeight) = (m.dmPelsWidth, m.dmPelsHeight);
+                if (pedido) break;
+            }
             foreach (var otro in otros)
                 if (EnumDisplaySettings(otro, ENUM_CURRENT_SETTINGS, ref m))
                     modo.dmPositionX = Math.Max(modo.dmPositionX, m.dmPositionX + m.dmPelsWidth);

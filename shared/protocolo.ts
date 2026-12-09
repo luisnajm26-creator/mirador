@@ -30,6 +30,30 @@ export interface Equipo {
   gpus: string[]
   /** bytes */
   ramTotal: number
+  /** las del monitor virtual («2200x1440»); vacío o sin dato si no está instalado */
+  resoluciones?: string[]
+}
+
+/** Cómo se ve la pantalla de la PC en la tablet. La tablet los guarda y los manda al pedirla. */
+export interface AjustesPantalla {
+  /** ampliar: la tablet es un monitor más (el virtual); duplicar: lo mismo que el principal */
+  modo: 'ampliar' | 'duplicar'
+  /** al ampliar; null: la más grande que haya */
+  resolucion: string | null
+  fps: 30 | 60
+  /** calidad, en Mbit/s */
+  mbits: 6 | 12 | 20
+}
+
+/** Lo que llegue de fuera (la tablet, o lo guardado) con forma válida: terminan en los argumentos de FFmpeg. */
+export function ajustesDePantalla(x: unknown): AjustesPantalla {
+  const a = (x ?? {}) as Partial<Record<keyof AjustesPantalla, unknown>>
+  return {
+    modo: a.modo === 'duplicar' ? 'duplicar' : 'ampliar',
+    resolucion: typeof a.resolucion === 'string' && /^\d{3,4}x\d{3,4}$/.test(a.resolucion) ? a.resolucion : null,
+    fps: a.fps === 30 ? 30 : 60,
+    mbits: a.mbits === 6 || a.mbits === 20 ? a.mbits : 12,
+  }
 }
 
 export interface Disco {
@@ -550,7 +574,7 @@ export type DePanel =
   /** silenciarse, ensordecerse o traer Discord al frente (solo las de ACCIONES_DISCORD) */
   | { tipo: 'discord'; accion: AccionDiscord }
   /** que la PC le mande (o deje de mandarle) su pantalla a este panel (ver PANTALLA) */
-  | { tipo: 'pantalla'; activo: boolean }
+  | { tipo: 'pantalla'; activo: boolean; ajustes?: AjustesPantalla }
   /** de vez en cuando: ya se dibujó el cuadro que salió del agente en `t` (para medir el retraso) */
   | { tipo: 'pantallaEco'; t: number }
   /** que la PC le mande (o deje de mandarle) su sonido a este panel */
