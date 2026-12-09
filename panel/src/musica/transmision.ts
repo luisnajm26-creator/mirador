@@ -2,7 +2,9 @@
  * El sonido de la PC en la tablet. Llega en paquetes de ~50 ms (ver SONIDO en shared/protocolo.ts)
  * y cada uno se programa con WebAudio justo detrás del anterior, sobre un «colchón» de COLCHON
  * segundos: así un paquete que llega un poco tarde por el Wi-Fi no se oye cortado.
- * - Si el colchón se vacía (un corte largo), se vuelve a juntar antes de seguir sonando.
+ * - Si el colchón se vacía (un corte largo), se vuelve a juntar antes de seguir sonando, y uno más
+ *   grande (hasta COLCHON_MAXIMO): si el panel se atrasa al pasar de página, el corte pasa una vez
+ *   y no a cada deslizada. Un poco más de retraso no se nota en la música; los cortes sí.
  * - Si se acumula de más (llegó una ráfaga atrasada), se tiran paquetes: el retraso no crece.
  * shortcut: el reloj de la PC y el de la tablet no van exactamente igual; con horas de uso el colchón
  * se vacía o se llena de vez en cuando (un corte mínimo). Si molesta, ajustar la velocidad poco a poco.
@@ -12,6 +14,7 @@ import type { FuenteSonido } from '../../../shared/protocolo'
 import { obtener } from '../lib/sonido'
 
 const COLCHON = 0.15
+const COLCHON_MAXIMO = 0.35
 const MAXIMO = 0.5
 
 const CLAVE_FUENTE = 'mirador.sonidoFuente'
@@ -29,6 +32,7 @@ export function elegirFuente(fuente: FuenteSonido) {
 let volumen: GainNode | null = null
 /** cuándo empieza el próximo paquete, en el reloj del contexto de audio */
 let siguiente = 0
+let colchon = COLCHON
 
 /** Prende o apaga el sonido en la tablet. Va en el toque del botón: sin toque, la WebView no suena. */
 export function cambiarSonido(activo: boolean) {
@@ -45,6 +49,7 @@ export function cambiarSonido(activo: boolean) {
   volumen.gain.setValueAtTime(volumen.gain.value, t)
   volumen.gain.linearRampToValueAtTime(activo ? 1 : 0, t + 0.2)
   siguiente = 0
+  colchon = COLCHON
   useSonido.setState({ activo })
 }
 
@@ -58,7 +63,10 @@ export function recibirSonido(paquete: Uint8Array) {
   if (cuadros === 0 || frecuencia < 3000 || frecuencia > 768000) return
 
   const ahora = c.currentTime
-  if (siguiente < ahora) siguiente = ahora + COLCHON
+  if (siguiente < ahora) {
+    if (siguiente > 0) colchon = Math.min(COLCHON_MAXIMO, colchon + 0.05) // se vació: no el primer paquete
+    siguiente = ahora + colchon
+  }
   else if (siguiente - ahora > MAXIMO) return
 
   // si la frecuencia de la PC no es la de la tablet, WebAudio la convierte al tocar

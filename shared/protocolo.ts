@@ -92,6 +92,18 @@ export interface Sistema {
   encendida: number
   /** null si el programa de sensores no está corriendo */
   sensores: Sensores | null
+  /** lo de hoy (lo cuenta el agente aunque la tablet esté apagada); falta en un agente viejo */
+  salud?: SaludPC
+}
+
+/** Lo de hoy, para la tarjeta «Salud». Se reinicia a medianoche. */
+export interface SaludPC {
+  /** segundos frente a la PC hoy (teclado o mouse en los últimos 2 min) */
+  usoHoy: number
+  /** segundos de uso sin una pausa de 5 min */
+  usoSeguido: number
+  /** por pieza: la temperatura más alta de hoy y cuántos segundos estuvo caliente (ver shared/calor.ts) */
+  calor: Partial<Record<'cpu' | 'gpu' | 'puntoCaliente', { maxima: number; caliente: number }>>
 }
 
 /** Lo que suena en la PC (el control de medios de Windows). Lo lee el ayudante (ayudante/Musica.cs). */

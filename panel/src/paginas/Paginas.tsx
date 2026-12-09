@@ -14,6 +14,7 @@ import { Nucleos } from '../tarjetas/Nucleos'
 import { Procesador } from '../tarjetas/Procesador'
 import { Red } from '../tarjetas/Red'
 import { Reloj } from '../tarjetas/Reloj'
+import { Salud } from '../tarjetas/Salud'
 import { Temperaturas } from '../tarjetas/Temperaturas'
 
 /** Inicio: el resumen. El acomodo (horizontal o vertical) lo decide la rejilla en CSS. */
@@ -87,6 +88,7 @@ export function Rendimiento() {
       <Temperaturas orden={1} />
       <CargaYTemperatura area="cpu2" orden={2} titulo="Procesador" icono={<IconoChip />} carga={historial.cpu} temperatura={historial.cpuTemperatura} color="--acento" hayTemperatura={tempCpu} />
       <CargaYTemperatura area="gpu2" orden={3} titulo="Gráfica" icono={<IconoGpu />} carga={historial.gpu} temperatura={historial.gpuTemperatura} color="--violeta" hayTemperatura={tempGpu} />
+      <Salud orden={4} />
     </div>
   )
 }

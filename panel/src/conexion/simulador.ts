@@ -231,6 +231,10 @@ export function crearSimulador(
   const tempGpu = caminante(55, 40, 84, 2.5)
   const fps = caminante(144, 60, 165, 10)
   let encendida = 3 * 86400 + 4 * 3600 + 17 * 60
+  // 9 días sin reiniciar y 2 h 14 min sin pausa: para ver los avisos de la tarjeta «Salud»
+  encendida += 6 * 86400
+  let usoHoy = 5 * 3600 + 41 * 60
+  let usoSeguido = 2 * 3600 + 14 * 60
 
   // un juego abierto desde hace 47 min (hoy, 1 h 52 min), con OBS y la repetición encendida
   const juegoDesde = Date.now() - 47 * 60_000
@@ -286,6 +290,11 @@ export function crearSimulador(
           { nombre: 'Fan #2', rpm: 1240 },
         ],
         cuadros: { pid: 4242, proceso: 'JuegoDePrueba', tiempos: tiemposDeCuadro() },
+      },
+      salud: {
+        usoHoy: usoHoy++,
+        usoSeguido: usoSeguido++,
+        calor: { cpu: { maxima: 89.4, caliente: 7 * 60 + 12 }, gpu: { maxima: 81.2, caliente: 0 }, puntoCaliente: { maxima: 93.5, caliente: 0 } },
       },
     })
   }

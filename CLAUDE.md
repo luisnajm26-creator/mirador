@@ -32,6 +32,8 @@ El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase
 | `npx electron scripts/capturas.mjs` | Capturas del panel a tamaño de la tablet (horizontal y vertical, ambas páginas). Variables: `URL`, `CARPETA`, `ESPERA_MS`, `TEMA=light\|dark` |
 
 | `powershell -File scripts\medir-fluidez.ps1 [-Serie <adb>]` | Fluidez en la tablet con `gfxinfo`: quieta 5 s y deslizando |
+| `node scripts/medir-llegadas.mjs [s]` | Cada cuánto le llegan los datos a la tablet (mediana, p95, huecos de más de 1,5 s). Mismo `adb forward` que cdp.mjs |
+| `node scripts/medir-cortes.mjs [deslizadas]` | Desliza con adb y cuenta tareas largas del panel y silencios del sonido de la PC (con 0: 10 s quieta). Con el sonido prendido en la tablet |
 | `node scripts/cdp.mjs "<js>"` | Ejecuta JavaScript en el panel de la tablet (antes: `adb forward tcp:9240 localabstract:webview_devtools_remote_<pid>`). Sirve para quitar piezas y medir qué pesa |
 | `scripts\firewall-wifi.ps1 -Programa <exe>` | Como administrador: deja entrar a la tablet por Wi-Fi (solo puerto 47200, solo red local) |
 
@@ -53,6 +55,7 @@ agente/                 main.ts (bandeja, ciclo de 1 s), servidor.ts (HTTP + Web
                         ayudante.ts (abre el ayudante, pedidos con id y respuesta; el espectro a binario),
                         deck.ts (deck.json, deck inicial, normalizar), acciones.ts (ejecutar un botón),
                         editor.ts + preload.cts (ventana «Editar el deck» y su puente seguro),
+                        salud.ts (lo de hoy para la tarjeta «Salud»: uso, sin pausa, máximas y tiempo caliente; salud.json),
                         ia.ts (eventos de Claude/otras IAs → sesiones, pasos y avisos), uso.ts (tokens de
                         ~/.claude/projects, leídos por partes; límites de la línea de estado),
                         claudeCode.ts (pone/quita los hooks http y la línea de estado en settings.json),
@@ -80,7 +83,8 @@ panel/src/
                         emparejar.ts (vínculo por código, el par de agente/emparejar.ts)
   vincular/Vincular.tsx ventana «Vincular por Wi-Fi»: PCs encontradas por UDP, código, QR con la cámara (jsQR)
   avisos/               PaginaAvisos (grupos por app en mosaico, descartar, silenciar), Emergente, IconoDeApp
-  estado/avisos.ts      notificaciones, logos y el aviso emergente; estado/navegacion.ts (irAPagina)
+  estado/avisos.ts      notificaciones, logos y el aviso emergente; estado/navegacion.ts (irAPagina);
+                        estado/automatico.ts (ir solo a Música, Juego o IA según lo que pasa en la PC)
   estado/               panel.ts (zustand), historial.ts (series, fuera de React; cada una con su periodo),
                         musica.ts (canción y portada en zustand; espectro y sonoridad fuera de React)
   musica/               AhoraSuena (portada, vinilo, avance, controles, botón del sonido), transmision.ts (el sonido
@@ -89,8 +93,9 @@ panel/src/
   lib/paleta.ts         colores de una portada (de Mitzi), lib/color.ts (OKLab, de Mitzi)
   seda/                 seda.css + tarjetas.css (tokens, rejillas), Fondo (shader de tela), Cifra (dígitos
                         que ruedan), Grafica (canvas), Tarjeta/Etiqueta/Barra, Iconos
-  tarjetas/             Reloj, Procesador, Gpu, Memoria, Red, Discos, Nucleos, Temperaturas
-  lib/calor.ts          límites de temperatura por pieza (fresco, tibio, caliente)
+  tarjetas/             Reloj, Procesador, Gpu, Memoria, Red, Discos, Nucleos, Temperaturas, Salud (avisos: calor, ventilador, disco,
+                        RAM, sin pausa, sin reiniciar)
+  lib/calor.ts          reexporta shared/calor.ts: límites por pieza (fresco, tibio, caliente); los usa también el agente
   deck/                 PaginaDeck (rejilla con proporción, pestañas, aviso de error), BotonDeck (toque, vibración,
                         sello, estado del volumen/micrófono)
   editor/               Editor (ventana de la PC, modo #editor), teclas.ts (nombres = ayudante/Teclas.cs),
@@ -153,6 +158,9 @@ docs/pruebas/           listas de pruebas para el autor
 - **Pantalla de la PC**: FFmpeg sale de winget (`agente/pantalla.ts` lo busca en `WinGet\Packages`; `MIRADOR_FFMPEG` fuerza otro). Con las dos gráficas de esta PC, AMF rechaza los cuadros de `ddagrab` directo («SubmitInput() failed with error 18»): pasan por `hwdownload`. En «ultralowlatency» AMF ignora `-g`: el cuadro clave se fuerza (`-force_key_frames`). El monitor virtual es el `output_idx=1` de DXGI (`MIRADOR_PANTALLA` fuerza otro). Se conecta/desconecta con `ChangeDisplaySettingsEx` (`Sistema.MonitorVirtual`), no con la tubería de Virtual Display Driver (con 0 monitores vuelve a crear uno). Desinstalarlo: Administrador de dispositivos → Adaptadores de pantalla → Virtual Display Driver → Desinstalar. No capturar la tablet mientras muestra la PC (se ve lo que hay en tu pantalla): medir con los números de la tarjeta.
 - **`Start-Process -WindowStyle Hidden` con Electron** esconde la primera ventana que abre (la pregunta de vincular la tablet quedaba invisible): `abrir-desarrollo.ps1` no lo usa.
 - **La app de Claude (de la Microsoft Store) redirige `AppData`** de todo lo que se abre desde su terminal a `%LOCALAPPDATA%\Packages\Claude_pzs8sxrjxfjjc\LocalCache\{Roaming,Local}`, y además lo cierra todo al cerrarse Claude. Un agente abierto desde ahí usa **otra copia** de `%APPDATA%\Mirador` (otros vínculos: la tablet «no existe en esta PC» para el Mirador de verdad) y escribe sus registros en otra `Mirador-desarrollo`. El Android SDK se instaló así: solo `platform-tools` está copiado a la carpeta real (`npm run android` solo funciona desde Claude). Para abrir Mirador desde Claude: `explorer.exe "<escritorio>\Mirador (desarrollo).lnk"`; para leer o cambiar algo de la carpeta real, un `.lnk` a un script abierto con `explorer.exe` (desde la terminal de Claude solo se ve la copia).
+- **CPU al 100 % (compilando)**: la red y los discos abren otro programa (netstat, PowerShell) y con la PC saturada eso tardaba segundos; el envío de cada segundo lo esperaba (huecos de 1,7 s). Ahora se leen aparte y se manda lo último (`datos.ts`), y el agente y el ayudante corren con prioridad «por encima de lo normal». Para medir: `scripts/medir-llegadas.mjs`. Una carga lanzada desde la terminal de Claude no sirve: su grupo de procesos la limita (~33 %); lanzarla con un `.lnk` por `explorer.exe`.
+- **El sonido se cortaba al pasar de página (por cable y por Wi-Fi: no era la conexión)**: todas las páginas seguían animándose (cifras, barras, vinilo) aunque no se vieran; al deslizar, el hilo principal de la WebView quedaba ocupado ~98 % y los paquetes de sonido (que se descifran y programan ahí) llegaban tarde al colchón de 0,15 s. Ahora las páginas a 2 o más de distancia llevan `.lejos` (`content-visibility: hidden`, en `pintar()` del Paginador) y el colchón crece solo hasta 0,35 s si se vacía. El tiempo del evento `Network.webSocketFrameReceived` de DevTools es el de llegada al panel, no al cable: no sirve para culpar a la red.
+- **Eventos de prueba al agente**: el `curl` de Git Bash no llega (sale por el proxy de la terminal); usar `Invoke-WebRequest` de PowerShell.
 - `usb.ts` le pone a cada comando de adb un límite propio: si el servidor de adb se cerraba entre la revisión y el comando, adb arrancaba otro, ese se quedaba con la salida y la revisión de cada 3 s se detenía para siempre.
 - `adb` está en `%LOCALAPPDATA%\Android\Sdk\platform-tools` (no en el PATH). Capturas de la tablet: `adb exec-out screencap -p`. Fluidez: `adb shell dumpsys gfxinfo io.github.luisnajm26creator.mirador`.
 

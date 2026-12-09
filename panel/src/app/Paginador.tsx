@@ -34,6 +34,11 @@ export function Paginador({ paginas }: { paginas: Pagina[] }) {
     puntos.current?.querySelectorAll('button').forEach((b, i) => {
       b.style.setProperty('--activo', String(Math.max(0, 1 - Math.abs(m.valor - i))))
     })
+    // Las páginas a 2 o más de distancia no se dibujan (.lejos: content-visibility). Sus cifras,
+    // barras y el vinilo seguían animándose sin verse: con eso, al deslizar el hilo principal se
+    // llenaba y el sonido de la PC se cortaba. Las vecinas sí, para que el arrastre no espere.
+    for (let i = 0; i < (pista.current?.children.length ?? 0); i++)
+      pista.current!.children[i].classList.toggle('lejos', Math.abs(m.valor - i) >= 2)
   }
 
   function animar() {

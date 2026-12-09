@@ -4,6 +4,7 @@
  */
 import { spawnSync } from 'node:child_process'
 import { app, dialog, Menu, nativeImage, safeStorage, shell, Tray } from 'electron'
+import os from 'node:os'
 import path from 'node:path'
 import { deckVisible, PUERTO, textoQr, type BotonDeck, type Notificacion } from '../shared/protocolo.js'
 import { ejecutar } from './acciones.js'
@@ -22,6 +23,7 @@ import { iniciarUso } from './uso.js'
 import { crearLector, leerEquipo } from './datos.js'
 import { iniciarDeck } from './deck.js'
 import { prepararEditor } from './editor.js'
+import { iniciarSalud } from './salud.js'
 import { iniciarSensores } from './sensores.js'
 import { iniciarPantalla } from './pantalla.js'
 import { iniciarServidor } from './servidor.js'
@@ -59,6 +61,14 @@ if (process.argv.includes('--desinstalar')) {
 }
 
 async function arrancar() {
+  // Por encima de lo normal: Mirador casi no usa CPU, pero con la PC al 100 % (una compilación)
+  // competía de igual a igual con decenas de hilos y los datos le llegaban tarde a la tablet.
+  // Así Windows lo atiende primero, y lo que compila apenas lo nota.
+  try {
+    os.setPriority(os.constants.priority.PRIORITY_ABOVE_NORMAL)
+  } catch {
+    // sin permiso para subirla: sigue igual
+  }
   const raiz = app.getAppPath()
   // Los programas en C#. En desarrollo, junto al código (npm run ayudante / sensores). Instalada,
   // en resources/programas: dentro de app.asar Windows no puede ejecutar nada.
@@ -344,13 +354,15 @@ async function arrancar() {
   const usb = vigilarUsb(PUERTO, () => actualizarMenu())
   const sensores = iniciarSensores(programas.sensores, programas.tareaSensores, () => actualizarMenu())
   const lector = crearLector()
+  const salud = iniciarSalud(app.getPath('userData'))
 
   // Cada segundo exacto (sin que el error del reloj se acumule) y solo si hay alguien mirando.
   const inicio = performance.now()
   let vuelta = 0
   const ciclo = async () => {
     try {
-      if (servidor.paneles().length > 0) servidor.enviarSistema(await lector.leer(sensores.actuales()))
+      salud.contar(sensores.actuales())
+      if (servidor.paneles().length > 0) servidor.enviarSistema({ ...(await lector.leer(sensores.actuales())), salud: salud.actual() })
     } catch (e) {
       console.error('No se pudieron leer los datos:', e)
     }
@@ -507,6 +519,7 @@ async function arrancar() {
           click: async () => {
             // primero el reverse, con el puerto todavía abierto (ver usb.parar)
             await usb.parar()
+      salud.guardar()
             juegos.cerrar()
             sensores.cerrar()
             // antes que cerrar el ayudante: él desconecta el monitor virtual

@@ -7,6 +7,7 @@
 import { spawn, type ChildProcess } from 'node:child_process'
 import crypto from 'node:crypto'
 import fs from 'node:fs'
+import os from 'node:os'
 import readline from 'node:readline'
 import { BANDAS, ESPECTRO, SONIDO, type AccionMusica, type FuenteSonido, type EstadoAudio, type Musica, type Notificacion } from '../shared/protocolo.js'
 
@@ -62,6 +63,12 @@ export function iniciarAyudante(exe: string, eventos: EventosAyudante) {
   function abrir() {
     if (cerrando || !fs.existsSync(exe)) return
     hijo = spawn(exe, [], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+    // como el agente (ver main.ts): el espectro y el sonido no se cortan con la PC al 100 %
+    try {
+      if (hijo.pid) os.setPriority(hijo.pid, os.constants.priority.PRIORITY_ABOVE_NORMAL)
+    } catch {
+      // se queda en normal
+    }
     readline.createInterface({ input: hijo.stdout! }).on('line', linea => {
       let m: { tipo?: string; id?: string; [k: string]: unknown }
       try {

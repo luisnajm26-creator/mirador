@@ -467,6 +467,11 @@ body {
   padding: 4px 24px 34px;
   overflow: hidden;
 }
+/* lejos de la vista (ver pintar() en Paginador.tsx): no se calcula ni se pinta nada adentro, pero
+   se conserva todo (el desplazamiento de las listas, los lienzos) para cuando vuelva */
+.pagina.lejos {
+  content-visibility: hidden;
+}
 
 .puntos {
   position: absolute;

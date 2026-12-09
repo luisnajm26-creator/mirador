@@ -8,6 +8,7 @@ import { PaginaDeck } from '../deck/PaginaDeck'
 import { PaginaIA } from '../ia/PaginaIA'
 import { PaginaJuego } from '../juego/PaginaJuego'
 import { PaginaPantalla } from '../pantalla/PaginaPantalla'
+import { iniciarCambioAutomatico } from '../estado/automatico'
 import { usePanel } from '../estado/panel'
 import { Inicio, Musica, Rendimiento } from '../paginas/Paginas'
 import { platform } from '../platform'
@@ -55,6 +56,7 @@ export function App() {
 
   useEffect(() => {
     iniciarConexion(platform)
+    iniciarCambioAutomatico()
     ocultarInicioTrasPintar()
     void inicioTerminado.then(() => setListo(true))
   }, [])

@@ -15,6 +15,6 @@ Antes de empezar: agente nuevo abierto en la PC (acceso directo «Mirador (desar
 | 7 | Cambia la salida de audio de la PC (audífonos ↔ bocinas) | En unos segundos la tablet vuelve a sonar |
 | 8 | Toca otra vez el botón | El sonido se apaga suave, sin golpe; el botón vuelve a gris |
 | 9 | Baja el volumen de la PC a 0 o silénciala | Anota si la tablet sigue sonando o también se calla (depende de Windows; es para decidir cómo hacer «solo en la tablet») |
-| 10 | Con el sonido prendido, pasa de página varias veces | El deslizamiento sigue suave y el sonido no se corta |
+| 10 | Con el sonido prendido, pasa de página varias veces, rápido, por cable y por Wi-Fi | El deslizamiento sigue suave. Puede haber uno o dos cortes chicos las primeras veces (el colchón crece solo); después ya no se corta |
 | 11 | Sin música en la PC (página Música: «No suena nada») | El botón sigue ahí, debajo del texto |
 | 12 | Abre el panel en el navegador de la PC (`http://localhost:47200`) | En Música **no** aparece el botón (sonaría el eco de lo que se captura) |

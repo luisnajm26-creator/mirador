@@ -86,10 +86,29 @@ export function crearLector() {
     return discos
   }
 
+  // La red y los discos abren otro programa (netstat, PowerShell). Con la PC al 100 % (una
+  // compilación, con el antivirus revisando cada archivo nuevo) abrirlo puede tardar segundos, y
+  // el envío de cada segundo se quedaba esperando. Ahora se leen aparte (una lectura a la vez) y
+  // cada segundo se manda lo último que haya: la red llega con un segundo de atraso, nada más.
+  let red: Sistema['red'] = { bajada: 0, subida: 0 }
+  let leyendoRed = false
+  let leyendoDiscos = false
+  function refrescar() {
+    if (!leyendoRed) {
+      leyendoRed = true
+      void leerRed().then(r => (red = r)).finally(() => (leyendoRed = false))
+    }
+    if (!leyendoDiscos) {
+      leyendoDiscos = true
+      void leerDiscos().finally(() => (leyendoDiscos = false))
+    }
+  }
+
   return {
     /** `sensores`: la última lectura del programa de sensores (C#), o null si no está corriendo. */
     async leer(sensores: Sensores | null): Promise<Sistema> {
-      const [red, discosActuales] = await Promise.all([leerRed(), leerDiscos()])
+      refrescar()
+      const discosActuales = discos
       const total = os.totalmem()
       return {
         cpu: leerCpu(),
