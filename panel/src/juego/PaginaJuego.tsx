@@ -13,13 +13,14 @@ import { accionObs } from '../conexion/cliente'
 import { useDeck } from '../estado/deck'
 import { seriesJuego, useJuego } from '../estado/juego'
 import { usePanel } from '../estado/panel'
-import { calor } from '../lib/calor'
+import { calor, type Pieza } from '../lib/calor'
 import { haceCuanto } from '../lib/formato'
 import { platform } from '../platform'
 import { Cifra } from '../seda/Cifra'
 import { Grafica } from '../seda/Grafica'
 import { IconoChip, IconoClip, IconoGrabar, IconoMando, IconoRed, IconoRepeticion } from '../seda/Iconos'
 import { Barra, Etiqueta, Tarjeta } from '../seda/Tarjeta'
+import { TarjetaDiscord } from './Discord'
 
 /** «47 min», «1 h 52 min» */
 function duracion(segundos: number) {
@@ -36,49 +37,51 @@ function useCadaTanto(ms: number) {
   }, [ms])
 }
 
+/** Los FPS en una franja: el número, sus detalles y el último minuto. */
 function TarjetaFps() {
   const cuadros = useJuego(s => s.cuadros)
   const hayJuego = useJuego(s => !!s.juego)
   const admin = usePanel(s => s.sistema?.sensores?.administrador)
   return (
     <Tarjeta area="fps" orden={0} className="t-fps">
-      <Etiqueta icono={<IconoMando />} texto="Cuadros por segundo" extra={cuadros ? (cuadros.conTiempos ? 'Con tiempos de cuadro' : 'Básico') : undefined} />
+      <div className="fps-lado">
+        <Etiqueta icono={<IconoMando />} texto="Cuadros por segundo" />
+        <span className="numero numero-grande">
+          {cuadros ? <Cifra texto={String(Math.round(cuadros.fps))} /> : '—'}
+          <span className="unidad">FPS</span>
+        </span>
+      </div>
       {cuadros ? (
         <>
-          <span className="numero numero-gigante">
-            <Cifra texto={String(Math.round(cuadros.fps))} />
-            <span className="unidad">FPS</span>
-          </span>
-          <div className="datos">
-            {cuadros.bajo != null && (
-              <span className="dato">
-                1 % más lento <b>{Math.round(cuadros.bajo)}</b>
-              </span>
-            )}
-            {cuadros.cuadro != null && (
-              <span className="dato">
-                Cuadro <b>{cuadros.cuadro.toFixed(1)} ms</b>
-              </span>
-            )}
-            {cuadros.peor != null && (
-              <span className={`dato ${cuadros.peor > 2.5 * (cuadros.cuadro ?? 99) ? 'dato-aviso' : ''}`}>
-                Peor <b>{cuadros.peor.toFixed(1)} ms</b>
-              </span>
-            )}
-          </div>
-          <Grafica alBorde segundos={60} topeMinimo={60} lineas={[{ serie: seriesJuego.fps, color: '--acento' }]} etiqueta={v => `${Math.round(v)} FPS`} />
+          {cuadros.conTiempos && (
+            <div className="datos fps-datos">
+              {cuadros.bajo != null && (
+                <span className="dato">
+                  1 % más lento <b>{Math.round(cuadros.bajo)}</b>
+                </span>
+              )}
+              {cuadros.cuadro != null && (
+                <span className="dato">
+                  Cuadro <b>{cuadros.cuadro.toFixed(1)} ms</b>
+                </span>
+              )}
+              {cuadros.peor != null && (
+                <span className={`dato ${cuadros.peor > 2.5 * (cuadros.cuadro ?? 99) ? 'dato-aviso' : ''}`}>
+                  Peor <b>{cuadros.peor.toFixed(1)} ms</b>
+                </span>
+              )}
+            </div>
+          )}
+          <Grafica segundos={60} topeMinimo={60} lineas={[{ serie: seriesJuego.fps, color: '--acento' }]} etiqueta={v => `${Math.round(v)} FPS`} />
         </>
       ) : (
-        <div className="juego-nada">
-          <b>{hayJuego ? 'Sin datos de cuadros' : 'Ningún juego abierto'}</b>
-          <span>
-            {hayJuego
-              ? admin
-                ? 'Este juego no dibuja con DirectX (por ejemplo, Vulkan u OpenGL).'
-                : 'Para ver los FPS y los tiempos de cuadro: en la PC, ícono de Mirador → «Activar todas las temperaturas».'
-              : 'Cuando abras un juego en la PC, aquí van sus FPS.'}
-          </span>
-        </div>
+        <p className="aviso fps-nada">
+          {hayJuego
+            ? admin
+              ? 'Este juego no dibuja con DirectX (por ejemplo, Vulkan u OpenGL).'
+              : 'Para ver los FPS: en la PC, ícono de Mirador → «Activar todas las temperaturas».'
+            : 'Cuando abras un juego en la PC, aquí van sus FPS.'}
+        </p>
       )}
     </Tarjeta>
   )
@@ -151,7 +154,7 @@ function TarjetaObs() {
   )
 }
 
-function Fila({ nombre, carga, temperatura, pieza }: { nombre: string; carga: number | null | undefined; temperatura: number | null | undefined; pieza: 'cpu' | 'gpu' }) {
+export function FilaCarga({ nombre, carga, temperatura, pieza }: { nombre: string; carga: number | null | undefined; temperatura: number | null | undefined; pieza: Pieza }) {
   return (
     <div className="carga-fila">
       <div className="carga-cabeza">
@@ -176,8 +179,8 @@ function TarjetaCarga() {
   return (
     <Tarjeta area="carga" orden={3} className="t-carga">
       <Etiqueta icono={<IconoChip />} texto="Carga" extra={gpu?.potencia != null ? `GPU ${Math.round(gpu.potencia)} W` : undefined} />
-      <Fila nombre="Procesador" carga={s?.cpu.carga} temperatura={s?.sensores?.cpu.temperatura} pieza="cpu" />
-      <Fila nombre="Gráfica" carga={gpu?.carga} temperatura={gpu?.temperatura} pieza="gpu" />
+      <FilaCarga nombre="Procesador" carga={s?.cpu.carga} temperatura={s?.sensores?.cpu.temperatura} pieza="cpu" />
+      <FilaCarga nombre="Gráfica" carga={gpu?.carga} temperatura={gpu?.temperatura} pieza="gpu" />
       {gpu?.memoriaUsada != null && gpu.memoriaTotal ? (
         <div className="carga-fila">
           <div className="carga-cabeza">
@@ -221,6 +224,7 @@ export function PaginaJuego() {
     <div className="rejilla juego">
       <TarjetaFps />
       <TarjetaJuego />
+      <TarjetaDiscord />
       <TarjetaObs />
       <TarjetaCarga />
       <TarjetaRed />

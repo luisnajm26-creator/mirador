@@ -203,12 +203,6 @@ export const IconoPalomita = () => (
   </svg>
 )
 
-export const IconoNucleos = () => (
-  <svg {...base}>
-    <path d="M4 20V10M9 20V4M14 20v-7M19 20V8" />
-  </svg>
-)
-
 /** Un control de juego. */
 export const IconoMando = () => (
   <svg {...base}>
@@ -292,5 +286,31 @@ export const IconoEscudo = () => (
   <svg {...base}>
     <path d="M12 3.5 5 6v5.5c0 4.2 2.9 7.6 7 9 4.1-1.4 7-4.8 7-9V6l-7-2.5Z" />
     <path d="m9 12 2.2 2.2L15.5 10" />
+  </svg>
+)
+
+export const IconoInicio = () => (
+  <svg {...base}>
+    <path d="m4 11 8-7 8 7v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19z" />
+    <path d="M10 20.5V14h4v6.5" />
+  </svg>
+)
+
+/** Los botones del deck: cuatro cuadros. */
+export const IconoRejilla = () => (
+  <svg {...base}>
+    <rect x="4" y="4" width="6.5" height="6.5" rx="1.8" />
+    <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.8" />
+    <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.8" />
+    <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.8" />
+  </svg>
+)
+
+/** Controles rápidos: dos deslizadores. */
+export const IconoControles = () => (
+  <svg {...base}>
+    <path d="M4 8h9M19 8h1M4 16h1M11 16h9" />
+    <circle cx="16" cy="8" r="2.6" />
+    <circle cx="8" cy="16" r="2.6" />
   </svg>
 )

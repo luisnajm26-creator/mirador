@@ -5,7 +5,8 @@
  * - si ya se configuró «Iniciar con Windows» la primera vez (para no volver a ponerlo si lo quitaste),
  * - si se buscan las letras de las canciones en lrclib.net (sí, salvo que lo apagues),
  * - la conexión con OBS: puerto, contraseña (cifrada por Windows con safeStorage: en el archivo no
- *   se puede leer) y si la repetición se enciende sola al jugar.
+ *   se puede leer) y si la repetición se enciende sola al jugar,
+ * - la conexión con Discord: el id de tu aplicación, su secreto y la llave (los dos cifrados).
  */
 import crypto from 'node:crypto'
 import path from 'node:path'
@@ -17,6 +18,7 @@ interface Ajustes {
   inicioConfigurado?: boolean
   letras?: boolean
   obs?: { activo: boolean; puerto: number; contrasenaCifrada: string | null; automatica: boolean }
+  discord?: { activo: boolean; id: string; secretoCifrado: string | null; llaveCifrada: string | null }
 }
 
 export function iniciarAjustes(carpeta: string) {
@@ -36,6 +38,14 @@ export function iniciarAjustes(carpeta: string) {
       contrasenaCifrada: typeof o.contrasenaCifrada === 'string' ? o.contrasenaCifrada : null,
       automatica: o.automatica !== false,
     }
+  const d = leido.discord
+  if (d && typeof d === 'object')
+    ajustes.discord = {
+      activo: d.activo === true,
+      id: typeof d.id === 'string' ? d.id : '',
+      secretoCifrado: typeof d.secretoCifrado === 'string' ? d.secretoCifrado : null,
+      llaveCifrada: typeof d.llaveCifrada === 'string' ? d.llaveCifrada : null,
+    }
   const guardar = () => guardarJson(archivo, ajustes)
   if (!ajustes.equipoId) {
     ajustes.equipoId = crypto.randomUUID()
@@ -48,6 +58,11 @@ export function iniciarAjustes(carpeta: string) {
     obs: () => ajustes.obs ?? { activo: false, puerto: 4455, contrasenaCifrada: null, automatica: true },
     cambiarObs(obs: NonNullable<Ajustes['obs']>) {
       ajustes = { ...ajustes, obs }
+      guardar()
+    },
+    discord: () => ajustes.discord ?? { activo: false, id: '', secretoCifrado: null, llaveCifrada: null },
+    cambiarDiscord(discord: NonNullable<Ajustes['discord']>) {
+      ajustes = { ...ajustes, discord }
       guardar()
     },
     cambiarLetras(si: boolean) {

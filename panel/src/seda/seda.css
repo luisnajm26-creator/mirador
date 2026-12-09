@@ -463,43 +463,14 @@ body {
 .pagina {
   flex: 0 0 100%;
   height: 100%;
-  /* abajo deja lugar para los puntos, que flotan encima */
-  padding: 4px 24px 34px;
+  /* abajo deja lugar para el dock, que flota encima */
+  padding: 4px 24px 74px;
   overflow: hidden;
 }
 /* lejos de la vista (ver pintar() en Paginador.tsx): no se calcula ni se pinta nada adentro, pero
    se conserva todo (el desplazamiento de las listas, los lienzos) para cuando vuelva */
 .pagina.lejos {
   content-visibility: hidden;
-}
-
-.puntos {
-  position: absolute;
-  left: 50%;
-  bottom: 12px;
-  transform: translateX(-50%);
-  display: flex;
-  justify-content: center;
-  gap: 8px;
-}
-.puntos button {
-  position: relative;
-  width: 7px;
-  height: 7px;
-  padding: 0;
-  border: 0;
-  border-radius: 7px;
-  background: var(--pista);
-  cursor: pointer;
-}
-.puntos button::after {
-  /* el relleno azul: su opacidad la mueve el paginador, cuadro a cuadro */
-  content: '';
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: var(--acento);
-  opacity: var(--activo, 0);
 }
 
 /* ---------- rejillas ---------- */

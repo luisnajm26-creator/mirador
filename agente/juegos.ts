@@ -21,7 +21,6 @@ export function iniciarJuegos(
     /** al abrirse un juego y al cerrarse (para OBS) */
     empieza: (nombre: string) => void
     termina: (nombre: string) => void
-    ping: (activo: boolean) => void
   },
 ) {
   const archivo = path.join(carpeta, 'juegos.json')
@@ -76,7 +75,6 @@ export function iniciarJuegos(
         eventos.empieza(actual.nombre)
       }
       ping = null
-      eventos.ping(!!actual)
       eventos.cambio(estado())
     },
 

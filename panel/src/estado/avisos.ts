@@ -11,11 +11,18 @@ import { useDeck } from './deck'
 interface EstadoAvisos {
   estado: EstadoNotificaciones | null
   iconos: Record<string, string>
+  /** el aviso abierto en grande (avisos/Detalle.tsx) */
+  detalle: Notificacion | null
+  /** los que se están yendo con su animación */
+  saliendo: Set<number>
   /** la última que llegó (para el aviso emergente); `vez` reinicia su animación */
   emergente: ({ tipo: 'notificacion'; notificacion: Notificacion } | { tipo: 'ia'; aviso: AvisoIA }) & { vez: number } | null
 }
 
-export const useAvisos = create<EstadoAvisos>(() => ({ estado: null, iconos: {}, emergente: null }))
+export const useAvisos = create<EstadoAvisos>(() => ({ estado: null, iconos: {}, emergente: null, detalle: null, saliendo: new Set() }))
+
+export const abrirDetalle = (n: Notificacion) => useAvisos.setState({ detalle: n })
+export const cerrarDetalle = () => useAvisos.setState({ detalle: null })
 
 let vez = 0
 

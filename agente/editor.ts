@@ -30,6 +30,11 @@ export function prepararEditor(opciones: {
     leer: () => { activo: boolean; puerto: number; hayContrasena: boolean; automatica: boolean; estado: unknown }
     guardar: (c: { activo: boolean; puerto: number; contrasena?: string | null; automatica: boolean }) => void
   }
+  /** la conexión con Discord (sin el secreto: solo si hay uno) y guardarla */
+  discord: {
+    leer: () => { activo: boolean; id: string; haySecreto: boolean; estado: unknown }
+    guardar: (c: { activo: boolean; id: string; secreto?: string; autorizar: boolean }) => void
+  }
 }) {
   let ventana: BrowserWindow | null = null
 
@@ -83,6 +88,19 @@ export function prepararEditor(opciones: {
       automatica: c.automatica !== false,
     })
     return opciones.obs.leer()
+  })
+  manejar('discord:leer', () => opciones.discord.leer())
+  manejar('discord:guardar', (_e, c: { activo: unknown; id: unknown; secreto?: unknown; autorizar?: unknown }) => {
+    const id = String(c?.id ?? '').trim()
+    if (id && !/^\d{15,25}$/.test(id)) throw new Error('El ID de la aplicación son solo números')
+    opciones.discord.guardar({
+      activo: c.activo === true,
+      id,
+      // undefined: no cambiar el que había
+      secreto: typeof c.secreto === 'string' && c.secreto ? c.secreto.trim().slice(0, 200) : undefined,
+      autorizar: c.autorizar === true,
+    })
+    return opciones.discord.leer()
   })
   manejar('deck:elegir-programa', async () => {
     const r = await dialog.showOpenDialog(ventana!, {

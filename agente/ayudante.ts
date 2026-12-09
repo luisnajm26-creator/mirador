@@ -53,6 +53,7 @@ export function iniciarAyudante(exe: string, eventos: EventosAyudante) {
   let cerrando = false
   let espectroActivo = false
   let sonido: FuenteSonido | null = null
+  let pingActivo = false
   // pedidos esperando respuesta, por id
   const pendientes = new Map<string, (m: Record<string, unknown>) => void>()
 
@@ -126,6 +127,7 @@ export function iniciarAyudante(exe: string, eventos: EventosAyudante) {
     // al volver a abrirse, recupera el estado del espectro
     if (espectroActivo) enviar({ tipo: 'espectro', activo: true })
     if (sonido) enviar({ tipo: 'sonido', activo: true, fuente: sonido })
+    if (pingActivo) enviar({ tipo: 'ping', activo: true })
   }
   abrir()
 
@@ -179,8 +181,10 @@ export function iniciarAyudante(exe: string, eventos: EventosAyudante) {
       return r.datos as EstadoSistema
     },
     salida: (dispositivo: string) => hecho({ tipo: 'salida', dispositivo }),
-    /** Ping a internet cada segundo (solo mientras haya un juego). */
+    /** Ping a internet cada segundo, mientras haya paneles mirando. */
     ping(activo: boolean) {
+      if (activo === pingActivo) return
+      pingActivo = activo
       enviar({ tipo: 'ping', activo })
     },
     volumenFijar: (valor: number) => hecho({ tipo: 'volumenFijar', valor: Math.round(valor) }),

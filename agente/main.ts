@@ -22,6 +22,7 @@ import { iniciarObs } from './obs.js'
 import { iniciarUso } from './uso.js'
 import { crearLector, leerEquipo } from './datos.js'
 import { iniciarDeck } from './deck.js'
+import { iniciarDiscord } from './discord.js'
 import { prepararEditor } from './editor.js'
 import { iniciarSalud } from './salud.js'
 import { iniciarSensores } from './sensores.js'
@@ -158,6 +159,12 @@ async function arrancar() {
   }
   // fase 7: lo que hacen Claude y otras IAs, y cuánto se ha usado Claude
   const claudeCode = iniciarClaudeCode(app.getPath('userData'))
+  // ya conectado: repara la línea de estado (su script pudo quedar en la carpeta de otro agente)
+  try {
+    if (claudeCode.conectado()) claudeCode.conectar()
+  } catch (e) {
+    console.error('Claude Code:', e)
+  }
   const ia = iniciarIA({
     cambio: sesiones => {
       servidor.enviarIA(sesiones)
@@ -185,12 +192,31 @@ async function arrancar() {
       actualizarMenu()
     },
   })
+  // Discord: igual que OBS, lo secreto se guarda cifrado por Windows
+  const cifrar = (texto: string) => safeStorage.encryptString(texto).toString('base64')
+  const descifrar = (texto: string | null) => {
+    try {
+      return texto ? safeStorage.decryptString(Buffer.from(texto, 'base64')) : null
+    } catch {
+      return null
+    }
+  }
+  const discord = iniciarDiscord({
+    configuracion: () => {
+      const c = ajustes.discord()
+      const llave = descifrar(c.llaveCifrada)
+      return { activo: c.activo, id: c.id, secreto: descifrar(c.secretoCifrado), llave: llave ? JSON.parse(llave) : null }
+    },
+    guardarLlave: llave => ajustes.cambiarDiscord({ ...ajustes.discord(), llaveCifrada: cifrar(JSON.stringify(llave)) }),
+    alCambiar: e => servidor.enviarDiscord(e),
+  })
+  // el último ping a internet (el ayudante lo mide mientras haya una tablet conectada)
+  let ultimoPing: number | null = null
   // el juego que se está jugando: tiempo, ping, y la repetición de OBS sola
   const juegos = iniciarJuegos(app.getPath('userData'), {
     cambio: j => servidor.enviarJuego(j),
     empieza: () => void obs.alEmpezarJuego(),
     termina: () => void obs.alTerminarJuego(),
-    ping: activo => ayudante.ping(activo),
   })
   const pantalla = iniciarPantalla(
     (cuadro, clave) => servidor.enviarPantalla(cuadro, clave),
@@ -204,6 +230,7 @@ async function arrancar() {
     alCambiar: () => {
       // el espectro (60 por segundo) solo se calcula si alguien está mirando
       ayudante.espectro(servidor.paneles().length > 0)
+      ayudante.ping(servidor.paneles().length > 0)
       void pantalla.activar(servidor.paneles().some(p => p.pantalla))
       // una sola captura para todos: si algún panel pidió todo, todo; si no, solo la música
       const fuentes = servidor.paneles().map(p => p.sonido)
@@ -252,9 +279,26 @@ async function arrancar() {
     alLineaClaude: d => uso.linea(d),
     alEventoIA: d => ia.generico(d),
     estadoIA: () => ({ sesiones: ia.lista(), uso: uso.actual() }),
+    alAudio: async accion => {
+      try {
+        await (accion === 'microfono' ? ayudante.microfono() : ayudante.volumen(accion))
+        return { ok: true }
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : String(e) }
+      }
+    },
     alObs: async accion => {
       try {
         await obs.accion(accion)
+        return { ok: true }
+      } catch (e) {
+        return { ok: false, error: e instanceof Error ? e.message : String(e) }
+      }
+    },
+    alDiscord: async accion => {
+      try {
+        // abrirlo no necesita la conexión: Windows trae Discord al frente
+        await (accion === 'abrir' ? shell.openExternal('discord://') : discord.accion(accion))
         return { ok: true }
       } catch (e) {
         return { ok: false, error: e instanceof Error ? e.message : String(e) }
@@ -297,7 +341,10 @@ async function arrancar() {
     },
     iconoApp: (app, icono) => servidor.enviarIconoApp(app, icono),
     juego: j => juegos.alDetectar(j),
-    ping: ms => juegos.alPing(ms),
+    ping: ms => {
+      ultimoPing = ms
+      juegos.alPing(ms)
+    },
   })
   // si el agente se cerró de golpe mientras la tablet veía la pantalla, el monitor virtual quedó conectado
   void ayudante.monitorVirtual(false)
@@ -321,6 +368,25 @@ async function arrancar() {
           c.contrasena === undefined ? antes.contrasenaCifrada : c.contrasena ? safeStorage.encryptString(c.contrasena).toString('base64') : null
         ajustes.cambiarObs({ activo: c.activo, puerto: c.puerto, contrasenaCifrada, automatica: c.automatica })
         obs.reconectar()
+      },
+    },
+    discord: {
+      leer: () => {
+        const c = ajustes.discord()
+        return { activo: c.activo, id: c.id, haySecreto: !!c.secretoCifrado, estado: discord.estado() }
+      },
+      guardar: c => {
+        const antes = ajustes.discord()
+        // otra aplicación u otro secreto: la llave anterior ya no sirve
+        const cambio = c.id !== antes.id || c.secreto !== undefined
+        ajustes.cambiarDiscord({
+          activo: c.activo,
+          id: c.id,
+          secretoCifrado: c.secreto === undefined ? antes.secretoCifrado : c.secreto ? cifrar(c.secreto) : null,
+          llaveCifrada: cambio ? null : antes.llaveCifrada,
+        })
+        if (c.autorizar) discord.autorizar()
+        else discord.reconectar()
       },
     },
     alGuardar: () => {
@@ -362,7 +428,7 @@ async function arrancar() {
   const ciclo = async () => {
     try {
       salud.contar(sensores.actuales())
-      if (servidor.paneles().length > 0) servidor.enviarSistema({ ...(await lector.leer(sensores.actuales())), salud: salud.actual() })
+      if (servidor.paneles().length > 0) servidor.enviarSistema({ ...(await lector.leer(sensores.actuales())), salud: salud.actual(), ping: ultimoPing })
     } catch (e) {
       console.error('No se pudieron leer los datos:', e)
     }

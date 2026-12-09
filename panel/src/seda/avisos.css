@@ -126,6 +126,7 @@
 .aviso-texto {
   flex: 1;
   min-width: 0;
+  cursor: pointer;
 }
 .aviso-titulo {
   display: flex;
@@ -241,6 +242,46 @@
   color: var(--acento);
 }
 
+/* ---------- un aviso en grande (en la hoja) ---------- */
+
+.detalle-aviso {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.detalle-aviso-cabeza {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.detalle-aviso-cabeza span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+.detalle-aviso-cabeza b {
+  overflow-wrap: anywhere;
+  font-size: 19px;
+  font-weight: 850;
+}
+.detalle-aviso-cabeza small {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--tinta-3);
+}
+.detalle-aviso-cabeza small::first-letter {
+  text-transform: uppercase;
+}
+.detalle-aviso p {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 600;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  color: var(--tinta-2);
+}
+
 /* ---------- aviso emergente ---------- */
 
 .emergente {
@@ -314,29 +355,4 @@
   font-size: 13.5px;
   font-weight: 600;
   color: var(--tinta-2);
-}
-
-/* ---------- contador de notificaciones (arriba) ---------- */
-
-.contador-avisos {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 7px 13px 7px 11px;
-  border: 0;
-  border-radius: 999px;
-  background: var(--tarjeta);
-  box-shadow:
-    inset 0 0 0 1px var(--borde),
-    0 4px 14px rgba(25, 32, 48, 0.06);
-  color: var(--tinta-2);
-  font-family: var(--numeros);
-  font-size: 14px;
-  cursor: pointer;
-  animation: entrar 500ms var(--curva) both;
-}
-.contador-avisos svg {
-  width: 16px;
-  height: 16px;
-  color: var(--acento);
 }

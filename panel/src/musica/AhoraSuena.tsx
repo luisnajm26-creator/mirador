@@ -172,6 +172,31 @@ function Controles() {
   );
 }
 
+/** El título en una línea; si no cabe, va y viene despacio para poder leerlo completo. */
+function Titulo({ texto }: { texto: string }) {
+  const caja = useRef<HTMLHeadingElement>(null);
+  const dentro = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    const h = caja.current!;
+    const medir = () => {
+      const sobra = Math.max(0, dentro.current!.offsetWidth - h.clientWidth);
+      h.style.setProperty("--sobra", `${-sobra}px`);
+      // a 40 px por segundo, más las pausas en cada punta (30 % de la vuelta)
+      h.style.setProperty("--vuelta", `${Math.max(5, sobra / 28)}s`);
+      h.classList.toggle("corre", sobra > 1);
+    };
+    const observador = new ResizeObserver(medir);
+    observador.observe(h);
+    observador.observe(dentro.current!);
+    return () => observador.disconnect();
+  }, []);
+  return (
+    <h2 className="ahora-titulo" ref={caja}>
+      <span ref={dentro}>{texto}</span>
+    </h2>
+  );
+}
+
 export function AhoraSuena({ orden }: { orden: number }) {
   const musica = useMusica((s) => s.musica);
   const portada = useMusica((s) => s.portada);
@@ -212,7 +237,7 @@ export function AhoraSuena({ orden }: { orden: number }) {
         {musica.activa ? (
           <>
             <div className="ahora-texto" key={clave}>
-              <h2 className="ahora-titulo">{musica.titulo || "Sin título"}</h2>
+              <Titulo texto={musica.titulo || "Sin título"} />
               {musica.artista && (
                 <div className="ahora-artista">{musica.artista}</div>
               )}

@@ -13,7 +13,7 @@ import { Cifra } from '../seda/Cifra'
 import { IconoIA, IconoMedidor, IconoPalomita, IconoReloj } from '../seda/Iconos'
 import { Barra, Etiqueta, Tarjeta } from '../seda/Tarjeta'
 
-const ESTADOS: Record<SesionIA['estado'], string> = {
+export const ESTADOS: Record<SesionIA['estado'], string> = {
   trabajando: 'Trabajando',
   esperando: 'Te necesita',
   listo: 'Terminó',

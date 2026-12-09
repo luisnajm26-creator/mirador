@@ -7,7 +7,7 @@
  * más de los tirones que el promedio). Sin tiempos, queda el FPS básico de la GPU.
  */
 import { create } from 'zustand'
-import type { EstadoJuego, EstadoObs, Sistema } from '../../../shared/protocolo'
+import type { EstadoDiscord, EstadoJuego, EstadoObs, Sistema } from '../../../shared/protocolo'
 import { Serie } from './historial'
 
 export interface Cuadros {
@@ -20,7 +20,12 @@ export interface Cuadros {
   conTiempos: boolean
 }
 
-export const useJuego = create<{ juego: EstadoJuego | null; obs: EstadoObs | null; cuadros: Cuadros | null }>(() => ({ juego: null, obs: null, cuadros: null }))
+export const useJuego = create<{ juego: EstadoJuego | null; obs: EstadoObs | null; discord: EstadoDiscord | null; cuadros: Cuadros | null }>(() => ({
+  juego: null,
+  obs: null,
+  discord: null,
+  cuadros: null,
+}))
 
 /** Para las gráficas (fuera de React): un valor por segundo. */
 export const seriesJuego = { fps: new Serie(), ping: new Serie(true) }
@@ -38,6 +43,10 @@ export function recibirJuego(juego: EstadoJuego | null) {
   }
   if (juego?.ping != null) seriesJuego.ping.agregar(juego.ping)
   useJuego.setState({ juego, ...(juego ? {} : { cuadros: null }) })
+}
+
+export function recibirDiscord(discord: EstadoDiscord) {
+  useJuego.setState({ discord })
 }
 
 export function recibirObs(obs: EstadoObs) {

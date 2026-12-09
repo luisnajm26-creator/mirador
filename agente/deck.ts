@@ -12,15 +12,11 @@ export const procesoValido = (p: string) => /^[\w .()+-]{1,80}$/.test(p)
 
 const boton = (nombre: string, accion: AccionDeck, color?: string): BotonDeck => ({ id: crypto.randomUUID(), nombre, accion, color })
 
-/** Para no empezar en blanco: cosas que sirven en cualquier PC con Windows. */
+/** Para no empezar en blanco. Sin volumen ni micrófono: esos están en los controles rápidos. */
 function deckInicial(): Deck {
   const columnas = 5
   const filas = 3
   const botones: (BotonDeck | null)[] = [
-    boton('Bajar volumen', { tipo: 'volumen', accion: 'bajar' }),
-    boton('Silenciar', { tipo: 'volumen', accion: 'silenciar' }),
-    boton('Subir volumen', { tipo: 'volumen', accion: 'subir' }),
-    boton('Micrófono', { tipo: 'microfono' }, '#ef4d5a'),
     boton('Escritorio', { tipo: 'atajo', teclas: ['win', 'd'] }),
     boton('Captura', { tipo: 'atajo', teclas: ['win', 'shift', 's'] }, '#8d6bff'),
     boton('Administrador de tareas', { tipo: 'atajo', teclas: ['ctrl', 'shift', 'esc'] }),

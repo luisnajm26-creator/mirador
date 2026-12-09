@@ -6,16 +6,16 @@
  * se quedan en pantalla. En el navegador de desarrollo, si a los 2,5 s no apareció el agente,
  * se usan datos inventados; en cuanto el agente aparece, se pasa a los reales.
  */
-import { CIERRE, ESPECTRO, leerMensaje, PANTALLA, PROTOCOLO, SONIDO, type AccionMusica, type AccionNotificacion, type AccionObs, type DeAgente, type DePanel, type FuenteSonido, type Sistema } from '../../../shared/protocolo'
+import { CIERRE, ESPECTRO, leerMensaje, PANTALLA, PROTOCOLO, SONIDO, type AccionAudio, type AccionDiscord, type AccionMusica, type AccionNotificacion, type AccionObs, type DeAgente, type DePanel, type FuenteSonido, type Sistema } from '../../../shared/protocolo'
 import { recibirIconoApp, recibirNotificaciones } from '../estado/avisos'
 import { recibirAvisoIA, recibirSesionesIA, recibirUsoIA } from '../estado/ia'
-import { cuadrosDelSistema, recibirJuego, recibirObs } from '../estado/juego'
+import { cuadrosDelSistema, recibirDiscord, recibirJuego, recibirObs } from '../estado/juego'
 import { historial, vaciarHistorial } from '../estado/historial'
 import { recibirEspectro, recibirLetra, recibirMusica, recibirPortada, useMusica } from '../estado/musica'
 import { usePanel } from '../estado/panel'
 import { forzarSimulador, type Platform } from '../platform'
 import { marcarResultado, useDeck } from '../estado/deck'
-import { crearSimulador, equipoDePrueba, simularBoton, simularControl, simularNotificacion, simularObs } from './simulador'
+import { crearSimulador, equipoDePrueba, simularBoton, simularControl, simularDiscord, simularNotificacion, simularObs } from './simulador'
 import { BINARIO, crearSesion, TEXTO, type Sesion } from './cifrado'
 import { firmar, guardarVinculo, leerVinculo } from './vinculo'
 import { cambiarSonido, elegirFuente, recibirSonido, useSonido } from '../musica/transmision'
@@ -83,6 +83,18 @@ export function cambiarFuenteSonido(fuente: FuenteSonido) {
   if (useSonido.getState().activo) enviarAlAgente?.({ tipo: 'sonido', activo: true, fuente })
 }
 
+/** Un botón de la tarjeta Discord: la respuesta llega como la de un botón con id «discord:<acción>». */
+export function accionDiscord(accion: AccionDiscord) {
+  const id = `discord:${accion}`
+  marcarResultado(id, 'enviando')
+  if (usePanel.getState().conexion === 'simulador') return void simularDiscord(accion)
+  if (!enviarAlAgente) return marcarResultado(id, 'error', 'Sin conexión con la PC')
+  enviarAlAgente({ tipo: 'discord', accion })
+  setTimeout(() => {
+    if (useDeck.getState().resultados[id]?.estado === 'enviando') marcarResultado(id, 'error', 'La PC no respondió')
+  }, 8000)
+}
+
 /** Un botón de OBS de la página Juego: la respuesta llega como la de un botón con id «obs:<acción>». */
 export function accionObs(accion: AccionObs) {
   const id = `obs:${accion}`
@@ -90,6 +102,18 @@ export function accionObs(accion: AccionObs) {
   if (usePanel.getState().conexion === 'simulador') return void simularObs(accion)
   if (!enviarAlAgente) return marcarResultado(id, 'error', 'Sin conexión con la PC')
   enviarAlAgente({ tipo: 'obs', accion })
+  setTimeout(() => {
+    if (useDeck.getState().resultados[id]?.estado === 'enviando') marcarResultado(id, 'error', 'La PC no respondió')
+  }, 8000)
+}
+
+/** Volumen y micrófono desde los controles rápidos: la respuesta llega con el id «audio:<acción>». */
+export function controlAudio(accion: AccionAudio) {
+  const id = `audio:${accion}`
+  if (usePanel.getState().conexion === 'simulador') return void simularBoton({ subir: 'vol+', bajar: 'vol-', silenciar: 'mute', microfono: 'mic' }[accion])
+  marcarResultado(id, 'enviando')
+  if (!enviarAlAgente) return marcarResultado(id, 'error', 'Sin conexión con la PC')
+  enviarAlAgente({ tipo: 'audio', accion })
   setTimeout(() => {
     if (useDeck.getState().resultados[id]?.estado === 'enviando') marcarResultado(id, 'error', 'La PC no respondió')
   }, 8000)
@@ -149,6 +173,7 @@ export function iniciarConexion(platform: Platform) {
       alModo: (activo, noMolestar) => useDeck.setState({ modo: { activo, noMolestar } }),
       alJuego: recibirJuego,
       alObs: recibirObs,
+      alDiscord: recibirDiscord,
     })
   }
 
@@ -333,6 +358,9 @@ export function iniciarConexion(platform: Platform) {
           break
         case 'obs':
           recibirObs(m.obs)
+          break
+        case 'discord':
+          recibirDiscord(m.discord)
           break
         case 'modo':
           useDeck.setState({ modo: { activo: m.activo, noMolestar: m.noMolestar } })

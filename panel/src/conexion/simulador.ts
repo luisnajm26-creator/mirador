@@ -20,8 +20,10 @@ import {
   type UsoIA,
   type Letra,
   claveCancion,
+  type AccionDiscord,
   type AccionObs,
   type EstadoJuego,
+  type EstadoDiscord,
   type EstadoObs,
 } from '../../../shared/protocolo'
 
@@ -145,6 +147,32 @@ export function simularNotificacion(a: AccionNotificacion) {
   mandarNotificaciones()
 }
 
+let discordSim: EstadoDiscord = {
+  conectado: true,
+  silenciado: false,
+  ensordecido: false,
+  canal: {
+    nombre: 'Los de siempre',
+    personas: [
+      { id: '1', nombre: 'Tú', silenciado: false, ensordecido: false },
+      { id: '2', nombre: 'Ana', silenciado: false, ensordecido: false },
+      { id: '3', nombre: 'Carlos', silenciado: true, ensordecido: false },
+      { id: '4', nombre: 'Sofía', silenciado: true, ensordecido: true },
+    ],
+  },
+}
+let alDiscordSim: ((d: EstadoDiscord) => void) | null = null
+
+/** Los botones de Discord, cuando se usa el simulador. */
+export function simularDiscord(accion: AccionDiscord) {
+  setTimeout(() => {
+    if (accion === 'silenciar') discordSim = { ...discordSim, silenciado: !discordSim.silenciado, ensordecido: false }
+    if (accion === 'ensordecer') discordSim = { ...discordSim, ensordecido: !discordSim.ensordecido, silenciado: !discordSim.ensordecido }
+    alDiscordSim?.(discordSim)
+    alResultado?.(`discord:${accion}`, true)
+  }, 200)
+}
+
 let modoSim: string | null = null
 let obsSim: EstadoObs = { conectado: true, repeticion: true, grabando: false, clip: { nombre: 'Replay 2026-12-02 19-41-08.mkv', cuando: Date.now() - 6 * 60_000 } }
 let alObsSim: ((o: EstadoObs) => void) | null = null
@@ -206,6 +234,7 @@ export function crearSimulador(
     alModo: (activo: string | null, noMolestar: boolean) => void
     alJuego: (j: EstadoJuego | null) => void
     alObs: (o: EstadoObs) => void
+    alDiscord: (d: EstadoDiscord) => void
   },
 ) {
   alAudio = deck.alAudio
@@ -242,6 +271,8 @@ export function crearSimulador(
   const ping = caminante(24, 12, 60, 6)
   alObsSim = deck.alObs
   mandarObs()
+  alDiscordSim = deck.alDiscord
+  deck.alDiscord(discordSim)
   const tiemposDeCuadro = () => {
     const tiempos: number[] = []
     let t = 0
@@ -269,6 +300,7 @@ export function crearSimulador(
         { nombre: 'D:', usado: 1210 * 1e9, total: 2000 * 1e9 },
       ],
       encendida: encendida++,
+      ping: Math.round(ping()),
       sensores: {
         administrador: true,
         cpu: { temperatura: tempCpu(), potencia: 30 + carga * 0.8 },

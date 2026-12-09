@@ -3,16 +3,18 @@
  *
  * Mientras el dedo arrastra, la página lo sigue tal cual; al soltar, un muelle la lleva a su
  * lugar con la velocidad que traía el dedo. Todo se pinta a mano en cada cuadro (transform de
- * la pista y opacidad de los puntos), sin pasar por React: así va parejo a 120 Hz.
+ * la pista y opacidad de la marca del dock), sin pasar por React: así va parejo a 120 Hz.
  */
 import { useEffect, useRef, type ReactNode } from 'react'
 import { Muelle } from '../anim/muelle'
 import { ahora, marcarPaginando } from '../anim/tiempo'
 import { useNavegacion } from '../estado/navegacion'
+import { Insignia } from './Insignia'
 
 interface Pagina {
   id: string
   titulo: string
+  icono: ReactNode
   contenido: ReactNode
 }
 
@@ -22,7 +24,7 @@ const RESISTENCIA = 0.3
 export function Paginador({ paginas }: { paginas: Pagina[] }) {
   const caja = useRef<HTMLDivElement>(null)
   const pista = useRef<HTMLDivElement>(null)
-  const puntos = useRef<HTMLDivElement>(null)
+  const dock = useRef<HTMLElement>(null)
   const muelle = useRef(new Muelle(0, 0, 260, 32))
   const animacion = useRef(0)
   const ultima = paginas.length - 1
@@ -31,7 +33,7 @@ export function Paginador({ paginas }: { paginas: Pagina[] }) {
     const m = muelle.current
     const ancho = caja.current?.clientWidth ?? 0
     if (pista.current) pista.current.style.transform = `translate3d(${-m.valor * ancho}px, 0, 0)`
-    puntos.current?.querySelectorAll('button').forEach((b, i) => {
+    dock.current?.querySelectorAll('button').forEach((b, i) => {
       b.style.setProperty('--activo', String(Math.max(0, 1 - Math.abs(m.valor - i))))
     })
     // Las páginas a 2 o más de distancia no se dibujan (.lejos: content-visibility). Sus cifras,
@@ -64,6 +66,7 @@ export function Paginador({ paginas }: { paginas: Pagina[] }) {
 
   function ir(i: number) {
     muelle.current.destino = Math.max(0, Math.min(ultima, i))
+    useNavegacion.setState({ pagina: paginas[muelle.current.destino].id })
     animar()
   }
 
@@ -146,6 +149,7 @@ export function Paginador({ paginas }: { paginas: Pagina[] }) {
     addEventListener('keydown', tecla)
     addEventListener('resize', alCambiarTamano)
     pintar()
+    useNavegacion.setState({ pagina: paginas[Math.round(muelle.current.destino)].id })
     return () => {
       detener()
       el.removeEventListener('pointerdown', bajar)
@@ -169,11 +173,16 @@ export function Paginador({ paginas }: { paginas: Pagina[] }) {
           ))}
         </div>
       </div>
-      <div className="puntos" ref={puntos}>
+      <nav className="dock" ref={dock}>
         {paginas.map((p, i) => (
-          <button key={p.id} aria-label={p.titulo} onClick={() => ir(i)} />
+          <button key={p.id} aria-label={p.titulo} onClick={() => ir(i)}>
+            <span className="dock-icono">{p.icono}</span>
+            {/* la marca de «aquí estás»: su opacidad la mueve el paginador, cuadro a cuadro */}
+            <span className="dock-activo">{p.icono}</span>
+            <Insignia id={p.id} />
+          </button>
         ))}
-      </div>
+      </nav>
     </>
   )
 }

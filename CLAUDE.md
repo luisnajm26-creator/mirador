@@ -20,7 +20,7 @@ El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase
 | `npm run dev` | El panel en el navegador (Vite, puerto 5173). Sin agente, a los 2,5 s usa el **simulador** (datos inventados) |
 | `npm run agente` | Compila y abre el agente (ícono azul en la bandeja). Para no chocar con otra copia: `npx electron . --user-data-dir=<carpeta aparte>`. Con `-- --editor` abre el editor del deck y con `-- --vincular` el código para vincular. Desarrollo: `MIRADOR_CAPTURA=<png>` captura esa ventana, `MIRADOR_CODIGO=<8 caracteres>` fija el código, `MIRADOR_SIN_USB=1` fuerza el Wi-Fi |
 | Acceso directo «Mirador (desarrollo)» | Lo crea `powershell -File scripts\acceso-directo.ps1` (`-Inicio`: también al prender la PC). Corre `scripts/abrir-desarrollo.ps1`: cierra la versión instalada y la de desarrollo, compila agente y panel solo si cambiaron y abre Electron sin terminal |
-| `npm test` | Pruebas de lo que está escrito dos veces y debe dar los mismos bytes (cifrado, firma, vínculo por código) y de `normalizarDeck` (`pruebas/seguridad.test.ts`, Node sobre los .ts) |
+| `npm test` | Pruebas de lo que está escrito dos veces y debe dar los mismos bytes (cifrado, firma, vínculo por código) y de `normalizarDeck` (`pruebas/seguridad.test.ts`), y la conexión con Discord contra uno de mentira (`pruebas/discord.test.ts`). Node sobre los .ts |
 | `npm run build` | `tsc -b` + `vite build` (→ `dist/`) + compila el agente (→ `dist-agente/`) + `npm run sensores` |
 | `npm run ayudante` | Compila el ayudante (C#, .NET 8, sin administrador: música y espectro) en `dist-ayudante/`. El agente lo abre solo |
 | `npm run sensores` | Compila el programa de sensores (C#, .NET 8) en `dist-sensores/`. Probar una lectura: `dist-sensores\MiradorSensores.exe --una` |
@@ -62,7 +62,8 @@ agente/                 main.ts (bandeja, ciclo de 1 s), servidor.ts (HTTP + Web
                         letras.ts (busca la letra en lrclib.net al cambiar de canción; caché en <datos>/letras),
                         modos.ts (encender/apagar un modo: foto de antes, aplicar, volver; planes de energía,
                         apps abiertas para el editor),
-                        pantalla.ts (FFmpeg: captura y H.264 por cuadros; el monitor virtual solo mientras se ve)
+                        pantalla.ts (FFmpeg: captura y H.264 por cuadros; el monitor virtual solo mientras se ve),
+                        discord.ts (RPC local: silenciarse y quién está en el canal; guía en docs/discord.md)
 ayudante/               C#, sin administrador, hijo del agente (stdin/stdout JSON): Musica.cs (SMTC, portada,
                         controles), Audio.cs (FFT, 64 bandas por canal y nivel, 60/s; solo con canción sonando),
                         Transmision.cs (el audio de la PC en PCM de 16 bits, solo si un panel lo pidió: de la app
@@ -77,12 +78,14 @@ sensores/               programa en C# con LibreHardwareMonitorLib: Program.cs (
                         Lectura.cs (qué sensores se eligen; nombres = Sensores de shared/protocolo.ts)
 panel/index.html        pantalla de inicio (dentro del HTML para verse al instante)
 panel/src/
-  app/                  App, Paginador (muelle + arrastre), Arriba (píldora de conexión), Buscando, inicio.ts
+  app/                  App, Paginador (muelle + arrastre + dock), Arriba (isla, controles, píldora de conexión),
+                        Isla (lo que pasa en otra página), Controles (volumen, mic, música, modos), Insignia
+                        (números del dock), Buscando, inicio.ts. Cómo se organiza: docs/estructura.md
   conexion/             cliente.ts (prueba USB y luego Wi-Fi, 3 s por dirección; reto, cifrado en orden, ping/pong),
                         simulador.ts, vinculo.ts (el vínculo guardado y la firma), cifrado.ts (AES-GCM con WebCrypto),
                         emparejar.ts (vínculo por código, el par de agente/emparejar.ts)
   vincular/Vincular.tsx ventana «Vincular por Wi-Fi»: PCs encontradas por UDP, código, QR con la cámara (jsQR)
-  avisos/               PaginaAvisos (grupos por app en mosaico, descartar, silenciar), Emergente, IconoDeApp
+  avisos/               PaginaAvisos (grupos por app en mosaico, descartar, silenciar), Detalle (un aviso en grande), Emergente, IconoDeApp
   estado/avisos.ts      notificaciones, logos y el aviso emergente; estado/navegacion.ts (irAPagina);
                         estado/automatico.ts (ir solo a Música, Juego o IA según lo que pasa en la PC)
   estado/               panel.ts (zustand), historial.ts (series, fuera de React; cada una con su periodo),
@@ -91,9 +94,9 @@ panel/src/
                         de la PC: cada paquete programado con WebAudio sobre un colchón de 0,15 s), Letra (la línea actual al centro; tocar
                         una línea salta ahí), Visuales (espectro, espectrograma, sonoridad), colores.ts
   lib/paleta.ts         colores de una portada (de Mitzi), lib/color.ts (OKLab, de Mitzi)
-  seda/                 seda.css + tarjetas.css (tokens, rejillas), Fondo (shader de tela), Cifra (dígitos
+  seda/                 seda.css + tarjetas.css (tokens, rejillas), marco.css (dock, isla, hoja), Hoja, Fondo (shader de tela), Cifra (dígitos
                         que ruedan), Grafica (canvas), Tarjeta/Etiqueta/Barra, Iconos
-  tarjetas/             Reloj, Procesador, Gpu, Memoria, Red, Discos, Nucleos, Temperaturas, Salud (avisos: calor, ventilador, disco,
+  tarjetas/             Resumen (las de Inicio: cada una lleva a su página), Reloj, Procesador, Gpu, Memoria, Red, Discos, Temperaturas, Salud (avisos: calor, ventilador, disco,
                         RAM, sin pausa, sin reiniciar)
   lib/calor.ts          reexporta shared/calor.ts: límites por pieza (fresco, tibio, caliente); los usa también el agente
   deck/                 PaginaDeck (rejilla con proporción, pestañas, aviso de error), BotonDeck (toque, vibración,
@@ -104,12 +107,12 @@ panel/src/
   ia/PaginaIA.tsx       sesiones (estado, pedido, qué hace, pasos), uso de 7 días y límites; estado/ia.ts,
                         lib/sonido.ts (campanita con WebAudio para los avisos de la IA)
   pantalla/             PaginaPantalla (tarjeta y pantalla completa en un portal), video.ts (VideoDecoder + lienzo)
-  paginas/Paginas.tsx   Inicio, Música y Rendimiento (App.tsx las ordena: Inicio, Música, Deck, Avisos, IA, Rendimiento, Pantalla)
+  paginas/Paginas.tsx   Inicio, Música y Rendimiento (App.tsx las ordena: Inicio, Música, Deck, Avisos, IA, Juego, Rendimiento, Pantalla)
   platform/             web o android: direcciones del agente y si se permite el simulador
 android/.../MainActivity.java   pantalla encendida, pantalla completa, pide 120 Hz; registra MiradorPlugin
 android/.../MiradorPlugin.java  `buscar`: PCs con Mirador en la red (UDP, como syncDiscover de Mitzi)
 docs/capturas/          capturas del README, hechas con el simulador (FORMATO=jpg en scripts/capturas.mjs)
-pruebas/                seguridad.test.ts (npm test) y resolver.mjs (que Node encuentre los .ts). Las de la
+pruebas/                seguridad.test.ts y discord.test.ts (npm test) y resolver.mjs (que Node encuentre los .ts). Las de la
                         fase 0 se borraron: commit 737ccad, ver docs/decisiones.md
 docs/pruebas/           listas de pruebas para el autor
 ```
@@ -144,6 +147,7 @@ docs/pruebas/           listas de pruebas para el autor
 - **Gradle**: a veces falla con `Could not move temporary workspace` (antivirus): reintentar.
 - **Espectro de una sola app**: NAudio 2.2.1 no trae la «captura de un proceso»; `CapturaDeApp.cs` llama a mano a `ActivateAudioInterfaceAsync` (`VAD\Process_Loopback`, el aviso tiene que ser `IAgileObject`) y el formato se pide (float 48 kHz estéreo + `AutoConvertPcm`), no se lee. El proceso se busca por nombre (Metrolist.Desktop → Metrolist.exe) y se toma el padre: el audio de Chrome o Electron sale de un hijo. Si no se encuentra (Firefox se presenta con un número), se escucha todo.
 - **Hooks de Claude**: el agente responde 204 vacío a todo (un JSON sería una decisión para Claude). El POST se rechaza con `Origin`, con otro `Host` o sin `Content-Type: application/json` (ver `recibirEvento` en servidor.ts). Para probar sin tocar tu `~/.claude/settings.json`: `CLAUDE_CONFIG_DIR=<carpeta de prueba>` y mandar eventos a mano con `fetch` (misma forma que los de Claude Code).
+- **Límites del plan**: solo los trae la línea de estado, que corre `claude` en una terminal (usando la app de escritorio no llegaron). Un agente de prueba con `--user-data-dir` en Temp que conectó Claude dejó la línea apuntando a un script que ya no existía: ahora el agente, al abrir, la vuelve a escribir en su carpeta (`conectar` en claudeCode.ts). Probar sin gastar el plan: pasarle al script un JSON con `rate_limits` (con `cmd /c "node <script> < archivo"`: la tubería de PowerShell 5.1 no le llega bien) y reiniciar el agente para borrar los números de prueba.
 - **Sonido en la WebView**: el `AudioContext` no suena hasta el primer toque en la pantalla (`lib/sonido.ts` lo despierta ahí); antes, el aviso solo se ve. El sonido de la PC usa ese mismo contexto y se prende con su botón (un toque). Desde `scripts/cdp.mjs` un `.click()` cuenta como toque (`userGesture`). El navegador de la propia PC no puede pedir el sonido: tocaría lo que se está capturando (eco sin fin).
 - **Instalador (electron-builder)**: `build.files` deja fuera `node_modules` y agrega a mano los paquetes del agente (`ws`, `systeminformation`, `qrcode-generator`); un import nuevo sin sumarlo ahí rompe la app instalada al abrir (`ERR_MODULE_NOT_FOUND`): lo detecta `scripts/revisar-asar.mjs`. Los `.exe` van en `resources/programas/<programa>/` (desde app.asar no se ejecutan) y cada uno en su carpeta: juntos, LibreHardwareMonitor perdía su `System.Threading.AccessControl`. El ayudante usa `NAudio.Wasapi` + `NAudio.Core`: el paquete `NAudio` completo arrastra WPF y WinForms (185 → 95 MB).
 - **Desinstalar / actualizar**: `resources/instalador.nsh` deja `programas/sensores/salir-sensores` (sensores con administrador tiene tomados sus archivos y se cierra solo al verlo) y, al desinstalar de verdad, corre `Mirador.exe --desinstalar` (quita hooks de Claude e inicio con Windows). `app.setAppUserModelId` va antes de todo: la entrada de «Iniciar con Windows» se llama como ese id. Para probar sin tocar tu Claude real: `CLAUDE_CONFIG_DIR=<carpeta de prueba>` al correr el desinstalador.

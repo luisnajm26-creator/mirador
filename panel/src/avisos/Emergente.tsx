@@ -1,10 +1,10 @@
 /**
  * El aviso emergente: cuando llega una notificación nueva, baja desde arriba en cualquier
- * página, se queda 5 s y se va. Al tocarlo lleva a «Avisos». Los de la IA (Claude terminó o te
+ * página, se queda 5 s y se va. Al tocarlo se abre en grande. Los de la IA (Claude terminó o te
  * necesita) usan el mismo y llevan a «IA».
  */
 import { useEffect } from 'react'
-import { cerrarEmergente, useAvisos } from '../estado/avisos'
+import { abrirDetalle, cerrarEmergente, useAvisos } from '../estado/avisos'
 import { irAPagina } from '../estado/navegacion'
 import { IconoIA } from '../seda/Iconos'
 import { IconoDeApp } from './IconoDeApp'
@@ -51,7 +51,7 @@ export function Emergente() {
       key={emergente.vez}
       className="emergente"
       onClick={() => {
-        irAPagina('avisos')
+        abrirDetalle(n)
         cerrarEmergente()
       }}
     >

@@ -1,4 +1,7 @@
 import { useEffect, useState } from 'react'
+import { usePresencia } from '../lib/presencia'
+import { IconoCampana, IconoIA, IconoInicio, IconoMando, IconoMedidor, IconoNota, IconoPantalla, IconoRejilla } from '../seda/Iconos'
+import { DetalleAviso } from '../avisos/Detalle'
 import { Emergente } from '../avisos/Emergente'
 import { PaginaAvisos } from '../avisos/PaginaAvisos'
 import { iniciarConexion } from '../conexion/cliente'
@@ -15,35 +18,19 @@ import { platform } from '../platform'
 import { Fondo } from '../seda/Fondo'
 import { Arriba } from './Arriba'
 import { Buscando } from './Buscando'
+import { Controles } from './Controles'
 import { inicioTerminado, ocultarInicioTrasPintar } from './inicio'
 import { Paginador } from './Paginador'
 
-/** Mantiene algo montado un rato después de ocultarlo, para que se desvanezca en vez de desaparecer. */
-function usePresencia(visible: boolean, ms: number) {
-  const [montado, setMontado] = useState(visible)
-  const [saliendo, setSaliendo] = useState(false)
-  useEffect(() => {
-    if (visible) {
-      setMontado(true)
-      setSaliendo(false)
-      return
-    }
-    setSaliendo(true)
-    const reloj = setTimeout(() => setMontado(false), ms)
-    return () => clearTimeout(reloj)
-  }, [visible, ms])
-  return { montado, saliendo }
-}
-
 const PAGINAS = [
-  { id: 'inicio', titulo: 'Inicio', contenido: <Inicio /> },
-  { id: 'musica', titulo: 'Música', contenido: <Musica /> },
-  { id: 'deck', titulo: 'Deck', contenido: <PaginaDeck /> },
-  { id: 'avisos', titulo: 'Avisos', contenido: <PaginaAvisos /> },
-  { id: 'ia', titulo: 'IA', contenido: <PaginaIA /> },
-  { id: 'juego', titulo: 'Juego', contenido: <PaginaJuego /> },
-  { id: 'rendimiento', titulo: 'Rendimiento', contenido: <Rendimiento /> },
-  { id: 'pantalla', titulo: 'Pantalla', contenido: <PaginaPantalla /> },
+  { id: 'inicio', titulo: 'Inicio', icono: <IconoInicio />, contenido: <Inicio /> },
+  { id: 'musica', titulo: 'Música', icono: <IconoNota />, contenido: <Musica /> },
+  { id: 'deck', titulo: 'Modos y atajos', icono: <IconoRejilla />, contenido: <PaginaDeck /> },
+  { id: 'avisos', titulo: 'Avisos', icono: <IconoCampana />, contenido: <PaginaAvisos /> },
+  { id: 'ia', titulo: 'IA', icono: <IconoIA />, contenido: <PaginaIA /> },
+  { id: 'juego', titulo: 'Juego', icono: <IconoMando />, contenido: <PaginaJuego /> },
+  { id: 'rendimiento', titulo: 'Rendimiento', icono: <IconoMedidor />, contenido: <Rendimiento /> },
+  { id: 'pantalla', titulo: 'Pantalla', icono: <IconoPantalla />, contenido: <PaginaPantalla /> },
 ]
 
 export function App() {
@@ -70,6 +57,8 @@ export function App() {
           <Arriba />
           {hayDatos && <Paginador paginas={PAGINAS} />}
           {buscando.montado && <Buscando saliendo={buscando.saliendo} />}
+          <Controles />
+          <DetalleAviso />
           <Emergente />
           <Vincular />
         </div>

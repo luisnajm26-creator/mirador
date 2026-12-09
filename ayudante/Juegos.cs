@@ -12,8 +12,8 @@ namespace Mirador.Ayudante;
 /// sigue siendo «el juego» aunque cambies de ventana, hasta que se cierra (así cuenta bien el
 /// tiempo jugado). Avisa al agente solo cuando algo cambia.
 ///
-/// También hace ping (a 1.1.1.1, una vez por segundo) mientras el agente lo pida: solo con un
-/// juego abierto.
+/// También hace ping (a 1.1.1.1, una vez por segundo) mientras el agente lo pida: mientras haya
+/// una tablet conectada.
 /// </summary>
 public sealed class Juegos(Salida salida)
 {

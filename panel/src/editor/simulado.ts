@@ -45,6 +45,7 @@ export function puenteSimulado() {
     ],
   }
   let obs = { activo: true, puerto: 4455, hayContrasena: true, automatica: true, estado: { conectado: true, repeticion: true, grabando: false } }
+  let discord = { activo: false, id: '', haySecreto: false, estado: { conectado: false, motivo: 'Sin configurar', silenciado: false, ensordecido: false, canal: null } }
   return {
     leer: async () => structuredClone(deck),
     guardar: async (d: Deck) => {
@@ -56,6 +57,11 @@ export function puenteSimulado() {
     elegirImagen: async () => null,
     icono: async () => null,
     obsLeer: async () => obs,
+    discordLeer: async () => discord,
+    discordGuardar: async (c: { activo: boolean; id: string; secreto?: string }) => {
+      discord = { ...discord, activo: c.activo, id: c.id, haySecreto: discord.haySecreto || !!c.secreto }
+      return discord
+    },
     obsGuardar: async (c: { activo: boolean; puerto: number; contrasena?: string | null; automatica: boolean }) => {
       obs = { ...obs, activo: c.activo, puerto: c.puerto, automatica: c.automatica, hayContrasena: c.contrasena === undefined ? obs.hayContrasena : !!c.contrasena }
       return obs

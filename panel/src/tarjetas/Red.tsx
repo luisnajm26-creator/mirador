@@ -19,21 +19,31 @@ function Velocidad(props: { bytes: number; nombre: string; clase: string }) {
   )
 }
 
-/** Bajada y subida de toda la PC, con sus dos líneas en la gráfica. */
-export function Red({ orden, area = 'red', segundos }: { orden: number; area?: string; segundos?: number }) {
+/** Bajada y subida de toda la PC, con sus dos líneas en la gráfica, y el ping a internet. */
+export function Red({ orden }: { orden: number }) {
   const red = usePanel(s => s.sistema?.red)
+  const ping = usePanel(s => s.sistema?.ping)
   if (!red) return null
 
   return (
-    <Tarjeta area={area} orden={orden}>
+    <Tarjeta area="red" orden={orden}>
       <Etiqueta icono={<IconoRed />} texto="Red" />
       <div className="red-filas">
         <Velocidad bytes={red.bajada} nombre="Bajada" clase="color-acento" />
         <Velocidad bytes={red.subida} nombre="Subida" clase="color-violeta" />
+        {ping !== undefined && (
+          <div className="red-dato">
+            <div className="detalle red-nombre color-verde">Ping</div>
+            <span className="numero numero-medio">
+              {ping != null ? <Cifra texto={String(ping)} /> : '—'}
+              <span className="unidad">ms</span>
+            </span>
+          </div>
+        )}
       </div>
       <Grafica
         alBorde
-        segundos={segundos}
+        segundos={120}
         lineas={[
           { serie: historial.bajada, color: '--acento' },
           { serie: historial.subida, color: '--violeta' },

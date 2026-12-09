@@ -14,4 +14,6 @@ contextBridge.exposeInMainWorld('miradorEditor', {
   sistema: () => ipcRenderer.invoke('deck:sistema'),
   obsLeer: () => ipcRenderer.invoke('obs:leer'),
   obsGuardar: (c: unknown) => ipcRenderer.invoke('obs:guardar', c),
+  discordLeer: () => ipcRenderer.invoke('discord:leer'),
+  discordGuardar: (c: unknown) => ipcRenderer.invoke('discord:guardar', c),
 })

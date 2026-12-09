@@ -94,6 +94,8 @@ export interface Sistema {
   sensores: Sensores | null
   /** lo de hoy (lo cuenta el agente aunque la tablet esté apagada); falta en un agente viejo */
   salud?: SaludPC
+  /** ms de ping a internet (null: no respondió); falta en un agente viejo */
+  ping?: number | null
 }
 
 /** Lo de hoy, para la tarjeta «Salud». Se reinicia a medianoche. */
@@ -243,6 +245,10 @@ export function deckVisible(d: Deck): DeckVisible {
   }
 }
 
+/** Los controles rápidos de la tablet (en cualquier página). Nada más que esto. */
+export const ACCIONES_AUDIO = ['subir', 'bajar', 'silenciar', 'microfono'] as const
+export type AccionAudio = (typeof ACCIONES_AUDIO)[number]
+
 /** Volumen y micrófono de la PC (para que los botones muestren su estado). */
 export interface EstadoAudio {
   /** 0–100 */
@@ -385,6 +391,20 @@ export interface EstadoObs {
   clip?: { nombre: string; cuando: number }
 }
 
+/** Lo que el panel le puede pedir a Discord. Nada más. */
+export const ACCIONES_DISCORD = ['silenciar', 'ensordecer', 'abrir'] as const
+export type AccionDiscord = (typeof ACCIONES_DISCORD)[number]
+
+export interface EstadoDiscord {
+  conectado: boolean
+  /** por qué no está conectado (Discord cerrado, falta autorizar…) */
+  motivo?: string
+  silenciado: boolean
+  ensordecido: boolean
+  /** el canal de voz en el que estás, o null */
+  canal: { nombre: string; personas: { id: string; nombre: string; silenciado: boolean; ensordecido: boolean }[] } | null
+}
+
 /* ---------- letras sincronizadas (de lrclib.net, las busca el agente) ---------- */
 
 /**
@@ -493,6 +513,7 @@ export type DeAgente =
   /** el juego abierto (o null); cada segundo mientras hay uno (para el ping) */
   | { tipo: 'juego'; juego: EstadoJuego | null }
   | { tipo: 'obs'; obs: EstadoObs }
+  | { tipo: 'discord'; discord: EstadoDiscord }
   /** qué modo del deck está encendido (id del botón) y si pide «No molestar» */
   | { tipo: 'modo'; activo: string | null; noMolestar: boolean }
   /** la letra de la canción que suena (llega al cambiar de canción) */
@@ -522,8 +543,12 @@ export type DePanel =
   /** tocaron un botón del deck: solo el id; la PC sabe qué hacer */
   | { tipo: 'deck'; id: string }
   | ({ tipo: 'notificacion' } & AccionNotificacion)
+  /** volumen o micrófono desde los controles rápidos; responde como un botón con id «audio:<acción>» */
+  | { tipo: 'audio'; accion: AccionAudio }
   /** un botón de OBS en la página Juego (solo las de ACCIONES_OBS) */
   | { tipo: 'obs'; accion: AccionObs }
+  /** silenciarse, ensordecerse o traer Discord al frente (solo las de ACCIONES_DISCORD) */
+  | { tipo: 'discord'; accion: AccionDiscord }
   /** que la PC le mande (o deje de mandarle) su pantalla a este panel (ver PANTALLA) */
   | { tipo: 'pantalla'; activo: boolean }
   /** de vez en cuando: ya se dibujó el cuadro que salió del agente en `t` (para medir el retraso) */

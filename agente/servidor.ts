@@ -23,7 +23,7 @@ import path from 'node:path'
 import { WebSocket, WebSocketServer } from 'ws'
 import { CSP } from '../shared/csp.js'
 import {
-  ACCIONES_MUSICA,
+  ACCIONES_AUDIO, ACCIONES_MUSICA,
   CIERRE,
   leerMensaje,
   type AccionNotificacion,
@@ -34,12 +34,15 @@ import {
   type FuenteSonido,
   ACCIONES_OBS,
   type AccionObs,
+  ACCIONES_DISCORD,
+  type AccionDiscord,
+  type EstadoDiscord,
   type Letra,
   PROTOCOLO,
   PUERTO,
   PUERTO_USB,
   PANTALLA,
-  type AccionMusica,
+  type AccionAudio, type AccionMusica,
   type DeAgente,
   type DeckVisible,
   type DePanel,
@@ -203,6 +206,9 @@ export function iniciarServidor(opciones: {
   alNotificacion: (accion: AccionNotificacion) => void
   /** un botón de OBS de la página Juego (ya validado); responde como un botón del deck */
   alObs: (accion: AccionObs) => Promise<{ ok: boolean; error?: string }>
+  /** un botón de la tarjeta Discord (ya validado); responde como un botón del deck */
+  alDiscord: (accion: AccionDiscord) => Promise<{ ok: boolean; error?: string }>
+  alAudio: (accion: AccionAudio) => Promise<{ ok: boolean; error?: string }>
   /** id fijo de esta PC (va en el vínculo) */
   equipoId: string
   /** una tablet sin vínculo manda su sobre con el código; null si el código no sirve */
@@ -228,6 +234,7 @@ export function iniciarServidor(opciones: {
   let modo: { activo: string | null; noMolestar: boolean } = { activo: null, noMolestar: false }
   let juego: EstadoJuego | null = null
   let obs: EstadoObs = { conectado: false, motivo: 'Sin configurar', repeticion: false, grabando: false }
+  let discord: EstadoDiscord = { conectado: false, motivo: 'Sin configurar', silenciado: false, ensordecido: false, canal: null }
   const iconosApps = new Map<string, string>()
   const fallos = new Map<string, { cuantos: number; hasta: number }>()
 
@@ -310,6 +317,7 @@ export function iniciarServidor(opciones: {
       enviar(ws, { tipo: 'modo', ...modo })
       enviar(ws, { tipo: 'juego', juego })
       enviar(ws, { tipo: 'obs', obs })
+      enviar(ws, { tipo: 'discord', discord })
       if (audio) enviar(ws, { tipo: 'audio', estado: audio })
       for (const [app, icono] of iconosApps) enviar(ws, { tipo: 'iconoApp', app, icono })
       if (notificaciones) enviar(ws, { tipo: 'notificaciones', estado: notificaciones })
@@ -451,11 +459,19 @@ export function iniciarServidor(opciones: {
         // solo un id: qué hace ese botón lo sabe la PC
         const id = String(m.id).slice(0, 100)
         void opciones.alTocarBoton(id).then(r => enviar(ws, { tipo: 'deckHecho', id, ...r }))
+      } else if (m.tipo === 'audio') {
+        if (!(ACCIONES_AUDIO as readonly string[]).includes(m.accion)) return
+        const id = `audio:${m.accion}`
+        void opciones.alAudio(m.accion).then(r => enviar(ws, { tipo: 'deckHecho', id, ...r }))
       } else if (m.tipo === 'obs') {
         // solo las acciones de la lista; la respuesta llega como la de un botón con id «obs:<acción>»
         if (!(ACCIONES_OBS as readonly string[]).includes(m.accion)) return
         const id = `obs:${m.accion}`
         void opciones.alObs(m.accion).then(r => enviar(ws, { tipo: 'deckHecho', id, ...r }))
+      } else if (m.tipo === 'discord') {
+        if (!(ACCIONES_DISCORD as readonly string[]).includes(m.accion)) return
+        const id = `discord:${m.accion}`
+        void opciones.alDiscord(m.accion).then(r => enviar(ws, { tipo: 'deckHecho', id, ...r }))
       } else if (m.tipo === 'notificacion') {
         // solo estas acciones, con datos de la forma correcta
         if (m.accion === 'descartar' && Number.isInteger(m.id)) opciones.alNotificacion({ accion: 'descartar', id: m.id })
@@ -559,6 +575,10 @@ export function iniciarServidor(opciones: {
     enviarObs(o: EstadoObs) {
       obs = o
       aTodos(JSON.stringify({ tipo: 'obs', obs: o } satisfies DeAgente))
+    },
+    enviarDiscord(d: EstadoDiscord) {
+      discord = d
+      aTodos(JSON.stringify({ tipo: 'discord', discord: d } satisfies DeAgente))
     },
     enviarModo(activo: string | null, noMolestar: boolean) {
       modo = { activo, noMolestar }

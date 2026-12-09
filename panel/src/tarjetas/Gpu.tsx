@@ -50,7 +50,21 @@ export function Gpu({ orden }: { orden: number }) {
         <Dato valor={gpu.potencia} unidad="W" />
         <Dato valor={vramGb} unidad={gpu.memoriaTotal ? `/ ${Math.round(gpu.memoriaTotal / 1024)} GB` : 'GB'} decimales={1} />
       </div>
-      <Grafica alBorde lineas={[{ serie: historial.gpu, color: '--violeta' }]} topeMinimo={25} topeMaximo={100} etiqueta={v => `${Math.round(v)} %`} />
+      {/* carga y temperatura van de 0 a 100 (% y °C): comparten la escala */}
+      <div className="leyenda">
+        <span style={{ color: 'var(--violeta)' }}>Carga %</span>
+        {gpu.temperatura != null && <span className="color-ambar">Temperatura °C</span>}
+      </div>
+      <Grafica
+        alBorde
+        segundos={120}
+        tope={100}
+        etiqueta={() => '100'}
+        lineas={[
+          { serie: historial.gpu, color: '--violeta' },
+          { serie: historial.gpuTemperatura, color: '--ambar', soloLinea: true },
+        ]}
+      />
     </Tarjeta>
   )
 }

@@ -108,20 +108,23 @@ export function iniciarClaudeCode(carpetaDatos: string) {
     /** Pone los hooks (y la línea de estado si se puede). Devuelve si quedó la línea de estado. */
     conectar(): { lineaDeEstado: boolean } {
       const a = leer()
+      const antes = JSON.stringify(a)
       if (!a.hooks || typeof a.hooks !== 'object') a.hooks = {}
       for (const e of EVENTOS) {
         const grupos: any[] = Array.isArray(a.hooks[e]) ? a.hooks[e] : []
         if (!grupos.some(g => g?.hooks?.some?.(esNuestro))) grupos.push({ hooks: [{ type: 'http', url: URL_HOOK, timeout: 2 }] })
         a.hooks[e] = grupos
       }
-      let lineaDeEstado = esNuestraLinea(a.statusLine)
-      if (!a.statusLine && hayNode()) {
+      // La nuestra se vuelve a escribir siempre: el script puede haber quedado en la carpeta de otro
+      // agente (uno de prueba en Temp) que ya no existe, o ser de una versión vieja.
+      let lineaDeEstado = false
+      if ((!a.statusLine || esNuestraLinea(a.statusLine)) && hayNode()) {
         fs.mkdirSync(carpetaDatos, { recursive: true })
         fs.writeFileSync(script, SCRIPT, 'utf8')
         a.statusLine = { type: 'command', command: `node "${script.replace(/\\/g, '/')}"` }
         lineaDeEstado = true
       }
-      escribir(a)
+      if (JSON.stringify(a) !== antes) escribir(a)
       return { lineaDeEstado }
     },
 

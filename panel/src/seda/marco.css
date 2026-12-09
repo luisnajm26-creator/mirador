@@ -1,0 +1,373 @@
+/*
+ * El marco: lo que está en todas las páginas. La isla y el botón de controles (arriba), el dock
+ * (abajo) y la hoja (encima). Como siempre, solo se animan transform y opacity.
+ */
+
+/* ---------- dock ---------- */
+
+.dock {
+  position: absolute;
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  display: flex;
+  gap: 4px;
+  padding: 5px;
+  border-radius: 999px;
+  background: var(--tarjeta);
+  box-shadow:
+    inset 0 0 0 1px var(--borde),
+    0 6px 20px rgba(25, 32, 48, 0.1);
+}
+.dock button {
+  position: relative;
+  width: 54px;
+  height: 46px;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: none;
+  color: var(--tinta-2);
+  cursor: pointer;
+}
+.dock-icono,
+.dock-activo {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  border-radius: inherit;
+}
+.dock svg {
+  width: 22px;
+  height: 22px;
+}
+.dock-activo {
+  background: var(--acento);
+  color: #fff;
+  opacity: var(--activo, 0);
+}
+.dock-insignia {
+  position: absolute;
+  top: 2px;
+  right: 4px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--rojo);
+  color: #fff;
+  font-family: var(--numeros);
+  font-size: 11px;
+  font-weight: 700;
+  line-height: 18px;
+  opacity: 0;
+  transform: scale(0.4);
+  transition:
+    opacity 220ms ease,
+    transform 220ms var(--curva);
+}
+.dock-insignia.hay {
+  opacity: 1;
+  transform: scale(1);
+}
+/* sin número: solo un punto */
+.dock-insignia:empty {
+  top: 7px;
+  right: 11px;
+  min-width: 9px;
+  width: 9px;
+  height: 9px;
+  padding: 0;
+}
+
+/* ---------- arriba: la isla y el botón de controles ---------- */
+
+.islas {
+  display: flex;
+  gap: 8px;
+  min-width: 0;
+}
+.isla {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  height: 36px;
+  min-width: 0;
+  padding: 0 4px;
+  border-radius: 999px;
+  /* oscura en los dos temas: así se distingue de las tarjetas */
+  background: #171a21;
+  color: #fff;
+  box-shadow: 0 6px 18px rgba(10, 14, 24, 0.22);
+  animation: isla-entra 320ms var(--curva) both;
+}
+.isla.saliendo {
+  animation: isla-sale 220ms ease forwards;
+  pointer-events: none;
+}
+@keyframes isla-entra {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.9);
+  }
+}
+@keyframes isla-sale {
+  to {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.9);
+  }
+}
+.isla button {
+  display: flex;
+  align-items: center;
+  height: 100%;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--letra);
+  cursor: pointer;
+}
+.isla-ir {
+  gap: 8px;
+  min-width: 0;
+  padding: 0 10px 0 2px;
+  text-align: left;
+}
+.isla-ir > svg {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  margin-left: 7px;
+  color: var(--acento-2);
+}
+.isla-ir[data-alerta='true'] > svg {
+  color: var(--ambar);
+}
+.isla-ir img {
+  width: 28px;
+  height: 28px;
+  flex: none;
+  border-radius: 50%;
+  object-fit: cover;
+}
+.isla-ir span {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  max-width: 190px;
+  line-height: 1.15;
+}
+.isla-ir b,
+.isla-ir small {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.isla-ir b {
+  font-size: 12px;
+  font-weight: 800;
+}
+.isla-ir small {
+  font-size: 10.5px;
+  font-weight: 650;
+  opacity: 0.65;
+}
+.isla-boton {
+  justify-content: center;
+  width: 32px;
+  flex: none;
+}
+.isla-boton svg {
+  width: 17px;
+  height: 17px;
+}
+.boton-controles {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--tarjeta);
+  box-shadow:
+    inset 0 0 0 1px var(--borde),
+    0 4px 14px rgba(25, 32, 48, 0.06);
+  color: var(--tinta-2);
+  cursor: pointer;
+}
+.boton-controles svg {
+  width: 19px;
+  height: 19px;
+}
+.arriba {
+  min-height: 36px;
+}
+/* en vertical no cabe todo: se va el nombre de la PC y queda una sola isla */
+@media (orientation: portrait) {
+  .marca-equipo,
+  .isla ~ .isla {
+    display: none;
+  }
+  .isla-ir span {
+    max-width: 150px;
+  }
+}
+
+/* ---------- la hoja ---------- */
+
+.hoja-fondo {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: 68px 24px 24px;
+  background: rgba(8, 11, 18, 0.38);
+  animation: hoja-fondo 240ms ease both;
+}
+.hoja {
+  width: min(660px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  touch-action: pan-y;
+  padding: 18px 20px 22px;
+  border-radius: var(--radio);
+  background: #f7f8fa;
+  box-shadow: 0 24px 70px rgba(8, 11, 18, 0.35);
+  animation: hoja-entra 300ms var(--curva) both;
+}
+@media (prefers-color-scheme: dark) {
+  .hoja {
+    background: #1f232c;
+  }
+}
+.hoja-fondo.saliendo {
+  animation: hoja-fondo 240ms ease reverse forwards;
+  pointer-events: none;
+}
+.hoja-fondo.saliendo .hoja {
+  animation: hoja-entra 240ms ease reverse forwards;
+}
+@keyframes hoja-fondo {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes hoja-entra {
+  from {
+    opacity: 0;
+    transform: translateY(-28px) scale(0.96);
+  }
+}
+.hoja-cabeza {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 14px;
+}
+.hoja-cabeza h2 {
+  margin: 0;
+  font-size: 19px;
+  font-weight: 850;
+}
+.hoja-cerrar {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: var(--pista);
+  color: var(--tinta);
+  cursor: pointer;
+}
+.hoja-cerrar svg {
+  width: 20px;
+  height: 20px;
+}
+
+/* ---------- controles rápidos ---------- */
+
+.rapidos {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.rapidos-fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.rapido {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  min-width: 62px;
+  height: 62px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--pista);
+  color: var(--tinta);
+  font-family: var(--letra);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+.rapido:active {
+  transform: scale(0.94);
+}
+.rapido:disabled {
+  opacity: 0.4;
+}
+.rapido[data-encendido='true'] {
+  background: var(--acento);
+  color: #fff;
+}
+.rapido svg,
+.rapido img {
+  width: 24px;
+  height: 24px;
+  flex: none;
+}
+.rapido-ancho {
+  flex: 1;
+}
+.rapidos-musica img {
+  width: 62px;
+  height: 62px;
+  border-radius: 16px;
+  object-fit: cover;
+}
+.rapidos-cancion {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.rapidos-cancion b,
+.rapidos-cancion span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.rapidos-cancion span {
+  font-size: 13px;
+  color: var(--tinta-3);
+}
+.rapidos-modos {
+  flex-wrap: wrap;
+}
+.rapidos-error {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--rojo);
+}

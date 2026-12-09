@@ -1,17 +1,16 @@
-import { useAvisos } from '../estado/avisos'
-import { irAPagina } from '../estado/navegacion'
+import { mostrarControles } from '../estado/navegacion'
 import { usePanel } from '../estado/panel'
-import { IconoCampana } from '../seda/Iconos'
+import { IconoControles } from '../seda/Iconos'
 import { abrirVincular } from '../vincular/Vincular'
 import { platform } from '../platform'
+import { Isla } from './Isla'
 
-/** La barra de arriba: la marca, qué PC es y el estado de la conexión. */
+/** La barra de arriba: la marca, la isla, los controles rápidos y el estado de la conexión. */
 export function Arriba() {
   const conexion = usePanel(s => s.conexion)
   const latencia = usePanel(s => s.latencia)
   const equipo = usePanel(s => s.equipo)
   const via = usePanel(s => s.via)
-  const avisos = useAvisos(s => s.estado?.lista.length ?? 0)
 
   const texto =
     conexion === 'conectada'
@@ -33,12 +32,10 @@ export function Arriba() {
           </span>
         )}
       </div>
-      {avisos > 0 && (
-        <button className="contador-avisos" onClick={() => irAPagina('avisos')} aria-label={`${avisos} notificaciones`}>
-          <IconoCampana />
-          {avisos}
-        </button>
-      )}
+      <Isla />
+      <button className="boton-controles" onClick={() => mostrarControles(true)} aria-label="Controles rápidos">
+        <IconoControles />
+      </button>
       {/* en la tablet, tocarla abre «Vincular por Wi-Fi» (para vincular otra PC o volver a hacerlo) */}
       <button className="conexion" data-estado={conexion} onClick={() => platform.tipo === 'android' && abrirVincular()}>
         <span className="punto" />

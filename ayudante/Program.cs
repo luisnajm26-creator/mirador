@@ -15,7 +15,7 @@
 //            { "tipo": "volumenFijar", "id": "...", "valor": 40 }            → hecho
 //            { "tipo": "brillo", "id": "...", "valor": 70 }                  → hecho
 //            { "tipo": "noMolestar", "id": "...", "activo": true }           → hecho
-//            { "tipo": "ping", "activo": true }   (ping a 1.1.1.1 cada segundo mientras haya un juego)
+//            { "tipo": "ping", "activo": true }   (ping a 1.1.1.1 cada segundo mientras haya una tablet conectada)
 //   Manda además: juego (el que se está jugando, o null) y ping (ms, o null si no respondió)
 // Cuando el agente se cierra (se acaba la entrada), el ayudante termina.
 using System.Text.Json;

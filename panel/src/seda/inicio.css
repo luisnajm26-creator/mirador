@@ -1,0 +1,186 @@
+/* Inicio: las tarjetas que resumen las otras páginas. */
+
+.tarjeta-toca {
+  cursor: pointer;
+  /* `scale` y no `transform`: la animación de entrada de la tarjeta ya es dueña de transform */
+  transition: scale 140ms ease;
+}
+.tarjeta-toca:active {
+  scale: 0.98;
+}
+.tarjeta-ir {
+  position: absolute;
+  top: 10px;
+  right: 12px;
+  width: 34px;
+  height: 34px;
+  border: 0;
+  background: none;
+  color: var(--tinta-3);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+/* que el dato de la derecha de la etiqueta no quede debajo de la flecha */
+.tarjeta-toca .etiqueta {
+  padding-right: 24px;
+}
+
+/* ---------- la PC ---------- */
+
+.r-pc {
+  justify-content: space-between;
+  gap: 10px;
+}
+.r-salud {
+  margin: 0;
+}
+.salud-alerta[data-calor='fresco'] {
+  --c: var(--verde);
+}
+
+/* ---------- música ---------- */
+
+.r-cancion {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: 1fr 1fr;
+  column-gap: 14px;
+  margin: auto 0;
+  animation: entrar 600ms var(--curva) both;
+}
+.r-cancion img,
+.r-sin-portada {
+  grid-row: 1 / -1;
+  width: 96px;
+  height: 96px;
+  border-radius: 20px;
+  object-fit: cover;
+}
+.r-sin-portada {
+  display: grid;
+  place-items: center;
+  background: var(--pista);
+}
+.r-sin-portada svg {
+  width: 36px;
+  height: 36px;
+}
+.r-cancion b,
+.r-cancion > span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.r-cancion b {
+  align-self: end;
+  font-size: 19px;
+}
+.r-cancion > span:last-child {
+  align-self: start;
+  margin-top: 4px;
+  font-size: 14px;
+  color: var(--tinta-3);
+}
+.r-botones .rapido {
+  flex: 1;
+}
+
+/* ---------- listas: avisos y Claude ---------- */
+
+.r-lista {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  justify-content: space-evenly;
+  gap: 8px;
+  min-height: 0;
+  margin: 10px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.r-fila {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  animation: entrar 500ms var(--curva) both;
+}
+.r-fila .icono-app {
+  flex: none;
+}
+button.r-fila {
+  width: 100%;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--letra);
+  text-align: left;
+  cursor: pointer;
+}
+.r-texto {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-width: 0;
+}
+.r-texto b,
+.r-texto span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.r-texto b {
+  font-size: 14.5px;
+}
+.r-texto span,
+.r-fila small {
+  font-size: 13px;
+  color: var(--tinta-3);
+}
+.r-fila small {
+  flex: none;
+}
+.r-punto {
+  --c: var(--verde);
+  flex: none;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--c);
+}
+.r-punto[data-estado='trabajando'] {
+  --c: var(--acento);
+}
+.r-punto[data-estado='esperando'] {
+  --c: var(--ambar);
+}
+.r-limites {
+  margin: 10px 0 0;
+  font-size: 13px;
+  font-weight: 750;
+  color: var(--tinta-2);
+}
+
+/* ---------- modos y juego ---------- */
+
+.r-modos {
+  justify-content: space-between;
+  gap: 12px;
+}
+.r-juego {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  animation: entrar 600ms var(--curva) both;
+}
+.r-juego b {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 20px;
+}
+.r-juego span {
+  font-size: 14px;
+  color: var(--tinta-3);
+}

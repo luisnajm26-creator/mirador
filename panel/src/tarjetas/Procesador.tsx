@@ -7,7 +7,7 @@ import { Grafica } from '../seda/Grafica'
 import { IconoChip } from '../seda/Iconos'
 import { Etiqueta, Tarjeta } from '../seda/Tarjeta'
 
-/** Carga total de la CPU, temperatura y consumo, una barrita por hilo y la gráfica del último minuto. */
+/** Carga total de la CPU, temperatura y consumo, una barrita por hilo y dos minutos de historia. */
 export function Procesador({ orden }: { orden: number }) {
   const cpu = usePanel(s => s.sistema?.cpu)
   const sensores = usePanel(s => s.sistema?.sensores?.cpu)
@@ -33,7 +33,21 @@ export function Procesador({ orden }: { orden: number }) {
         <Dato valor={temperatura} unidad="°C" calor={temperatura != null ? calor('cpu', temperatura) : undefined} />
         <Dato valor={sensores?.potencia} unidad="W" />
       </div>
-      <Grafica alBorde lineas={[{ serie: historial.cpu, color: '--acento' }]} topeMinimo={25} topeMaximo={100} etiqueta={v => `${Math.round(v)} %`} />
+      {/* carga y temperatura van de 0 a 100 (% y °C): comparten la escala */}
+      <div className="leyenda">
+        <span style={{ color: 'var(--acento)' }}>Carga %</span>
+        {temperatura != null && <span className="color-ambar">Temperatura °C</span>}
+      </div>
+      <Grafica
+        alBorde
+        segundos={120}
+        tope={100}
+        etiqueta={() => '100'}
+        lineas={[
+          { serie: historial.cpu, color: '--acento' },
+          { serie: historial.cpuTemperatura, color: '--ambar', soloLinea: true },
+        ]}
+      />
     </Tarjeta>
   )
 }

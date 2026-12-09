@@ -6,7 +6,7 @@
  * se guarda solo (medio segundo después) y la tablet se actualiza al momento.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ACCIONES_OBS, type AccionDeck, type BotonDeck, type Deck, type EstadoObs, type ModoDeck, type TipoBoton } from '../../../shared/protocolo'
+import { ACCIONES_OBS, type AccionDeck, type BotonDeck, type Deck, type EstadoDiscord, type EstadoObs, type ModoDeck, type TipoBoton } from '../../../shared/protocolo'
 import { IconoDelTipo } from '../deck/BotonDeck'
 import { etiquetaTecla, MODIFICADORES, teclaDeEvento } from './teclas'
 
@@ -22,6 +22,16 @@ interface ApiEditor {
   /** la conexión con OBS (la contraseña nunca vuelve: solo si hay una) */
   obsLeer(): Promise<ConfigObs>
   obsGuardar(c: { activo: boolean; puerto: number; contrasena?: string | null; automatica: boolean }): Promise<ConfigObs>
+  /** la conexión con Discord (el secreto nunca vuelve: solo si hay uno) */
+  discordLeer(): Promise<ConfigDiscord>
+  discordGuardar(c: { activo: boolean; id: string; secreto?: string; autorizar: boolean }): Promise<ConfigDiscord>
+}
+
+interface ConfigDiscord {
+  activo: boolean
+  id: string
+  haySecreto: boolean
+  estado: EstadoDiscord
 }
 
 interface ConfigObs {
@@ -152,6 +162,62 @@ function SeccionObs({ api }: { api: ApiEditor }) {
           <p className={`obs-estado ${e.conectado ? 'bien' : ''}`}>
             {e.conectado ? `Conectado${e.repeticion ? ' · repetición encendida' : ''}${e.grabando ? ' · grabando' : ''}` : (e.motivo ?? 'Sin conexión')}
           </p>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** La conexión con Discord, con una aplicación propia del portal de desarrolladores (docs/discord.md). */
+function SeccionDiscord({ api }: { api: ApiEditor }) {
+  const [config, setConfig] = useState<ConfigDiscord | null>(null)
+  const [id, setId] = useState('')
+  const [secreto, setSecreto] = useState('')
+  const [error, setError] = useState('')
+  useEffect(() => {
+    void api.discordLeer().then(c => {
+      setConfig(c)
+      setId(c.id)
+    })
+    const reloj = setInterval(() => void api.discordLeer().then(setConfig), 2000)
+    return () => clearInterval(reloj)
+  }, [api])
+  if (!config) return null
+
+  const guardar = async (activo: boolean, autorizar: boolean) => {
+    setError('')
+    try {
+      setConfig(await api.discordGuardar({ activo, id: id.trim(), secreto: secreto || undefined, autorizar }))
+      setSecreto('')
+    } catch (e) {
+      // Electron antepone «Error invoking remote method…: Error: »
+      setError(String(e).replace(/^.*Error: /, ''))
+    }
+  }
+  const e = config.estado
+  return (
+    <div className="seccion-obs">
+      <h2>Discord</h2>
+      <p className="campo-ayuda">
+        Para silenciarte desde la tablet y ver quién está en tu canal. Una sola vez: en <b>discord.com/developers/applications</b> → «New Application». En <b>OAuth2</b> copia el
+        «Client ID» y el «Client Secret», y en «Redirects» agrega <b>http://localhost</b> y guarda.
+      </p>
+      <label className="casilla">
+        <input type="checkbox" checked={config.activo} onChange={x => void guardar(x.target.checked, false)} />
+        Conectar con Discord
+      </label>
+      {config.activo && (
+        <>
+          <Campo etiqueta="Client ID">
+            <input inputMode="numeric" value={id} onChange={x => setId(x.target.value)} />
+          </Campo>
+          <Campo etiqueta="Client Secret" ayuda={config.haySecreto ? 'Ya hay uno guardado (cifrado por Windows). Escribe otro solo para cambiarlo.' : undefined}>
+            <input type="password" value={secreto} onChange={x => setSecreto(x.target.value)} placeholder={config.haySecreto ? '••••••••' : ''} />
+          </Campo>
+          <button type="button" className="boton-editor" disabled={!id.trim() || (!secreto && !config.haySecreto)} onClick={() => void guardar(true, true)}>
+            Guardar y autorizar
+          </button>
+          <p className={`obs-estado ${e.conectado && !error ? 'bien' : ''}`}>{error || (e.conectado ? 'Conectado' : (e.motivo ?? 'Conectando…'))}</p>
         </>
       )}
     </div>
@@ -665,6 +731,7 @@ export function Editor() {
                 </button>
               )}
               <SeccionObs api={api} />
+              <SeccionDiscord api={api} />
             </>
           ) : !boton ? (
             <>

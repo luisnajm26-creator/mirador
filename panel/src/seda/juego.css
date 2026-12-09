@@ -1,29 +1,145 @@
 /* Página Juego (juego/PaginaJuego.tsx): grande y fácil de leer de reojo mientras juegas. */
 
 .juego {
-  grid-template-columns: 1.35fr 1fr 1fr;
-  grid-template-rows: 1fr 1fr;
+  grid-template-columns: 1fr 1.15fr 1fr;
+  grid-template-rows: 132px 1fr 1fr;
   grid-template-areas:
-    'fps juego obs'
-    'fps carga red';
+    'fps fps fps'
+    'juego discord obs'
+    'carga discord red';
 }
 @media (orientation: portrait) {
   .juego {
     grid-template-columns: 1fr 1fr;
-    grid-template-rows: 1.15fr 1fr 1fr;
+    grid-template-rows: 132px 1fr 1fr 1fr;
     grid-template-areas:
       'fps fps'
-      'juego obs'
+      'juego discord'
+      'obs discord'
       'carga red';
   }
 }
 
-.numero-gigante {
-  font-size: 96px;
-  margin-top: 6px;
-}
+/* la franja de FPS: número a la izquierda, detalles y gráfica a lo largo */
 .t-fps {
+  flex-direction: row;
+  align-items: center;
+  gap: 24px;
+}
+.fps-lado {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.fps-datos {
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  margin: 0;
+}
+.fps-datos .dato {
+  padding: 2px 10px;
+  font-size: 12.5px;
+}
+.t-fps .grafica {
+  align-self: stretch;
+  width: auto;
+  min-width: 0;
+}
+.fps-nada {
+  flex: 1;
+  margin: 0;
+}
+@media (orientation: portrait) {
+  .fps-datos {
+    display: none;
+  }
+}
+
+/* ---------- Discord ---------- */
+
+.t-discord {
+  gap: 12px;
+}
+.discord-botones {
+  display: flex;
   gap: 10px;
+}
+.discord-boton {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 6px;
+  border: 0;
+  border-radius: 20px;
+  background: var(--pista);
+  color: var(--tinta);
+  font-family: var(--letra);
+  font-size: 13.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+.discord-boton:active {
+  transform: scale(0.95);
+}
+.discord-boton[aria-pressed='true'] {
+  background: var(--rojo);
+  color: #fff;
+}
+.discord-boton svg {
+  width: 30px;
+  height: 30px;
+}
+.discord-gente {
+  flex: 1;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  /* solo en vertical: el gesto horizontal es del paginador */
+  touch-action: pan-y;
+}
+.discord-gente li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 0;
+  font-size: 14.5px;
+  font-weight: 750;
+  animation: entrar 400ms var(--curva) both;
+}
+.discord-gente li span {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.discord-gente svg {
+  flex: none;
+  width: 17px;
+  height: 17px;
+  color: var(--rojo);
+}
+.discord-ir {
+  margin-top: auto;
+  padding: 11px;
+  border: 0;
+  border-radius: 14px;
+  background: #5865f2;
+  color: #fff;
+  font-family: var(--letra);
+  font-size: 14px;
+  font-weight: 850;
+  cursor: pointer;
+  transition: transform 120ms ease;
+}
+.discord-ir:active {
+  transform: scale(0.97);
 }
 .dato b {
   margin-left: 4px;
