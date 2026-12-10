@@ -2,8 +2,8 @@
 
 .pantalla {
   grid-template-columns: 1fr;
-  grid-template-rows: 1fr;
-  grid-template-areas: 'pantalla';
+  grid-template-rows: 1fr auto;
+  grid-template-areas: 'pantalla' 'camara';
 }
 .t-pantalla {
   display: flex;
@@ -98,6 +98,40 @@
 .pantalla-dejar:disabled {
   opacity: 0;
   pointer-events: none;
+}
+
+/* ---------- la cámara de la tablet ---------- */
+
+.t-camara {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.camara-aviso {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--ambar) 16%, transparent);
+  font-size: 13px;
+  font-weight: 750;
+}
+.camara-lado {
+  transition:
+    opacity 300ms ease,
+    background-color 200ms ease;
+}
+.camara-lado.elegido {
+  background: color-mix(in srgb, var(--acento) 30%, transparent);
+}
+.camara-usar {
+  margin-left: auto;
+  transition:
+    opacity 300ms ease,
+    background-color 200ms ease;
+}
+.camara-usar.enciende {
+  background: var(--acento);
+  color: #fff;
 }
 
 /* ---------- la hoja de ajustes ---------- */

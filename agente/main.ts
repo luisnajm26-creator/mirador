@@ -13,6 +13,7 @@ import { responderBusquedas } from './busqueda.js'
 import { abrirSobre, acordarLlave, cerrarSobre, codigoNuevo } from './emparejar.js'
 import { crearVentanaVincular } from './ventanaVincular.js'
 import { iniciarAyudante } from './ayudante.js'
+import { iniciarCamara } from './camara.js'
 import { iniciarChats } from './chats.js'
 import { iniciarClaudeCode } from './claudeCode.js'
 import { iniciarIA } from './ia.js'
@@ -30,7 +31,7 @@ import { iniciarSalud } from './salud.js'
 import { iniciarSensores } from './sensores.js'
 import { iniciarPantalla, resolucionesVirtuales } from './pantalla.js'
 import { iniciarServidor } from './servidor.js'
-import { vigilarUsb } from './usb.js'
+import { encontrarAdb, vigilarUsb } from './usb.js'
 import { direccionesLocales, iniciarVinculos } from './vinculos.js'
 
 let bandeja: Tray | null = null
@@ -201,6 +202,13 @@ async function arrancar() {
       actualizarMenu()
     },
   })
+  // la tablet como cámara: scrcpy y la cámara virtual de OBS
+  const camara = iniciarCamara({
+    adb: encontrarAdb(),
+    serie: modelo => usb.tablets().find(t => t.modelo === modelo)?.serie ?? null,
+    camaraVirtual: si => obs.camaraVirtual(si),
+    alCambiar: e => servidor.enviarCamara(e),
+  })
   // Discord: igual que OBS, lo secreto se guarda cifrado por Windows
   const cifrar = (texto: string) => safeStorage.encryptString(texto).toString('base64')
   const descifrar = (texto: string | null) => {
@@ -287,6 +295,8 @@ async function arrancar() {
       if (d.hook_event_name === 'Stop') uso.revisarPronto()
     },
     alLineaClaude: d => uso.linea(d),
+    alCamara: (modelo, activa, lado) => (activa ? void camara.encender(modelo, lado) : camara.apagar()),
+    estadoCamara: () => camara.estado(),
     alChats: () => chats.lista(),
     alChat: id => chats.leer(id),
     ordenes,
@@ -608,6 +618,7 @@ async function arrancar() {
             await usb.parar()
       salud.guardar()
             juegos.cerrar()
+            camara.apagar()
             ordenes.parar()
             sensores.cerrar()
             // antes que cerrar el ayudante: él desconecta el monitor virtual

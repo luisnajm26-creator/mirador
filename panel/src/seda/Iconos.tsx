@@ -274,6 +274,13 @@ export const IconoMedidor = () => (
 )
 
 /** Un monitor: la pantalla de la PC en la tablet. */
+export const IconoCamara = () => (
+  <svg {...base}>
+    <path d="M4 7.5h3l1.5-2h7l1.5 2h3a1 1 0 0 1 1 1V18a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8.5a1 1 0 0 1 1-1Z" />
+    <circle cx="12" cy="13" r="3.5" />
+  </svg>
+)
+
 export const IconoPantalla = () => (
   <svg {...base}>
     <rect x="3" y="4.5" width="18" height="12" rx="2" />

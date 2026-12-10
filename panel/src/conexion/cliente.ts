@@ -6,9 +6,10 @@
  * se quedan en pantalla. En el navegador de desarrollo, si a los 2,5 s no apareció el agente,
  * se usan datos inventados; en cuanto el agente aparece, se pasa a los reales.
  */
-import { CIERRE, ESPECTRO, leerMensaje, PANTALLA, PROTOCOLO, SONIDO, type AccionAudio, type AccionDiscord, type AjustesPantalla, type AccionMusica, type AccionNotificacion, type AccionObs, type DeAgente, type DePanel, type FuenteSonido, type Sistema } from '../../../shared/protocolo'
+import { CIERRE, ESPECTRO, leerMensaje, PANTALLA, PROTOCOLO, SONIDO, type AccionAudio, type AccionDiscord, type AjustesPantalla, type AccionMusica, type AccionNotificacion, type AccionObs, type DeAgente, type DePanel, type FuenteSonido, type LadoCamara, type Sistema } from '../../../shared/protocolo'
 import { recibirIconoApp, recibirNotificaciones } from '../estado/avisos'
 import { recibirAvisoIA, recibirSesionesIA, recibirUsoIA } from '../estado/ia'
+import { recibirCamara } from '../estado/camara'
 import { recibirChat, recibirChats, recibirOrdenes, useChats } from '../estado/chats'
 import { cuadrosDelSistema, recibirDiscord, recibirJuego, recibirObs } from '../estado/juego'
 import { historial, vaciarHistorial } from '../estado/historial'
@@ -116,6 +117,12 @@ export function darPermiso(id: string, permitir: boolean) {
 export function pararOrden() {
   if (usePanel.getState().conexion === 'simulador') return recibirOrdenes(ordenesDePrueba())
   enviarAlAgente?.({ tipo: 'pararOrden' })
+}
+
+/** La tablet como cámara de la PC: la respuesta llega como estado («camara»). */
+export function usarCamara(activa: boolean, lado: LadoCamara) {
+  if (usePanel.getState().conexion === 'simulador') return recibirCamara({ activa, lado, virtual: activa, aviso: null })
+  enviarAlAgente?.({ tipo: 'camara', activa, lado })
 }
 
 /** Un botón de la tarjeta Discord: la respuesta llega como la de un botón con id «discord:<acción>». */
@@ -398,6 +405,9 @@ export function iniciarConexion(platform: Platform) {
           break
         case 'discord':
           recibirDiscord(m.discord)
+          break
+        case 'camara':
+          recibirCamara(m.camara)
           break
         case 'modo':
           useDeck.setState({ modo: { activo: m.activo, noMolestar: m.noMolestar } })

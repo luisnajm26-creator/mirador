@@ -21,7 +21,7 @@ export interface Tablet {
 }
 
 /** adb viene con el Android SDK; si no está, el USB no se usa (el Wi-Fi llega en la fase 6). */
-function encontrarAdb(): string | null {
+export function encontrarAdb(): string | null {
   const exe = process.platform === 'win32' ? 'adb.exe' : 'adb'
   const candidatos = [
     process.env.ANDROID_HOME,

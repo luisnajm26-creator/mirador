@@ -7,11 +7,43 @@
  */
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { verPantalla } from '../conexion/cliente'
+import type { LadoCamara } from '../../../shared/protocolo'
+import { usarCamara, verPantalla } from '../conexion/cliente'
+import { useCamara } from '../estado/camara'
 import { usePanel } from '../estado/panel'
-import { IconoPantalla } from '../seda/Iconos'
+import { IconoCamara, IconoPantalla } from '../seda/Iconos'
 import { Etiqueta, Tarjeta } from '../seda/Tarjeta'
 import { ponerLienzo, usePantalla } from './video'
+
+/** La tablet como cámara de la PC (scrcpy + la cámara virtual de OBS, ver agente/camara.ts). */
+function TarjetaCamara() {
+  const c = useCamara(s => s.camara)
+  const via = usePanel(s => s.via)
+  const lado = c?.lado ?? 'frontal'
+  const estado = c?.activa
+    ? c.virtual
+      ? 'Encendida: Discord, Meet o Zoom la ven como «OBS Virtual Camera»'
+      : 'Encendida en una ventana de la PC'
+    : 'Apagada'
+  const elegir = (l: LadoCamara) => (c?.activa ? usarCamara(true, l) : useCamara.setState({ camara: { ...(c ?? { activa: false, virtual: false, aviso: null }), lado: l } }))
+
+  return (
+    <Tarjeta area="camara" orden={1} className="t-camara">
+      <Etiqueta icono={<IconoCamara />} texto="Cámara de la tablet" extra={estado} />
+      {c?.aviso && <p className="camara-aviso">{c.aviso}</p>}
+      <div className="pantalla-botones">
+        {(['frontal', 'trasera'] as const).map(l => (
+          <button key={l} className={`pantalla-dejar camara-lado ${l === lado ? 'elegido' : ''}`} aria-pressed={l === lado} onClick={() => elegir(l)}>
+            {l === 'frontal' ? 'Frontal' : 'Trasera'}
+          </button>
+        ))}
+        <button className={`pantalla-dejar camara-usar ${c?.activa ? '' : 'enciende'}`} disabled={via === 'navegador'} onClick={() => usarCamara(!c?.activa, lado)}>
+          {via === 'navegador' ? 'Desde la tablet' : c?.activa ? 'Apagar la cámara' : 'Usar como cámara'}
+        </button>
+      </div>
+    </Tarjeta>
+  )
+}
 
 export function PaginaPantalla() {
   const { activo, fps, mbits, retraso } = usePantalla()
@@ -53,6 +85,7 @@ export function PaginaPantalla() {
           </button>
         </div>
       </Tarjeta>
+      <TarjetaCamara />
       {createPortal(
         <div className={`pantalla-completa ${completa ? 'visible' : ''}`} onClick={() => setCompleta(false)}>
           <canvas ref={grande} className="pantalla-lienzo" />

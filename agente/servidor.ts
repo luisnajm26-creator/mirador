@@ -37,6 +37,7 @@ import {
   ACCIONES_DISCORD,
   type AccionDiscord,
   type EstadoDiscord,
+  type EstadoCamara,
   type Chat,
   type ResumenChat,
   type EstadoOrdenes,
@@ -214,6 +215,9 @@ export function iniciarServidor(opciones: {
   alObs: (accion: AccionObs) => Promise<{ ok: boolean; error?: string }>
   /** un botón de la tarjeta Discord (ya validado); responde como un botón del deck */
   alDiscord: (accion: AccionDiscord) => Promise<{ ok: boolean; error?: string }>
+  /** la tablet como cámara: el modelo de quien la pidió (para encontrarla por USB) y qué cámara */
+  alCamara: (modelo: string, activa: boolean, lado: 'frontal' | 'trasera') => void
+  estadoCamara: () => EstadoCamara
   /** los chats de Claude, para leerlos en la tablet */
   alChats: () => Promise<ResumenChat[]>
   alChat: (id: string) => Promise<Chat | null>
@@ -329,6 +333,7 @@ export function iniciarServidor(opciones: {
       enviar(ws, { tipo: 'juego', juego })
       enviar(ws, { tipo: 'obs', obs })
       enviar(ws, { tipo: 'discord', discord })
+      enviar(ws, { tipo: 'camara', camara: opciones.estadoCamara() })
       if (audio) enviar(ws, { tipo: 'audio', estado: audio })
       for (const [app, icono] of iconosApps) enviar(ws, { tipo: 'iconoApp', app, icono })
       if (notificaciones) enviar(ws, { tipo: 'notificaciones', estado: notificaciones })
@@ -484,6 +489,10 @@ export function iniciarServidor(opciones: {
         if (!(ACCIONES_DISCORD as readonly string[]).includes(m.accion)) return
         const id = `discord:${m.accion}`
         void opciones.alDiscord(m.accion).then(r => enviar(ws, { tipo: 'deckHecho', id, ...r }))
+      } else if (m.tipo === 'camara') {
+        // prender una cámara: solo la tablet que firmó
+        if (panel.via === 'navegador') return
+        opciones.alCamara(panel.dispositivo, m.activa === true, m.lado === 'trasera' ? 'trasera' : 'frontal')
       } else if (m.tipo === 'chats') {
         void opciones.alChats().then(
           chats => enviar(ws, { tipo: 'chats', chats }),
@@ -616,6 +625,9 @@ export function iniciarServidor(opciones: {
     enviarDiscord(d: EstadoDiscord) {
       discord = d
       aTodos(JSON.stringify({ tipo: 'discord', discord: d } satisfies DeAgente))
+    },
+    enviarCamara(camara: EstadoCamara) {
+      aTodos(JSON.stringify({ tipo: 'camara', camara } satisfies DeAgente))
     },
     enviarModo(activo: string | null, noMolestar: boolean) {
       modo = { activo, noMolestar }

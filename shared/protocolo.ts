@@ -404,6 +404,17 @@ export interface EstadoJuego {
 export const ACCIONES_OBS = ['guardar', 'repeticion', 'grabar'] as const
 export type AccionObs = (typeof ACCIONES_OBS)[number]
 
+/** La tablet como cámara de la PC (agente/camara.ts). */
+export type LadoCamara = 'frontal' | 'trasera'
+export interface EstadoCamara {
+  activa: boolean
+  lado: LadoCamara
+  /** OBS la está sacando como cámara de Windows */
+  virtual: boolean
+  /** algo que hay que saber: por qué no se encendió, o que falta OBS */
+  aviso: string | null
+}
+
 export interface EstadoObs {
   conectado: boolean
   /** por qué no está conectado (OBS cerrado, falta la contraseña…) */
@@ -584,6 +595,7 @@ export type DeAgente =
   | { tipo: 'juego'; juego: EstadoJuego | null }
   | { tipo: 'obs'; obs: EstadoObs }
   | { tipo: 'discord'; discord: EstadoDiscord }
+  | { tipo: 'camara'; camara: EstadoCamara }
   /** qué modo del deck está encendido (id del botón) y si pide «No molestar» */
   | { tipo: 'modo'; activo: string | null; noMolestar: boolean }
   /** la letra de la canción que suena (llega al cambiar de canción) */
@@ -622,6 +634,8 @@ export type DePanel =
   | { tipo: 'audio'; accion: AccionAudio }
   /** un botón de OBS en la página Juego (solo las de ACCIONES_OBS) */
   | { tipo: 'obs'; accion: AccionObs }
+  /** usar la cámara de la tablet como cámara de la PC (solo la tablet que firmó) */
+  | { tipo: 'camara'; activa: boolean; lado?: LadoCamara }
   /** silenciarse, ensordecerse o traer Discord al frente (solo las de ACCIONES_DISCORD) */
   | { tipo: 'discord'; accion: AccionDiscord }
   /** la lista de chats de Claude, o uno (para leerlos) */

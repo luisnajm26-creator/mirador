@@ -15,22 +15,26 @@ import type { AjustesPantalla } from '../shared/protocolo.js'
 
 const AUD = Buffer.from([0, 0, 0, 1, 9])
 
-/** FFmpeg de winget (su carpeta no está en el PATH del agente hasta reiniciar sesión), o el del PATH. */
-function encontrarFfmpeg() {
-  if (process.env.MIRADOR_FFMPEG) return process.env.MIRADOR_FFMPEG
+/**
+ * Un programa instalado con winget (su carpeta no está en el PATH del agente hasta reiniciar
+ * sesión): <paquete>*\<versión>\<ruta>. null si no está.
+ */
+export function deWinget(paquete: string, ...ruta: string[]) {
   const paquetes = path.join(process.env.LOCALAPPDATA ?? '', 'Microsoft', 'WinGet', 'Packages')
   try {
-    for (const paquete of fs.readdirSync(paquetes).filter(n => n.startsWith('Gyan.FFmpeg'))) {
-      for (const version of fs.readdirSync(path.join(paquetes, paquete))) {
-        const exe = path.join(paquetes, paquete, version, 'bin', 'ffmpeg.exe')
+    for (const p of fs.readdirSync(paquetes).filter(n => n.startsWith(paquete))) {
+      for (const version of fs.readdirSync(path.join(paquetes, p))) {
+        const exe = path.join(paquetes, p, version, ...ruta)
         if (fs.existsSync(exe)) return exe
       }
     }
   } catch {
-    // sin winget: se prueba el del PATH
+    // sin winget
   }
-  return 'ffmpeg'
+  return null
 }
+
+const encontrarFfmpeg = () => process.env.MIRADOR_FFMPEG || deWinget('Gyan.FFmpeg', 'bin', 'ffmpeg.exe') || 'ffmpeg'
 
 /** Las resoluciones que ofrece Virtual Display Driver (en su archivo de ajustes); ninguna si no está. */
 export function resolucionesVirtuales() {

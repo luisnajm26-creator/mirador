@@ -20,7 +20,7 @@ El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase
 | `npm run dev` | El panel en el navegador (Vite, puerto 5173). Sin agente, a los 2,5 s usa el **simulador** (datos inventados) |
 | `npm run agente` | Compila y abre el agente (ícono azul en la bandeja). Para no chocar con otra copia: `npx electron . --user-data-dir=<carpeta aparte>`. Con `-- --editor` abre el editor del deck y con `-- --vincular` el código para vincular. Desarrollo: `MIRADOR_CAPTURA=<png>` captura esa ventana, `MIRADOR_CODIGO=<8 caracteres>` fija el código, `MIRADOR_SIN_USB=1` fuerza el Wi-Fi |
 | Acceso directo «Mirador (desarrollo)» | Lo crea `powershell -File scripts\acceso-directo.ps1` (`-Inicio`: también al prender la PC). Corre `scripts/abrir-desarrollo.ps1`: cierra la versión instalada y la de desarrollo, compila agente y panel solo si cambiaron y abre Electron sin terminal |
-| `npm test` | Pruebas de lo que está escrito dos veces y debe dar los mismos bytes (cifrado, firma, vínculo por código) y de `normalizarDeck` (`pruebas/seguridad.test.ts`), y la conexión con Discord contra uno de mentira (`pruebas/discord.test.ts`) los chats y límites de Claude (`pruebas/chats.test.ts`) y las órdenes contra un claude de mentira (`pruebas/ordenes.test.ts`). Node sobre los .ts |
+| `npm test` | Pruebas de lo que está escrito dos veces y debe dar los mismos bytes (cifrado, firma, vínculo por código) y de `normalizarDeck` (`pruebas/seguridad.test.ts`), y la conexión con Discord contra uno de mentira (`pruebas/discord.test.ts`) los chats y límites de Claude (`pruebas/chats.test.ts`) las órdenes contra un claude de mentira (`pruebas/ordenes.test.ts`) y la cámara contra un scrcpy de mentira (`pruebas/camara.test.ts`). Node sobre los .ts |
 | `npm run build` | `tsc -b` + `vite build` (→ `dist/`) + compila el agente (→ `dist-agente/`) + `npm run sensores` |
 | `npm run ayudante` | Compila el ayudante (C#, .NET 8, sin administrador: música y espectro) en `dist-ayudante/`. El agente lo abre solo |
 | `npm run sensores` | Compila el programa de sensores (C#, .NET 8) en `dist-sensores/`. Probar una lectura: `dist-sensores\MiradorSensores.exe --una` |
@@ -66,7 +66,8 @@ agente/                 main.ts (bandeja, ciclo de 1 s), servidor.ts (HTTP + Web
                         modos.ts (encender/apagar un modo: foto de antes, aplicar, volver; planes de energía,
                         apps abiertas para el editor),
                         pantalla.ts (FFmpeg: captura y H.264 por cuadros; el monitor virtual solo mientras se ve),
-                        discord.ts (RPC local: silenciarse y quién está en el canal; guía en docs/discord.md)
+                        discord.ts (RPC local: silenciarse y quién está en el canal; guía en docs/discord.md),
+                        camara.ts (la tablet como cámara: scrcpy por USB + cámara virtual de OBS; guía en docs/obs.md)
 ayudante/               C#, sin administrador, hijo del agente (stdin/stdout JSON): Musica.cs (SMTC, portada,
                         controles), Audio.cs (FFT, 64 bandas por canal y nivel, 60/s; solo con canción sonando),
                         Transmision.cs (el audio de la PC en PCM de 16 bits, solo si un panel lo pidió: de la app
@@ -112,7 +113,8 @@ panel/src/
                         permiso), estado/ia.ts,
                         lib/sonido.ts (campanita con WebAudio para los avisos de la IA)
   pantalla/             PaginaPantalla (tarjeta y pantalla completa en un portal), video.ts (VideoDecoder + lienzo),
-                        Ajustes (hoja: ampliar o duplicar, resolución, 30/60 y calidad; se guardan en la tablet)
+                        Ajustes (hoja: ampliar o duplicar, resolución, 30/60 y calidad; se guardan en la tablet);
+                        abajo, la tarjeta «Cámara de la tablet» (estado/camara.ts)
   paginas/Paginas.tsx   Inicio, Música y Rendimiento (App.tsx las ordena: Inicio, Música, Deck, Avisos, IA, Juego, Rendimiento, Pantalla)
   platform/             web o android: direcciones del agente y si se permite el simulador
 android/.../MainActivity.java   pantalla encendida, pantalla completa, pide 120 Hz; registra MiradorPlugin
@@ -163,6 +165,7 @@ docs/pruebas/           listas de pruebas para el autor
 - **Fondo y precisión**: en la tablet el shader calcula con 16 bits; nada que crezca sin límite (como el tiempo) debe entrar tal cual. Los ángulos se reducen a una vuelta en JavaScript (`fasesDeTela`). Para probar horas de uso al instante: `?tela=20000`.
 - **Órdenes a Claude**: con los ajustes de la carpeta cargados, un permiso guardado en `.claude/settings.local.json` hacía que Claude escribiera sin preguntar; por eso `--setting-sources user`, y como así no carga el `CLAUDE.md`, se le pide leerlo con `--append-system-prompt`. El Claude de la terminal tiene su propia sesión (`claude` → `/login`), aparte de la app. Para probar sin cuenta: `CLAUDE_CONFIG_DIR` a una carpeta aparte y `ANTHROPIC_BASE_URL` a un servidor de mentira que conteste con una herramienta.
 - **Teclado a pantalla completa**: Android no encoge la WebView y el teclado tapaba el cuadro de texto (319 de 768 px). `hacerSitioAlTeclado` en MainActivity le pone ese margen.
+- **La tablet como cámara**: scrcpy trae su propio adb; si corre con el suyo, los dos servidores de adb se tiran uno al otro y la tablet pierde el USB. `camara.ts` le pasa el del SDK en la variable `ADB`. La tablet se busca por modelo (`hola` manda «BTK-W09», igual que `ro.product.model`), porque por USB también está el teléfono. OBS captura la ventana por su título (`TITULO` en camara.ts): si cambia, cambiar docs/obs.md. Al probar, **no capturar ni mirar la ventana** (es la cámara del autor): revisar con el estado de la tarjeta, los procesos y `dumpsys media.camera`.
 - `dotnet new` sobrescribe `Program.cs`: crear el proyecto antes de escribir el código.
 - **adb al prender la PC**: el servidor de adb no está corriendo y `adb devices` (con el límite de 5 s de `usb.ts`) se cortaba antes de que terminara de arrancar, una y otra vez: sin USB después de reiniciar. `usb.ts` lo arranca aparte (`start-server`, suelto). El acceso directo de desarrollo deja lo que escribe el agente en `%LOCALAPPDATA%\Mirador-desarrollo\agente.log`.
 - **La tablet no entra por Wi-Fi y tampoco se puede vincular**: tras 10 fallos (firma o código), `servidor.ts` bloquea esa IP 10 minutos, y el bloqueo rechaza también el vínculo por código. Abrir «Vincular por Wi-Fi» en la PC quita los bloqueos (`perdonar`). El motivo de cada rechazo queda en `agente-errores.log` (acceso directo de desarrollo) como «Wi-Fi <ip>: …» o «USB: …». Tocar «Vincular» con la PC sin código cierra con 4006 y no cuenta como fallo. Por USB nunca se cuenta (la IP es 127.0.0.1: bloquearía al navegador).

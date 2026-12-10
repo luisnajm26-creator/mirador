@@ -36,6 +36,7 @@ export function iniciarObs(opciones: { configuracion: () => ConfiguracionObs; al
   let ws: WebSocket | null = null
   let reloj: ReturnType<typeof setTimeout> | undefined
   let encendidaPorMi = false
+  let camaraPorMi = false
   const pendientes = new Map<string, (r: { ok: boolean; comentario?: string; datos?: Record<string, unknown> }) => void>()
 
   const cambiar = (c: Partial<EstadoObs>) => {
@@ -145,6 +146,23 @@ export function iniciarObs(opciones: { configuracion: () => ConfiguracionObs; al
       if (a === 'guardar' && !estado.repeticion) throw new Error('La repetición instantánea está apagada')
       const r = await pedir(a === 'guardar' ? 'SaveReplayBuffer' : a === 'repeticion' ? 'ToggleReplayBuffer' : 'ToggleRecord')
       if (!r.ok) throw new Error(a === 'repeticion' && /not|no /i.test(r.comentario ?? '') ? 'Activa el búfer de repetición en OBS: Ajustes → Salida → Búfer de repetición' : (r.comentario ?? 'OBS no pudo'))
+    },
+
+    /**
+     * La cámara virtual de OBS (para la tablet como cámara). Se apaga solo si la encendió Mirador.
+     * Devuelve por qué no se pudo, o null.
+     */
+    async camaraVirtual(si: boolean): Promise<string | null> {
+      if (!estado.conectado) return estado.motivo ?? 'OBS no está conectado'
+      if (!si) {
+        if (camaraPorMi) await pedir('StopVirtualCam')
+        camaraPorMi = false
+        return null
+      }
+      if ((await pedir('GetVirtualCamStatus')).datos?.outputActive === true) return null
+      const r = await pedir('StartVirtualCam')
+      camaraPorMi = r.ok
+      return r.ok ? null : (r.comentario ?? 'OBS no pudo encenderla')
     },
 
     /** Se abrió un juego: si está la repetición automática, se enciende. */
