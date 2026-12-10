@@ -46,7 +46,11 @@ export function puenteSimulado() {
   }
   let obs = { activo: true, puerto: 4455, hayContrasena: true, automatica: true, estado: { conectado: true, repeticion: true, grabando: false } }
   let discord = { activo: false, id: '', haySecreto: false, estado: { conectado: false, motivo: 'Sin configurar', silenciado: false, ensordecido: false, canal: null } }
+  let carpetas = ['C:\\Proyectos\\Mirador']
   return {
+    ordenesLeer: async () => carpetas,
+    ordenesAgregar: async () => (carpetas = [...new Set([...carpetas, 'C:\\Proyectos\\Demo'])]),
+    ordenesQuitar: async (c: string) => (carpetas = carpetas.filter(x => x !== c)),
     leer: async () => structuredClone(deck),
     guardar: async (d: Deck) => {
       deck = d

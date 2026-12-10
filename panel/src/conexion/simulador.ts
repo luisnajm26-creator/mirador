@@ -12,6 +12,7 @@ import {
   type Equipo,
   type EstadoAudio,
   type EstadoNotificaciones,
+  type EstadoOrdenes,
   type Musica,
   type Notificacion,
   type PasoIA,
@@ -175,6 +176,15 @@ export function simularDiscord(accion: AccionDiscord) {
     alResultado?.(`discord:${accion}`, true)
   }, 200)
 }
+
+/** Órdenes de mentira: al mandar una, «Claude» pide un permiso; al contestarlo, termina. */
+export const ordenesDePrueba = (pide = false): EstadoOrdenes => ({
+  carpetas: ['C:\\Proyectos\\Mirador', 'C:\\Proyectos\\Recetas'],
+  trabajando: pide,
+  chat: pide ? 'demo-1' : null,
+  permiso: pide ? { id: 'demo', herramienta: 'Bash', detalle: 'command: npm run build\ndescription: Compilar el panel' } : null,
+  error: null,
+})
 
 /** Chats inventados, para la hoja «Chats de Claude». */
 export const chatsDePrueba = (): ResumenChat[] => [

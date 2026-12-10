@@ -4,12 +4,12 @@
  *   está haciendo ahora y su lista de pasos.
  * - Uso: tokens de hoy y de los últimos 7 días, por modelo (de los registros de Claude Code).
  * - Límites: los del plan (5 horas y semana), si la línea de estado de Claude Code los manda.
- * - Chats: se pueden leer (Chats.tsx).
+ * - Chats: se pueden leer y, si en la PC se eligió una carpeta, darle órdenes (Chats.tsx).
  * Todo es solo para mirar: desde aquí no se le manda nada a ninguna IA.
  */
 import { useEffect, useRef, useState } from 'react'
 import type { LimiteIA, SesionIA } from '../../../shared/protocolo'
-import { abrirChats, verChat } from '../estado/chats'
+import { abrirChats, useChats, verChat } from '../estado/chats'
 import { useIA } from '../estado/ia'
 import { hace } from '../lib/hace'
 import { Cifra } from '../seda/Cifra'
@@ -132,6 +132,7 @@ function Sesion({ s, orden }: { s: SesionIA; orden: number }) {
 function Sesiones() {
   const sesiones = useIA(s => s.sesiones)
   const conectado = useIA(s => s.uso?.conectado)
+  const puedeOrdenar = useChats(s => !!s.ordenes?.carpetas.length)
   const trabajando = sesiones.filter(s => s.estado === 'trabajando').length
   return (
     <Tarjeta area="sesiones" orden={0} className="t-sesiones">
@@ -162,7 +163,7 @@ function Sesiones() {
         </div>
       )}
       <button className="ia-chats" onClick={abrirChats}>
-        Ver todos los chats
+        {puedeOrdenar ? 'Chats y órdenes' : 'Ver todos los chats'}
       </button>
     </Tarjeta>
   )

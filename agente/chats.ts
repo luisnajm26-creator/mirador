@@ -134,6 +134,20 @@ export function iniciarChats(base = path.join(carpetaClaude(), 'projects')) {
       }
       return lista
     },
+    /** La carpeta donde empezó un chat (desde ahí hay que retomarlo); null si no existe. */
+    async carpeta(id: string): Promise<string | null> {
+      const a = (await archivos(base)).find(x => x.id === id)
+      if (!a) return null
+      const fd = await fs.promises.open(a.ruta, 'r')
+      try {
+        const inicio = Buffer.alloc(Math.min(a.tamano, 1024 * 1024))
+        await fd.read(inicio, 0, inicio.length, 0)
+        const cwd = /"cwd":("(?:[^"\\]|\\.)*")/.exec(inicio.toString('utf8'))
+        return cwd ? (JSON.parse(cwd[1]) as string) : null
+      } finally {
+        await fd.close()
+      }
+    },
     /** null si no existe. El id solo se compara con los chats que hay: nunca se vuelve una ruta. */
     async leer(id: string): Promise<Chat | null> {
       const a = (await archivos(base)).find(x => x.id === id)

@@ -9,14 +9,14 @@
 import { CIERRE, ESPECTRO, leerMensaje, PANTALLA, PROTOCOLO, SONIDO, type AccionAudio, type AccionDiscord, type AjustesPantalla, type AccionMusica, type AccionNotificacion, type AccionObs, type DeAgente, type DePanel, type FuenteSonido, type Sistema } from '../../../shared/protocolo'
 import { recibirIconoApp, recibirNotificaciones } from '../estado/avisos'
 import { recibirAvisoIA, recibirSesionesIA, recibirUsoIA } from '../estado/ia'
-import { recibirChat, recibirChats } from '../estado/chats'
+import { recibirChat, recibirChats, recibirOrdenes, useChats } from '../estado/chats'
 import { cuadrosDelSistema, recibirDiscord, recibirJuego, recibirObs } from '../estado/juego'
 import { historial, vaciarHistorial } from '../estado/historial'
 import { recibirEspectro, recibirLetra, recibirMusica, recibirPortada, useMusica } from '../estado/musica'
 import { usePanel } from '../estado/panel'
 import { forzarSimulador, type Platform } from '../platform'
 import { marcarResultado, useDeck } from '../estado/deck'
-import { crearSimulador, equipoDePrueba, simularBoton, chatDePrueba, chatsDePrueba, simularControl, simularDiscord, simularNotificacion, simularObs } from './simulador'
+import { crearSimulador, equipoDePrueba, simularBoton, chatDePrueba, chatsDePrueba, ordenesDePrueba, simularControl, simularDiscord, simularNotificacion, simularObs } from './simulador'
 import { BINARIO, crearSesion, TEXTO, type Sesion } from './cifrado'
 import { firmar, guardarVinculo, leerVinculo } from './vinculo'
 import { cambiarSonido, elegirFuente, recibirSonido, useSonido } from '../musica/transmision'
@@ -101,6 +101,23 @@ export function pedirChat(id: string) {
   enviarAlAgente?.({ tipo: 'chat', id })
 }
 
+/** Una orden para Claude: sigue un chat, o empieza uno en una carpeta de las elegidas en la PC. */
+export function darOrden(texto: string, destino: { chat: string } | { carpeta: string }) {
+  useChats.setState({ esperandoChat: 'carpeta' in destino })
+  if (usePanel.getState().conexion === 'simulador') return recibirOrdenes(ordenesDePrueba(true))
+  enviarAlAgente?.({ tipo: 'orden', texto, ...destino })
+}
+
+export function darPermiso(id: string, permitir: boolean) {
+  if (usePanel.getState().conexion === 'simulador') return recibirOrdenes(ordenesDePrueba())
+  enviarAlAgente?.({ tipo: 'permiso', id, permitir })
+}
+
+export function pararOrden() {
+  if (usePanel.getState().conexion === 'simulador') return recibirOrdenes(ordenesDePrueba())
+  enviarAlAgente?.({ tipo: 'pararOrden' })
+}
+
 /** Un botón de la tarjeta Discord: la respuesta llega como la de un botón con id «discord:<acción>». */
 export function accionDiscord(accion: AccionDiscord) {
   const id = `discord:${accion}`
@@ -179,6 +196,7 @@ export function iniciarConexion(platform: Platform) {
     if (pararSimulador || usePanel.getState().conexion === 'conectada') return
     vaciarHistorial()
     usePanel.setState({ conexion: 'simulador', equipo: equipoDePrueba, latencia: null })
+    recibirOrdenes(ordenesDePrueba())
     pararSimulador = crearSimulador(guardarSistema, recibirMusica, recibirPortada, recibirEspectro, {
       alDeck: deck => useDeck.setState({ deck }),
       alAudio: audio => useDeck.setState({ audio }),
@@ -315,6 +333,7 @@ export function iniciarConexion(platform: Platform) {
             pararSimulador()
             pararSimulador = null
             vaciarHistorial()
+            recibirOrdenes(null)
           }
           usePanel.setState({ conexion: 'conectada', equipo: m.equipo, via })
           if (via !== 'navegador') saludar()
@@ -409,6 +428,9 @@ export function iniciarConexion(platform: Platform) {
           break
         case 'chat':
           recibirChat(m.id, m.chat)
+          break
+        case 'ordenes':
+          recibirOrdenes(m.estado)
           break
         case 'pantallaRetraso':
           recibirRetraso(m.ms)

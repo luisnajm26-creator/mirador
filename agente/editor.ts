@@ -25,6 +25,8 @@ export function prepararEditor(opciones: {
   alGuardar: () => void
   /** «Probar» un botón: lo mismo que tocarlo en la tablet (un modo se enciende o se apaga) */
   probar: (boton: BotonDeck) => Promise<void>
+  /** las carpetas donde la tablet puede darle órdenes a Claude */
+  ordenes: { carpetas: () => string[]; cambiar: (carpetas: string[]) => void }
   /** la conexión con OBS (sin la contraseña: solo si hay una) y guardarla */
   obs: {
     leer: () => { activo: boolean; puerto: number; hayContrasena: boolean; automatica: boolean; estado: unknown }
@@ -75,6 +77,17 @@ export function prepararEditor(opciones: {
       appsAbiertas(),
     ])
     return { salidas: sistema?.salidas ?? [], brillo: sistema?.brillo ?? null, volumen: sistema?.volumen ?? null, planes, apps }
+  })
+  manejar('ordenes:leer', () => opciones.ordenes.carpetas())
+  // la carpeta se elige en la ventana de Windows: la página nunca manda una ruta
+  manejar('ordenes:agregar', async () => {
+    const r = await dialog.showOpenDialog(ventana!, { title: 'Elige una carpeta donde Claude pueda trabajar', properties: ['openDirectory'] })
+    if (!r.canceled) opciones.ordenes.cambiar([...new Set([...opciones.ordenes.carpetas(), r.filePaths[0]])])
+    return opciones.ordenes.carpetas()
+  })
+  manejar('ordenes:quitar', (_e, carpeta: unknown) => {
+    opciones.ordenes.cambiar(opciones.ordenes.carpetas().filter(c => c !== carpeta))
+    return opciones.ordenes.carpetas()
   })
   manejar('obs:leer', () => opciones.obs.leer())
   manejar('obs:guardar', (_e, c: { activo: unknown; puerto: unknown; contrasena?: unknown; automatica: unknown }) => {

@@ -39,6 +39,7 @@ import {
   type EstadoDiscord,
   type Chat,
   type ResumenChat,
+  type EstadoOrdenes,
   type Letra,
   PROTOCOLO,
   PUERTO,
@@ -59,6 +60,7 @@ import {
   type UsoIA,
 } from '../shared/protocolo.js'
 import { BINARIO, crearSesion, TEXTO } from './cifrado.js'
+import type { iniciarOrdenes } from './ordenes.js'
 import { direccionesLocales, type iniciarVinculos, type Vinculo } from './vinculos.js'
 
 export interface Panel {
@@ -215,6 +217,8 @@ export function iniciarServidor(opciones: {
   /** los chats de Claude, para leerlos en la tablet */
   alChats: () => Promise<ResumenChat[]>
   alChat: (id: string) => Promise<Chat | null>
+  /** órdenes a Claude (solo se le habla desde una tablet que firmó) */
+  ordenes: ReturnType<typeof iniciarOrdenes>
   alAudio: (accion: AccionAudio) => Promise<{ ok: boolean; error?: string }>
   /** id fijo de esta PC (va en el vínculo) */
   equipoId: string
@@ -331,6 +335,7 @@ export function iniciarServidor(opciones: {
       const ia = opciones.estadoIA()
       enviar(ws, { tipo: 'ia', sesiones: ia.sesiones })
       if (ia.uso) enviar(ws, { tipo: 'usoIA', uso: ia.uso })
+      if (panel.via !== 'navegador') enviar(ws, { tipo: 'ordenes', estado: opciones.ordenes.estado() })
     }
 
     // la tablet: primero el reto; si en 5 s no llega una firma correcta, se cierra
@@ -491,6 +496,19 @@ export function iniciarServidor(opciones: {
           chat => enviar(ws, { tipo: 'chat', id, chat }),
           e => console.warn('Chats:', e),
         )
+      } else if (m.tipo === 'orden' || m.tipo === 'permiso' || m.tipo === 'pararOrden') {
+        // Claude en la PC: solo la tablet que firmó. El navegador entra sin firma, así que no
+        if (panel.via === 'navegador') return
+        if (m.tipo === 'permiso') {
+          if (typeof m.id === 'string') opciones.ordenes.responder(m.id, m.permitir === true)
+        } else if (m.tipo === 'pararOrden') opciones.ordenes.parar()
+        else if (typeof m.texto === 'string') {
+          console.log(`${new Date().toLocaleTimeString()} ${panel.dispositivo}: orden para Claude`)
+          void opciones.ordenes.mandar(m.texto, {
+            chat: typeof m.chat === 'string' ? m.chat : undefined,
+            carpeta: typeof m.carpeta === 'string' ? m.carpeta : undefined,
+          })
+        }
       } else if (m.tipo === 'notificacion') {
         // solo estas acciones, con datos de la forma correcta
         if (m.accion === 'descartar' && Number.isInteger(m.id)) opciones.alNotificacion({ accion: 'descartar', id: m.id })
@@ -623,6 +641,9 @@ export function iniciarServidor(opciones: {
     },
     enviarAvisoIA(aviso: AvisoIA) {
       aTodos(JSON.stringify({ tipo: 'avisoIA', aviso } satisfies DeAgente))
+    },
+    enviarOrdenes(estado: EstadoOrdenes) {
+      for (const [ws, p] of paneles) if (p.via !== 'navegador') enviar(ws, { tipo: 'ordenes', estado })
     },
     enviarUsoIA(uso: UsoIA) {
       aTodos(JSON.stringify({ tipo: 'usoIA', uso } satisfies DeAgente))

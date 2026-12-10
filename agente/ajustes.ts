@@ -6,7 +6,8 @@
  * - si se buscan las letras de las canciones en lrclib.net (sí, salvo que lo apagues),
  * - la conexión con OBS: puerto, contraseña (cifrada por Windows con safeStorage: en el archivo no
  *   se puede leer) y si la repetición se enciende sola al jugar,
- * - la conexión con Discord: el id de tu aplicación, su secreto y la llave (los dos cifrados).
+ * - la conexión con Discord: el id de tu aplicación, su secreto y la llave (los dos cifrados),
+ * - las carpetas donde la tablet puede darle órdenes a Claude (ninguna: apagado).
  */
 import crypto from 'node:crypto'
 import path from 'node:path'
@@ -19,6 +20,7 @@ interface Ajustes {
   letras?: boolean
   obs?: { activo: boolean; puerto: number; contrasenaCifrada: string | null; automatica: boolean }
   discord?: { activo: boolean; id: string; secretoCifrado: string | null; llaveCifrada: string | null }
+  carpetasClaude?: string[]
 }
 
 export function iniciarAjustes(carpeta: string) {
@@ -38,6 +40,7 @@ export function iniciarAjustes(carpeta: string) {
       contrasenaCifrada: typeof o.contrasenaCifrada === 'string' ? o.contrasenaCifrada : null,
       automatica: o.automatica !== false,
     }
+  if (Array.isArray(leido.carpetasClaude)) ajustes.carpetasClaude = leido.carpetasClaude.filter(c => typeof c === 'string' && path.isAbsolute(c))
   const d = leido.discord
   if (d && typeof d === 'object')
     ajustes.discord = {
@@ -63,6 +66,11 @@ export function iniciarAjustes(carpeta: string) {
     discord: () => ajustes.discord ?? { activo: false, id: '', secretoCifrado: null, llaveCifrada: null },
     cambiarDiscord(discord: NonNullable<Ajustes['discord']>) {
       ajustes = { ...ajustes, discord }
+      guardar()
+    },
+    carpetasClaude: () => ajustes.carpetasClaude ?? [],
+    cambiarCarpetasClaude(carpetas: string[]) {
+      ajustes = { ...ajustes, carpetasClaude: carpetas }
       guardar()
     },
     cambiarLetras(si: boolean) {

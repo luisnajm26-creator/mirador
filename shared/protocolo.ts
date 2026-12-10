@@ -449,8 +449,30 @@ export interface Letra {
 export const claveCancion = (titulo: string, artista: string) => `${titulo}|${artista}`
 
 /* ---------- IA (fase 7): lo que hacen Claude y otras IAs en la PC ----------
- * La tablet mira, avisa y puede leer los chats; todavía no le manda nada a una IA (ni aprueba
- * permisos). */
+ * La tablet mira, avisa y puede leer los chats. Y, si en la PC se eligió alguna carpeta, le da
+ * órdenes a una sesión de Claude que abre Mirador y contesta sus permisos (agente/ordenes.ts). */
+
+/** Lo más largo que puede ser una orden. */
+export const MAX_ORDEN = 4000
+
+/** Algo que Claude quiere hacer y espera tu sí. */
+export interface PermisoClaude {
+  id: string
+  herramienta: string
+  /** entero: el comando, o el archivo y lo que le va a escribir */
+  detalle: string
+}
+
+export interface EstadoOrdenes {
+  /** las carpetas elegidas en la PC; vacío: no se pueden dar órdenes */
+  carpetas: string[]
+  trabajando: boolean
+  /** el chat de la orden en curso o de la última (null hasta que Claude dice cuál es) */
+  chat: string | null
+  permiso: PermisoClaude | null
+  /** por qué falló la última orden */
+  error: string | null
+}
 
 /** Un chat de Claude Code guardado en la PC. */
 export interface ResumenChat {
@@ -574,6 +596,8 @@ export type DeAgente =
   /** solo a quien los pidió */
   | { tipo: 'chats'; chats: ResumenChat[] }
   | { tipo: 'chat'; id: string; chat: Chat | null }
+  /** solo a la tablet vinculada, nunca al navegador de la PC */
+  | { tipo: 'ordenes'; estado: EstadoOrdenes }
   /** de la salida del agente hasta que la tablet dibujó el cuadro, en ms (sin la captura y la compresión) */
   | { tipo: 'pantallaRetraso'; ms: number }
 
@@ -603,6 +627,11 @@ export type DePanel =
   /** la lista de chats de Claude, o uno (para leerlos) */
   | { tipo: 'chats' }
   | { tipo: 'chat'; id: string }
+  /** una orden para Claude: sigue un chat, o empieza uno en una de las carpetas elegidas en la PC */
+  | { tipo: 'orden'; texto: string; chat?: string; carpeta?: string }
+  /** tu respuesta a un permiso que pidió Claude */
+  | { tipo: 'permiso'; id: string; permitir: boolean }
+  | { tipo: 'pararOrden' }
   /** que la PC le mande (o deje de mandarle) su pantalla a este panel (ver PANTALLA) */
   | { tipo: 'pantalla'; activo: boolean; ajustes?: AjustesPantalla }
   /** de vez en cuando: ya se dibujó el cuadro que salió del agente en `t` (para medir el retraso) */

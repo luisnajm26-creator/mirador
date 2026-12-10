@@ -19,6 +19,10 @@ interface ApiEditor {
   icono(ruta: string): Promise<string | null>
   /** para armar un modo: salidas de audio, planes de energía, apps abiertas, brillo y volumen de ahora */
   sistema(): Promise<DatosSistema>
+  /** las carpetas donde la tablet puede darle órdenes a Claude; todas devuelven la lista que queda */
+  ordenesLeer(): Promise<string[]>
+  ordenesAgregar(): Promise<string[]>
+  ordenesQuitar(carpeta: string): Promise<string[]>
   /** la conexión con OBS (la contraseña nunca vuelve: solo si hay una) */
   obsLeer(): Promise<ConfigObs>
   obsGuardar(c: { activo: boolean; puerto: number; contrasena?: string | null; automatica: boolean }): Promise<ConfigObs>
@@ -220,6 +224,35 @@ function SeccionDiscord({ api }: { api: ApiEditor }) {
           <p className={`obs-estado ${e.conectado && !error ? 'bien' : ''}`}>{error || (e.conectado ? 'Conectado' : (e.motivo ?? 'Conectando…'))}</p>
         </>
       )}
+    </div>
+  )
+}
+
+/** Dónde puede trabajar Claude cuando se lo pides desde la tablet (agente/ordenes.ts). */
+function SeccionOrdenes({ api }: { api: ApiEditor }) {
+  const [carpetas, setCarpetas] = useState<string[] | null>(null)
+  useEffect(() => {
+    void api.ordenesLeer().then(setCarpetas)
+  }, [api])
+  if (!carpetas) return null
+  return (
+    <div className="seccion-obs">
+      <h2>Órdenes a Claude</h2>
+      <p className="campo-ayuda">
+        Desde la tablet vinculada podrás pedirle cosas a Claude, <b>solo dentro de estas carpetas</b>. Cada vez que quiera cambiar algo o correr un comando te lo pregunta en la tablet.
+        Sin carpetas, está apagado.
+      </p>
+      {carpetas.map(c => (
+        <div className="fila" key={c}>
+          <span className="campo-ayuda carpeta-claude">{c}</span>
+          <button type="button" className="boton-editor" onClick={() => void api.ordenesQuitar(c).then(setCarpetas)}>
+            Quitar
+          </button>
+        </div>
+      ))}
+      <button type="button" className="boton-editor" onClick={() => void api.ordenesAgregar().then(setCarpetas)}>
+        Agregar carpeta…
+      </button>
     </div>
   )
 }
@@ -732,6 +765,7 @@ export function Editor() {
               )}
               <SeccionObs api={api} />
               <SeccionDiscord api={api} />
+              <SeccionOrdenes api={api} />
             </>
           ) : !boton ? (
             <>

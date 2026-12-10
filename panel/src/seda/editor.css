@@ -183,6 +183,11 @@ html.modo-editor body {
 .fila > input {
   flex: 1;
 }
+.fila > .carpeta-claude {
+  flex: 1;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
 .fila.acciones {
   margin-top: 4px;
 }

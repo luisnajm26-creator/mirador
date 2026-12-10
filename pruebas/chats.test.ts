@@ -38,6 +38,8 @@ test('chats: salen tus mensajes, los de Claude y las acciones; lo interno no', a
       { de: 'accion', texto: 'Editando b.ts', veces: 2 },
       { de: 'claude', texto: 'Listo.' },
     ])
+    // para retomarlo hace falta la carpeta donde empezó
+    assert.equal(await chats.carpeta(id), 'C:\\Proyectos\\Demo')
     // un id que no es de un chat no abre nada
     assert.equal(await chats.leer('../../secreto'), null)
   } finally {

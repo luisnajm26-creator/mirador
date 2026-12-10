@@ -621,3 +621,121 @@
   font-weight: 700;
   color: var(--tinta-2);
 }
+
+/* ---------- órdenes y permisos ---------- */
+
+.orden {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin: 10px 0;
+}
+/* en la conversación, el cuadro va abajo: la conversación le deja su sitio */
+.chat:has(+ .orden) {
+  height: calc(100vh - 320px);
+}
+.orden-fila {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.orden textarea {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  padding: 10px 14px;
+  border: 1px solid var(--pista);
+  border-radius: 14px;
+  background: color-mix(in srgb, var(--tarjeta) 60%, transparent);
+  color: var(--tinta);
+  font-family: var(--letra);
+  font-size: 15px;
+  font-weight: 650;
+}
+.orden-estado {
+  flex: 1;
+  font-size: 14px;
+  font-weight: 750;
+  color: var(--tinta-2);
+}
+.orden-boton,
+.orden-carpetas button,
+.permiso-botones button {
+  flex: none;
+  padding: 11px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pista);
+  color: var(--tinta);
+  font-family: var(--letra);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  transition:
+    transform 120ms ease,
+    opacity 200ms ease;
+}
+.orden-boton:active,
+.orden-carpetas button:active,
+.permiso-botones button:active {
+  transform: scale(0.97);
+}
+.orden-boton.enviar,
+.permiso-botones .si {
+  background: var(--acento);
+  color: #fff;
+}
+.orden button:disabled,
+.permiso-botones button:disabled {
+  opacity: 0.45;
+}
+.orden-carpetas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.orden-carpetas button {
+  padding: 7px 13px;
+  font-size: 13px;
+}
+.orden-carpetas .elegida {
+  background: color-mix(in srgb, var(--acento) 30%, transparent);
+}
+.orden-error {
+  margin: 0;
+  padding: 9px 12px;
+  border-radius: 11px;
+  background: color-mix(in srgb, var(--ambar) 16%, transparent);
+  font-size: 13px;
+  font-weight: 750;
+}
+.permiso-que {
+  margin: 0 0 8px;
+  font-size: 15px;
+  font-weight: 800;
+}
+.permiso-detalle {
+  max-height: 50vh;
+  margin: 0 0 14px;
+  overflow: auto;
+  touch-action: pan-y;
+  padding: 12px 14px;
+  border-radius: 14px;
+  background: var(--pista);
+  font-family: ui-monospace, Consolas, monospace;
+  font-size: 13.5px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  user-select: text;
+}
+.permiso-botones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+.permiso-botones button {
+  min-width: 130px;
+  padding: 14px 22px;
+  font-size: 16px;
+}

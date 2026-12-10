@@ -20,6 +20,7 @@ import { iniciarLetras } from './letras.js'
 import { iniciarModos } from './modos.js'
 import { iniciarJuegos } from './juegos.js'
 import { iniciarObs } from './obs.js'
+import { iniciarOrdenes } from './ordenes.js'
 import { iniciarUso } from './uso.js'
 import { crearLector, leerEquipo } from './datos.js'
 import { iniciarDeck } from './deck.js'
@@ -175,6 +176,12 @@ async function arrancar() {
   })
   const uso = iniciarUso({ cambio: u => servidor.enviarUsoIA(u), conectado: () => claudeCode.conectado() }, path.join(app.getPath('userData'), 'limites.json'))
   const chats = iniciarChats()
+  const ordenes = iniciarOrdenes({
+    carpetas: () => ajustes.carpetasClaude(),
+    carpetaDeChat: id => chats.carpeta(id),
+    ocupado: id => ia.lista().some(s => s.id === id && s.estado === 'trabajando'),
+    alCambiar: e => servidor.enviarOrdenes(e),
+  })
   // letras sincronizadas (lrclib.net): se buscan al cambiar de canción
   const letras = iniciarLetras(app.getPath('userData'), { cambio: l => servidor.enviarLetra(l), activas: () => ajustes.letras() })
   let ultimaMusica: Parameters<typeof letras.alCambiarMusica>[0] = { activa: false }
@@ -282,6 +289,7 @@ async function arrancar() {
     alLineaClaude: d => uso.linea(d),
     alChats: () => chats.lista(),
     alChat: id => chats.leer(id),
+    ordenes,
     alEventoIA: d => ia.generico(d),
     estadoIA: () => ({ sesiones: ia.lista(), uso: uso.actual() }),
     alAudio: async accion => {
@@ -362,6 +370,13 @@ async function arrancar() {
     deck,
     ayudante,
     probar: tocar,
+    ordenes: {
+      carpetas: () => ajustes.carpetasClaude(),
+      cambiar: carpetas => {
+        ajustes.cambiarCarpetasClaude(carpetas)
+        ordenes.revisar()
+      },
+    },
     obs: {
       leer: () => {
         const c = ajustes.obs()
@@ -501,6 +516,7 @@ async function arrancar() {
                 label: 'Olvidar las tablets vinculadas por Wi-Fi',
                 click: () => {
                   vinculos.olvidarTodos()
+                  ordenes.parar()
                   servidor.cerrarTablets()
                   actualizarMenu()
                 },
@@ -592,6 +608,7 @@ async function arrancar() {
             await usb.parar()
       salud.guardar()
             juegos.cerrar()
+            ordenes.parar()
             sensores.cerrar()
             // antes que cerrar el ayudante: él desconecta el monitor virtual
             void pantalla.activar(null)

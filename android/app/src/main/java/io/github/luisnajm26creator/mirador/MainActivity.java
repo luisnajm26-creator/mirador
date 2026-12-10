@@ -5,6 +5,7 @@ import android.os.Bundle;
 import android.view.Display;
 import android.view.Window;
 import android.view.WindowManager;
+import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
@@ -33,6 +34,15 @@ public class MainActivity extends BridgeActivity {
         }
         pedirFrecuenciaAlta();
         ocultarBarras();
+        hacerSitioAlTeclado();
+    }
+
+    /** A pantalla completa Android no encoge la app cuando sale el teclado: sin esto tapa lo que escribes. */
+    private void hacerSitioAlTeclado() {
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(android.R.id.content), (vista, margenes) -> {
+            vista.setPadding(0, 0, 0, margenes.getInsets(WindowInsetsCompat.Type.ime()).bottom);
+            return margenes;
+        });
     }
 
     /** Igual que setHighRefresh de Mitzi: el modo de mayor frecuencia con el mismo tamaño. */
