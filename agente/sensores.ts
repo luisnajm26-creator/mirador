@@ -8,6 +8,9 @@
  * - Con la tarea «Mirador Sensores» (se activa desde la bandeja, con permiso de administrador una
  *   vez): Windows lo corre con privilegios al iniciar sesión y se suman CPU, RAM, discos y
  *   ventiladores. El agente solo la pone en marcha si no está corriendo.
+ *   Si la tarea no manda nada (se trabó: pasó con el candado de la RAM, ver sensores/Ram.cs), el
+ *   agente abre también el de sin administrador: mejor la gráfica que nada. Cuando la tarea vuelve,
+ *   se cierra.
  */
 import { execFile, spawn, type ChildProcess } from 'node:child_process'
 import fs from 'node:fs'
@@ -21,6 +24,8 @@ const TUBERIA = '\\\\.\\pipe\\mirador-sensores'
 const TAREA = 'Mirador Sensores'
 /** una lectura más vieja que esto ya no se muestra */
 const VIGENCIA_MS = 5000
+/** lo que se le da a la tarea para mandar algo antes de abrir el de sin administrador */
+const ESPERA_TAREA_MS = 15_000
 
 export type EstadoSensores = 'completos' | 'solo-gpu' | 'sin-datos' | 'sin-compilar'
 
@@ -31,6 +36,9 @@ export function iniciarSensores(exe: string, script: string, alCambiar: () => vo
   let hijo: ChildProcess | null = null
   let tareaActiva = false
   let cerrando = false
+  // la última lectura de la tarea (con administrador); al arrancar cuenta como reciente para darle tiempo
+  let ultimaTarea = Date.now()
+  const tareaResponde = () => Date.now() - ultimaTarea < ESPERA_TAREA_MS
 
   // --- la tubería: el programa de sensores se conecta y manda una línea JSON por segundo ---
   const servidor = net.createServer(socket => {
@@ -46,6 +54,10 @@ export function iniciarSensores(exe: string, script: string, alCambiar: () => vo
         try {
           const datos = JSON.parse(linea) as Sensores
           if (datos && typeof datos === 'object' && 'cpu' in datos) {
+            if (datos.administrador) {
+              ultimaTarea = Date.now()
+              hijo?.kill() // la tarea volvió: el de respaldo sobra
+            } else if (tareaActiva && tareaResponde()) continue // los dos a la vez: vale la de la tarea
             ultima = { datos, t: Date.now() }
             revisarEstado()
           }
@@ -71,7 +83,10 @@ export function iniciarSensores(exe: string, script: string, alCambiar: () => vo
       alCambiar()
     }
   }
-  const vigilante = setInterval(revisarEstado, 2000)
+  const vigilante = setInterval(() => {
+    revisarEstado()
+    if (tareaActiva && !tareaResponde()) abrirHijo()
+  }, 2000)
 
   /**
    * ¿La copia que corre la tarea (en Program Files, ver tarea-sensores.ps1) es distinta del programa
@@ -99,7 +114,7 @@ export function iniciarSensores(exe: string, script: string, alCambiar: () => vo
   }
 
   function abrirHijo() {
-    if (hijo || cerrando || tareaActiva || !fs.existsSync(exe)) return
+    if (hijo || cerrando || (tareaActiva && tareaResponde()) || !fs.existsSync(exe)) return
     hijo = spawn(exe, [], { windowsHide: true, stdio: 'ignore' })
     hijo.on('exit', () => {
       hijo = null

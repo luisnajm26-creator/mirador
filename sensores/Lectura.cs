@@ -39,7 +39,7 @@ public record Lectura(bool Administrador, Cpu Cpu, Gpu? Gpu, Ram Ram, List<Disco
             .Where(d => d.Temperatura != null)
             .ToList();
 
-    public static Lectura Tomar(Computer pc, List<Disco> discos)
+    public static Lectura Tomar(Computer pc, List<Disco> discos, float? ram)
     {
         var todo = pc.Hardware.SelectMany(Todo).ToList();
 
@@ -65,13 +65,6 @@ public record Lectura(bool Administrador, Cpu Cpu, Gpu? Gpu, Ram Ram, List<Disco
             // -1 = no hay ningún juego en pantalla completa
             Valor(gpu, SensorType.Factor, "Fullscreen FPS") is float fps && fps >= 0 ? fps : null);
 
-        // RAM: el promedio de los módulos que reportan temperatura («DIMM #0», «DIMM #2»…)
-        var dimms = todo.Where(h => h.HardwareType == HardwareType.Memory)
-            .SelectMany(h => h.Sensors)
-            .Where(s => s.SensorType == SensorType.Temperature && s.Name.StartsWith("DIMM") && s.Value is > 0)
-            .Select(s => s.Value!.Value)
-            .ToList();
-
         // ventiladores de la placa (los que giran) y el de la gráfica va aparte
         var ventiladores = todo.Where(h => h.HardwareType == HardwareType.SuperIO)
             .SelectMany(h => h.Sensors)
@@ -83,7 +76,7 @@ public record Lectura(bool Administrador, Cpu Cpu, Gpu? Gpu, Ram Ram, List<Disco
             Environment.IsPrivilegedProcess,
             datosCpu,
             datosGpu,
-            new Ram(dimms.Count > 0 ? dimms.Average() : null),
+            new Ram(ram),
             discos,
             ventiladores);
     }

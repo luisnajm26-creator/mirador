@@ -49,12 +49,15 @@ var pc = new Computer
 {
     IsCpuEnabled = true,
     IsGpuEnabled = true,
-    IsMemoryEnabled = true,
+    // la RAM va aparte (Ram.cs): si otro programa tiene tomado su bus, aquí se trababa todo
+    IsMemoryEnabled = false,
     IsMotherboardEnabled = true,
     // los discos nunca aquí: abrirlos deja tomadas las memorias USB (Discos.cs)
     IsStorageEnabled = false,
 };
 pc.Open();
+var ram = new TemperaturaRam();
+ram.Iniciar();
 // los tiempos de cuadro de los juegos (ETW): solo con administrador
 var cuadros = new Cuadros();
 cuadros.Iniciar();
@@ -66,7 +69,7 @@ if (args.Contains("--una"))
     Actualizar(pc);
     Thread.Sleep(1000); // la carga necesita dos lecturas
     Actualizar(pc);
-    Console.WriteLine(JsonSerializer.Serialize(Lectura.Tomar(pc, Discos.UnaVez()), opciones));
+    Console.WriteLine(JsonSerializer.Serialize(Lectura.Tomar(pc, Discos.UnaVez(), ram.Ultima), opciones));
     pc.Close();
     return;
 }
@@ -84,7 +87,7 @@ while (true)
         while (tubo.IsConnected)
         {
             Actualizar(pc);
-            escritor.WriteLine(JsonSerializer.Serialize(Lectura.Tomar(pc, discos.Ultimos) with { Cuadros = cuadros.Tomar() }, opciones));
+            escritor.WriteLine(JsonSerializer.Serialize(Lectura.Tomar(pc, discos.Ultimos, ram.Ultima) with { Cuadros = cuadros.Tomar() }, opciones));
             // cada segundo exacto, sin que el error se acumule
             vuelta++;
             var espera = vuelta * 1000 - reloj.ElapsedMilliseconds;
