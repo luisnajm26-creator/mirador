@@ -8,6 +8,8 @@ namespace Mirador.Sensores;
 public record Cpu(float? Temperatura, float? Potencia);
 public record Gpu(string Nombre, float? Carga, float? Temperatura, float? PuntoCaliente, float? Potencia,
                   float? MemoriaUsada, float? MemoriaTotal, float? Ventilador, float? Fps);
+// La RAM y los ventiladores ya no se leen (ver Program.cs: PawnIO solo para la CPU), pero siguen en
+// el mensaje vacíos: los paneles ya instalados en la tablet los esperan.
 public record Ram(float? Temperatura);
 public record Disco(string Nombre, float? Temperatura);
 public record Ventilador(string Nombre, float Rpm);
@@ -31,15 +33,7 @@ public record Lectura(bool Administrador, Cpu Cpu, Gpu? Gpu, Ram Ram, List<Disco
         return null;
     }
 
-    /// <summary>Los discos con temperatura. Se leen en otro proceso: ver Discos.cs.</summary>
-    public static List<Disco> DiscosDe(Computer pc) =>
-        pc.Hardware.SelectMany(Todo)
-            .Where(h => h.HardwareType == HardwareType.Storage)
-            .Select(h => new Disco(h.Name, Valor(h, SensorType.Temperature, "Composite Temperature", "Temperature", "Temperature #1")))
-            .Where(d => d.Temperatura != null)
-            .ToList();
-
-    public static Lectura Tomar(Computer pc, List<Disco> discos, float? ram)
+    public static Lectura Tomar(Computer pc, List<Disco> discos)
     {
         var todo = pc.Hardware.SelectMany(Todo).ToList();
 
@@ -65,19 +59,12 @@ public record Lectura(bool Administrador, Cpu Cpu, Gpu? Gpu, Ram Ram, List<Disco
             // -1 = no hay ningún juego en pantalla completa
             Valor(gpu, SensorType.Factor, "Fullscreen FPS") is float fps && fps >= 0 ? fps : null);
 
-        // ventiladores de la placa (los que giran) y el de la gráfica va aparte
-        var ventiladores = todo.Where(h => h.HardwareType == HardwareType.SuperIO)
-            .SelectMany(h => h.Sensors)
-            .Where(s => s.SensorType == SensorType.Fan && s.Value is > 0)
-            .Select(s => new Ventilador(s.Name, s.Value!.Value))
-            .ToList();
-
         return new Lectura(
             Environment.IsPrivilegedProcess,
             datosCpu,
             datosGpu,
-            new Ram(ram),
+            new Ram(null),
             discos,
-            ventiladores);
+            new List<Ventilador>());
     }
 }

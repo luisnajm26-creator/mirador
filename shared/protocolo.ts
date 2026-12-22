@@ -65,11 +65,11 @@ export interface Disco {
 
 /**
  * Lo que lee el programa `sensores` (C#, LibreHardwareMonitor). null = ese sensor no se pudo
- * leer. Sin administrador solo hay GPU; con la tarea programada activa, todo. Los nombres deben
+ * leer. Sin administrador hay GPU y discos; con la tarea programada activa, también CPU y cuadros. Los nombres deben
  * coincidir con sensores/Lectura.cs.
  */
 export interface Sensores {
-  /** si corre con administrador (si no, faltan CPU, RAM, discos y ventiladores) */
+  /** si corre con administrador (si no, falta la CPU) */
   administrador: boolean
   /** °C y W */
   cpu: { temperatura: number | null; potencia: number | null }
@@ -88,8 +88,10 @@ export interface Sensores {
     /** cuadros por segundo del juego en pantalla completa; null si no hay */
     fps: number | null
   } | null
+  /** siempre null: ya no se lee (ver sensores/Program.cs); sigue aquí por los paneles ya instalados */
   ram: { temperatura: number | null }
   discos: { nombre: string; temperatura: number | null }[]
+  /** los de la placa: siempre vacío, como la RAM */
   ventiladores: { nombre: string; rpm: number }[]
   /**
    * Tiempos entre cuadros (ms) del último segundo del programa que está delante (sensores/Cuadros.cs).

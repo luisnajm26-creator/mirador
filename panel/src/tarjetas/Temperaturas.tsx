@@ -50,7 +50,7 @@ export function Temperaturas({ orden }: { orden: number }) {
       </ul>
       {s && !s.administrador && (
         <p className="aviso">
-          Para ver también el procesador, la RAM y los discos: en la PC, ícono de Mirador → «Activar todas las temperaturas».
+          Para ver también el procesador: en la PC, ícono de Mirador → «Activar todas las temperaturas».
         </p>
       )}
       {ventiladores.length > 0 && (

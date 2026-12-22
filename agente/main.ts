@@ -488,7 +488,7 @@ async function arrancar() {
 
     const lineaSensores = {
       completos: 'Temperaturas: todas',
-      'solo-gpu': 'Temperaturas: solo la gráfica',
+      'solo-gpu': 'Temperaturas: gráfica y discos',
       'sin-datos': 'Temperaturas: esperando al programa de sensores…',
       'sin-compilar': 'Temperaturas: falta compilar (npm run sensores)',
     }[sensores.estado()]
@@ -538,7 +538,7 @@ async function arrancar() {
         ...(sensores.copiaVieja()
           ? [{ label: 'Actualizar las temperaturas completas… (pide permiso)', click: () => void sensores.activar() }]
           : []),
-        // la temperatura de la CPU (y RAM, discos, ventiladores) necesita administrador
+        // la temperatura de la CPU necesita administrador
         sensores.tareaActiva()
           ? {
               label: 'Quitar las temperaturas completas…',

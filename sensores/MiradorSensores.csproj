@@ -2,7 +2,7 @@
   <!--
     Lee los sensores de la PC con LibreHardwareMonitor (licencia MPL-2.0) y se los pasa al agente.
     WinExe: corre sin ventana de consola (la abre una tarea programada o el agente).
-    Sin administrador lee la GPU; con administrador, además la CPU, RAM, discos y ventiladores.
+    Sin administrador lee la GPU y los discos; con administrador, además la CPU y los tiempos de cuadro.
   -->
   <PropertyGroup>
     <OutputType>WinExe</OutputType>

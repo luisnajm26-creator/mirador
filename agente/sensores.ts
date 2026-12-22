@@ -4,11 +4,11 @@
  *
  * Dos formas de correrlo:
  * - Sin la tarea programada: el agente lo abre como proceso hijo, sin administrador. Así ya hay
- *   GPU (temperatura, carga, VRAM, FPS) sin pedir nada.
+ *   GPU (temperatura, carga, VRAM, FPS) y discos sin pedir nada.
  * - Con la tarea «Mirador Sensores» (se activa desde la bandeja, con permiso de administrador una
- *   vez): Windows lo corre con privilegios al iniciar sesión y se suman CPU, RAM, discos y
- *   ventiladores. El agente solo la pone en marcha si no está corriendo.
- *   Si la tarea no manda nada (se trabó: pasó con el candado de la RAM, ver sensores/Ram.cs), el
+ *   vez): Windows lo corre con privilegios al iniciar sesión y se suman la CPU y los
+ *   tiempos de cuadro. El agente solo la pone en marcha si no está corriendo.
+ *   Si la tarea no manda nada (se trabó, o está desactivada en Windows), el
  *   agente abre también el de sin administrador: mejor la gráfica que nada. Cuando la tarea vuelve,
  *   se cierra.
  */
