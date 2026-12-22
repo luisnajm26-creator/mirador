@@ -9,6 +9,7 @@ import { Emergente } from '../avisos/Emergente'
 import { PaginaAvisos } from '../avisos/PaginaAvisos'
 import { iniciarConexion } from '../conexion/cliente'
 import { Vincular } from '../vincular/Vincular'
+import { HojaCanciones } from '../musica/Canciones'
 import { useColoresApp } from '../musica/colores'
 import { PaginaDeck } from '../deck/PaginaDeck'
 import { PaginaIA } from '../ia/PaginaIA'
@@ -32,8 +33,8 @@ const PAGINAS = [
   { id: 'avisos', titulo: 'Avisos', icono: <IconoCampana />, contenido: <PaginaAvisos /> },
   { id: 'ia', titulo: 'IA', icono: <IconoIA />, contenido: <PaginaIA /> },
   { id: 'juego', titulo: 'Juego', icono: <IconoMando />, contenido: <PaginaJuego /> },
-  { id: 'rendimiento', titulo: 'Rendimiento', icono: <IconoMedidor />, contenido: <Rendimiento /> },
   { id: 'pantalla', titulo: 'Pantalla', icono: <IconoPantalla />, contenido: <PaginaPantalla /> },
+  { id: 'rendimiento', titulo: 'Rendimiento', icono: <IconoMedidor />, contenido: <Rendimiento /> },
 ]
 
 export function App() {
@@ -64,6 +65,7 @@ export function App() {
           <DetalleAviso />
           <HojaPantalla />
           <HojaChats />
+          <HojaCanciones />
           <HojaPermiso />
           <Emergente />
           <Vincular />

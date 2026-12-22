@@ -17,6 +17,8 @@ contextBridge.exposeInMainWorld('miradorEditor', {
   ordenesQuitar: (carpeta: string) => ipcRenderer.invoke('ordenes:quitar', carpeta),
   obsLeer: () => ipcRenderer.invoke('obs:leer'),
   obsGuardar: (c: unknown) => ipcRenderer.invoke('obs:guardar', c),
+  metrolistLeer: () => ipcRenderer.invoke('metrolist:leer'),
+  metrolistGuardar: (c: unknown) => ipcRenderer.invoke('metrolist:guardar', c),
   discordLeer: () => ipcRenderer.invoke('discord:leer'),
   discordGuardar: (c: unknown) => ipcRenderer.invoke('discord:guardar', c),
 })

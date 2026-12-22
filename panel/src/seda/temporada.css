@@ -1,0 +1,99 @@
+/* El adorno de las fechas (temporada/Temporada.tsx). Va dentro de .fondo: nunca tapa nada. */
+.fondo {
+  --copo: #9fb4d6;
+}
+@media (prefers-color-scheme: dark) {
+  .fondo {
+    --copo: #dfe8f7;
+  }
+}
+.temporada {
+  position: absolute;
+  inset: 0;
+  animation: temporada-entra 1800ms ease both;
+}
+@keyframes temporada-entra {
+  from {
+    opacity: 0;
+  }
+}
+.cae {
+  position: absolute;
+  top: -30px;
+  fill: var(--c);
+  opacity: 0.45;
+  will-change: transform;
+  animation: caer var(--dura) linear var(--antes) infinite;
+}
+.cae-nieve {
+  fill: none;
+  stroke: var(--c);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+@keyframes caer {
+  to {
+    transform: translate3d(var(--lado), calc(100vh + 60px), 0) rotate(var(--giro));
+  }
+}
+
+/* la guirnalda cuelga de la orilla de arriba, en el margen que la barra deja libre */
+.guirnalda {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  display: flex;
+  justify-content: space-around;
+}
+.guirnalda-luces::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 2px;
+  background: var(--tinta-3);
+  opacity: 0.4;
+}
+.guirnalda-luces i {
+  width: 7px;
+  height: 11px;
+  margin-top: 1px;
+  border-radius: 3px 3px 5px 5px;
+  background: var(--c);
+  box-shadow: 0 2px 9px 1px var(--c);
+  animation: foco 3.2s ease-in-out calc(var(--i) * -0.7s) infinite;
+}
+@keyframes foco {
+  50% {
+    opacity: 0.35;
+  }
+}
+/* papel picado: banderines con las orillas en pico y sus calados */
+.guirnalda-papel i {
+  flex: 1;
+  height: 20px;
+  margin: 0 2px;
+  background: var(--c);
+  opacity: 0.8;
+  clip-path: polygon(0 0, 100% 0, 100% 78%, 87.5% 100%, 75% 78%, 62.5% 100%, 50% 78%, 37.5% 100%, 25% 78%, 12.5% 100%, 0 78%);
+  -webkit-mask: radial-gradient(circle at 50% 42%, transparent 3px, #000 3.6px), linear-gradient(#000, #000);
+  -webkit-mask-composite: source-in;
+  transform-origin: top;
+  animation: mecer 4.5s ease-in-out calc(var(--i) * -0.6s) infinite alternate;
+}
+@keyframes mecer {
+  from {
+    transform: skewX(-4deg);
+  }
+  to {
+    transform: skewX(4deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .cae {
+    display: none;
+  }
+  .guirnalda i {
+    animation: none;
+  }
+}

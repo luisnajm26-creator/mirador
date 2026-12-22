@@ -60,6 +60,13 @@ export const historial = {
   gpu: new Serie(),
   cpuTemperatura: new Serie(),
   gpuTemperatura: new Serie(),
+  puntoCaliente: new Serie(),
+}
+
+/** El promedio de las últimas `n` muestras (segundos), o null si no ha llegado ninguna. */
+export function media(serie: Serie, n = 30) {
+  if (serie.cuenta === 0) return null
+  return serie.valores.subarray(LARGO - n).reduce((a, b) => a + b, 0) / n
 }
 
 export function vaciarHistorial() {

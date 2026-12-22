@@ -11,13 +11,14 @@ import { recibirIconoApp, recibirNotificaciones } from '../estado/avisos'
 import { recibirAvisoIA, recibirSesionesIA, recibirUsoIA } from '../estado/ia'
 import { recibirCamara } from '../estado/camara'
 import { recibirChat, recibirChats, recibirOrdenes, useChats } from '../estado/chats'
-import { cuadrosDelSistema, recibirDiscord, recibirJuego, recibirObs } from '../estado/juego'
+import { recibirCanciones, recibirListasMusica, recibirMetrolist, useMetrolist } from '../estado/metrolist'
+import { cuadrosDelSistema, recibirDiscord, recibirIconoJuego, recibirJuego, recibirObs } from '../estado/juego'
 import { historial, vaciarHistorial } from '../estado/historial'
 import { recibirEspectro, recibirLetra, recibirMusica, recibirPortada, useMusica } from '../estado/musica'
 import { usePanel } from '../estado/panel'
 import { forzarSimulador, type Platform } from '../platform'
 import { marcarResultado, useDeck } from '../estado/deck'
-import { crearSimulador, equipoDePrueba, simularBoton, chatDePrueba, chatsDePrueba, ordenesDePrueba, simularControl, simularDiscord, simularNotificacion, simularObs } from './simulador'
+import { crearSimulador, equipoDePrueba, simularBoton, chatDePrueba, chatsDePrueba, ordenesDePrueba, simularControl, simularDiscord, simularNotificacion, simularObs, listasDePrueba, cancionesDePrueba } from './simulador'
 import { BINARIO, crearSesion, TEXTO, type Sesion } from './cifrado'
 import { firmar, guardarVinculo, leerVinculo } from './vinculo'
 import { cambiarSonido, elegirFuente, recibirSonido, useSonido } from '../musica/transmision'
@@ -89,6 +90,36 @@ export function ecoPantalla(t: number) {
 export function cambiarFuenteSonido(fuente: FuenteSonido) {
   elegirFuente(fuente)
   if (useSonido.getState().activo) enviarAlAgente?.({ tipo: 'sonido', activo: true, fuente })
+}
+
+const enSimulador = () => usePanel.getState().conexion === 'simulador'
+
+/** Elegir canciones en Metrolist (musica/Canciones.tsx); las respuestas llegan como mensaje aparte. */
+export function pedirListasMusica() {
+  if (enSimulador()) return recibirListasMusica(listasDePrueba)
+  enviarAlAgente?.({ tipo: 'metrolist', accion: 'listas' })
+}
+export function pedirCanciones(de: string, titulo: string) {
+  useMetrolist.setState({ de, titulo, canciones: null, error: null })
+  if (enSimulador()) return recibirCanciones(de, cancionesDePrueba)
+  enviarAlAgente?.({ tipo: 'metrolist', accion: 'lista', de })
+}
+export function buscarCanciones(de: string) {
+  useMetrolist.setState({ de, titulo: null, canciones: null, error: null })
+  if (enSimulador()) return recibirCanciones(de, cancionesDePrueba.slice(0, 4))
+  enviarAlAgente?.({ tipo: 'metrolist', accion: 'buscar', de })
+}
+export function ponerCanciones(ids: string[]) {
+  marcarResultado('metrolist:poner', 'enviando')
+  if (enSimulador()) return simularControl('siguiente')
+  enviarAlAgente?.({ tipo: 'metrolist', accion: 'poner', ids: ids.slice(0, 300) })
+}
+/** Me gusta a la que suena: se ve al instante; si la PC dice que no se pudo, se quita. */
+export function darMeGusta() {
+  const { estado } = useMetrolist.getState()
+  if (estado.gusta) return
+  recibirMetrolist({ ...estado, gusta: true })
+  if (!enSimulador()) enviarAlAgente?.({ tipo: 'metrolist', accion: 'gusta' })
 }
 
 /** La lista de chats de Claude, o uno: la respuesta llega como mensaje aparte. */
@@ -183,6 +214,7 @@ function guardarSistema(s: Sistema) {
   const gpu = s.sensores?.gpu
   if (gpu?.carga != null) historial.gpu.agregar(gpu.carga)
   if (gpu?.temperatura != null) historial.gpuTemperatura.agregar(gpu.temperatura)
+  if (gpu?.puntoCaliente != null) historial.puntoCaliente.agregar(gpu.puntoCaliente)
   const cpuTemp = s.sensores?.cpu.temperatura
   if (cpuTemp != null) historial.cpuTemperatura.agregar(cpuTemp)
   usePanel.setState({ sistema: s })
@@ -204,6 +236,7 @@ export function iniciarConexion(platform: Platform) {
     vaciarHistorial()
     usePanel.setState({ conexion: 'simulador', equipo: equipoDePrueba, latencia: null })
     recibirOrdenes(ordenesDePrueba())
+    recibirMetrolist({ conectado: true, gusta: false })
     pararSimulador = crearSimulador(guardarSistema, recibirMusica, recibirPortada, recibirEspectro, {
       alDeck: deck => useDeck.setState({ deck }),
       alAudio: audio => useDeck.setState({ audio }),
@@ -215,6 +248,7 @@ export function iniciarConexion(platform: Platform) {
       alLetra: recibirLetra,
       alModo: (activo, noMolestar) => useDeck.setState({ modo: { activo, noMolestar } }),
       alJuego: recibirJuego,
+      alIconoJuego: recibirIconoJuego,
       alObs: recibirObs,
       alDiscord: recibirDiscord,
     })
@@ -400,6 +434,18 @@ export function iniciarConexion(platform: Platform) {
         case 'juego':
           recibirJuego(m.juego)
           break
+        case 'iconoJuego':
+          recibirIconoJuego(m.pid, m.icono)
+          break
+        case 'metrolist':
+          recibirMetrolist(m.metrolist)
+          break
+        case 'listasMusica':
+          recibirListasMusica(m.listas, m.error)
+          break
+        case 'canciones':
+          recibirCanciones(m.de, m.canciones, m.error)
+          break
         case 'obs':
           recibirObs(m.obs)
           break
@@ -414,6 +460,7 @@ export function iniciarConexion(platform: Platform) {
           break
         case 'deckHecho':
           marcarResultado(m.id, m.ok ? 'hecho' : 'error', m.error)
+          if (m.id === 'metrolist:gusta' && !m.ok) recibirMetrolist({ ...useMetrolist.getState().estado, gusta: false })
           break
         case 'audio':
           useDeck.setState({ audio: m.estado })

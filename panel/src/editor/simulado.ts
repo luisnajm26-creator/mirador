@@ -46,6 +46,7 @@ export function puenteSimulado() {
   }
   let obs = { activo: true, puerto: 4455, hayContrasena: true, automatica: true, estado: { conectado: true, repeticion: true, grabando: false } }
   let discord = { activo: false, id: '', haySecreto: false, estado: { conectado: false, motivo: 'Sin configurar', silenciado: false, ensordecido: false, canal: null } }
+  let metrolist = { activo: false, puerto: 8765, hayLlave: false, estado: { conectado: false, motivo: 'Sin configurar', gusta: false } }
   let carpetas = ['C:\\Proyectos\\Mirador']
   return {
     ordenesLeer: async () => carpetas,
@@ -61,6 +62,8 @@ export function puenteSimulado() {
     elegirImagen: async () => null,
     icono: async () => null,
     obsLeer: async () => obs,
+    metrolistLeer: async () => metrolist,
+    metrolistGuardar: async (c: { activo: boolean; puerto: number; llave?: string }) => (metrolist = { ...metrolist, activo: c.activo, puerto: c.puerto, hayLlave: metrolist.hayLlave || !!c.llave }),
     discordLeer: async () => discord,
     discordGuardar: async (c: { activo: boolean; id: string; secreto?: string }) => {
       discord = { ...discord, activo: c.activo, id: c.id, haySecreto: discord.haySecreto || !!c.secreto }

@@ -7,7 +7,7 @@ Antes de empezar: abre Mirador con el acceso directo «Mirador (desarrollo)» de
 | 1 | Espera un minuto con todas las temperaturas activas | En Rendimiento aparece la temperatura del disco (el Kingston) |
 | 2 | Conecta una memoria USB y ábrela en Rufus (o formátala desde Windows) | Rufus no dice que la memoria está en uso por otro proceso. La temperatura del disco se queda en su último valor |
 | 3 | Abre un juego de Steam o Epic | En unos segundos, la página Juego muestra su nombre (el del juego, no «UnrealGame» ni el del .exe), «En pantalla», «0 min esta vez» y el ping |
-| 4 | Juega un rato con el juego en DirectX | La tarjeta de FPS dice «Con tiempos de cuadro»: FPS, «1 % más lento», el tiempo de cuadro y el peor, y la gráfica se mueve |
+| 4 | Juega un rato con el juego en DirectX | La tarjeta de FPS muestra los FPS y la gráfica se mueve (sin el 1 % más lento: ver sensores.md) |
 | 5 | Cambia a otra ventana (Alt+Tab) sin cerrar el juego | Dice «En segundo plano» y el juego sigue en la tarjeta |
 | 6 | Cierra el juego | A los pocos segundos: «Nada por ahora». Si lo vuelves a abrir el mismo día, «Hoy» suma lo de antes |
 | 7 | Instala OBS (28 o más nuevo): Herramientas → Ajustes del servidor WebSocket → activar. Ajustes → Salida → activar «Búfer de repetición» | — |

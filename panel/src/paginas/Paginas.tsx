@@ -10,7 +10,6 @@ import { Red } from '../tarjetas/Red'
 import { Reloj } from '../tarjetas/Reloj'
 import { ResumenAvisos, ResumenIA, ResumenModos, ResumenMusica, ResumenPC } from '../tarjetas/Resumen'
 import { Salud } from '../tarjetas/Salud'
-import { Temperaturas } from '../tarjetas/Temperaturas'
 
 /** Inicio: un vistazo a todo; cada tarjeta lleva a su página. El acomodo lo decide la rejilla en CSS. */
 export function Inicio() {
@@ -46,11 +45,10 @@ export function Rendimiento() {
     <div className="rejilla rendimiento">
       <Procesador orden={0} />
       <Gpu orden={1} />
-      <Temperaturas orden={2} />
+      <Salud orden={2} />
       <Memoria orden={3} />
       <Red orden={4} />
-      <Salud orden={5} />
-      <Discos orden={6} />
+      <Discos orden={5} />
     </div>
   )
 }

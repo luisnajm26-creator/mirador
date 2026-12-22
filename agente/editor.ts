@@ -32,6 +32,11 @@ export function prepararEditor(opciones: {
     leer: () => { activo: boolean; puerto: number; hayContrasena: boolean; automatica: boolean; estado: unknown }
     guardar: (c: { activo: boolean; puerto: number; contrasena?: string | null; automatica: boolean }) => void
   }
+  /** la conexión con Metrolist (sin la llave: solo si hay una) y guardarla */
+  metrolist: {
+    leer: () => { activo: boolean; puerto: number; hayLlave: boolean; estado: unknown }
+    guardar: (c: { activo: boolean; puerto: number; llave?: string }) => Promise<void>
+  }
   /** la conexión con Discord (sin el secreto: solo si hay uno) y guardarla */
   discord: {
     leer: () => { activo: boolean; id: string; haySecreto: boolean; estado: unknown }
@@ -101,6 +106,14 @@ export function prepararEditor(opciones: {
       automatica: c.automatica !== false,
     })
     return opciones.obs.leer()
+  })
+  manejar('metrolist:leer', () => opciones.metrolist.leer())
+  manejar('metrolist:guardar', async (_e, c: { activo: unknown; puerto: unknown; llave?: unknown }) => {
+    const puerto = Number(c?.puerto)
+    if (!Number.isInteger(puerto) || puerto < 1 || puerto > 65535) throw new Error('Puerto inválido')
+    // sin llave: no cambiar la que había
+    await opciones.metrolist.guardar({ activo: c.activo === true, puerto, llave: typeof c.llave === 'string' && c.llave.trim() ? c.llave.trim().slice(0, 200) : undefined })
+    return opciones.metrolist.leer()
   })
   manejar('discord:leer', () => opciones.discord.leer())
   manejar('discord:guardar', (_e, c: { activo: unknown; id: unknown; secreto?: unknown; autorizar?: unknown }) => {

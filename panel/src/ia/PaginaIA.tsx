@@ -12,6 +12,7 @@ import type { LimiteIA, SesionIA } from '../../../shared/protocolo'
 import { abrirChats, useChats, verChat } from '../estado/chats'
 import { useIA } from '../estado/ia'
 import { hace } from '../lib/hace'
+import { CINCO_HORAS, proyectar, SIETE_DIAS } from '../lib/limites'
 import { Cifra } from '../seda/Cifra'
 import { IconoIA, IconoMedidor, IconoPalomita, IconoReloj } from '../seda/Iconos'
 import { Barra, Etiqueta, Tarjeta } from '../seda/Tarjeta'
@@ -248,9 +249,11 @@ function cuando(ms: number) {
   return d.toDateString() === new Date().toDateString() ? `a las ${hora.format(d)}` : `el ${diaYHora.format(d)}`
 }
 
-function Limite({ nombre, l }: { nombre: string; l?: LimiteIA }) {
+/** El color sigue al ritmo, no solo al número: 60 % con la ventana casi terminada está bien; al principio, no. */
+function Limite({ nombre, l, ventana }: { nombre: string; l?: LimiteIA; ventana: number }) {
   if (!l) return null
-  const nivel = l.porcentaje < 60 ? 'bajo' : l.porcentaje < 85 ? 'medio' : 'alto'
+  const p = proyectar(l, ventana)
+  const nivel = l.porcentaje >= 90 || p?.seAcaba ? 'alto' : l.porcentaje >= 75 || (p && p.alFinal >= 85) ? 'medio' : 'bajo'
   return (
     <div className="limite" data-nivel={nivel}>
       <div className="limite-fila">
@@ -261,7 +264,12 @@ function Limite({ nombre, l }: { nombre: string; l?: LimiteIA }) {
         </span>
       </div>
       <Barra valor={l.porcentaje / 100} className="limite-barra" />
-      {l.reinicia && <span className="detalle">Se reinicia {cuando(l.reinicia)}</span>}
+      {l.reinicia && (
+        <span className="detalle">
+          {p?.seAcaba ? <b className="limite-ritmo">A este ritmo se acaba {cuando(p.seAcaba)} · </b> : p && l.porcentaje >= 5 ? `A este ritmo llegas al ${p.alFinal} % · ` : ''}
+          Se reinicia {cuando(l.reinicia)}
+        </span>
+      )}
     </div>
   )
 }
@@ -282,10 +290,10 @@ function Limites() {
       {limites ? (
         <>
           <div className="limites">
-            <Limite nombre="5 horas" l={limites.cincoHoras} />
-            <Limite nombre="Semana" l={limites.sieteDias} />
+            <Limite nombre="5 horas" l={limites.cincoHoras} ventana={CINCO_HORAS} />
+            <Limite nombre="Semana" l={limites.sieteDias} ventana={SIETE_DIAS} />
           </div>
-          <span className="detalle">Medido {hace(limites.cuando)} en la terminal</span>
+          <span className="detalle">{uso?.sinSesion ? 'Claude Code cerró su sesión en la PC. ' : ''}Medido {hace(limites.cuando)}</span>
         </>
       ) : (
         !bloqueo && (
@@ -294,10 +302,12 @@ function Limites() {
               <>
                 Primero conecta Claude Code: en la PC, ícono de Mirador → <b>Conectar Claude Code</b>.
               </>
-            ) : (
+            ) : uso?.sinSesion ? (
               <>
-                La app de Claude no los comparte. En la PC abre una terminal, escribe <b>claude</b> y mándale un mensaje: aparecen aquí y se quedan hasta que se reinicien.
+                Falta un paso, una sola vez: en la PC abre una terminal, escribe <b>claude auth login</b> y entra con tu cuenta. En un par de minutos aparecen aquí y se actualizan solos.
               </>
+            ) : (
+              <>Preguntándole a Claude Code…</>
             )}
           </p>
         )

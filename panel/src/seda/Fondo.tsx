@@ -18,7 +18,9 @@
  * el shader recibe números chicos: la tela es la misma, pero nunca se deforma.
  */
 import { useEffect, useRef } from 'react'
+import { useJuego } from '../estado/juego'
 import { useMusica } from '../estado/musica'
+import { Temporada, useTemporada } from '../temporada/Temporada'
 
 const VERTICES = `
 attribute vec2 p;
@@ -202,25 +204,22 @@ export function Fondo() {
     }
   }, [])
 
-  // el tinte de la portada: solo mientras suena (la transición la hace CSS)
+  // el tinte: el del juego abierto, el de la portada mientras suena, o el de la temporada
+  const juego = useJuego(s => s.paleta?.principal)
+  const portada = useMusica(s => (s.musica.activa && s.musica.estado === 'reproduciendo' ? s.paleta?.principal : undefined))
+  const temporada = useTemporada()
+  const color = juego ?? portada ?? temporada?.acento[0]
   useEffect(() => {
-    const aplicar = ({ paleta, musica }: ReturnType<typeof useMusica.getState>) => {
-      const el = tinte.current
-      if (!el) return
-      const sonando = !!paleta && musica.activa && musica.estado === 'reproduciendo'
-      if (paleta) el.style.setProperty('--tinte', paleta.principal)
-      el.classList.toggle('activo', sonando)
-    }
-    // también al abrir (si ya sonaba algo), no solo cuando cambia
-    aplicar(useMusica.getState())
-    return useMusica.subscribe(aplicar)
-  }, [])
+    // sin color, se queda el último mientras se desvanece (la transición la hace CSS)
+    if (color) tinte.current?.style.setProperty('--tinte', color)
+  }, [color])
 
   return (
     <div className="fondo" aria-hidden="true">
       <canvas ref={abajo} className="fondo-capa fondo-abajo" />
       <canvas ref={arriba} className="fondo-capa fondo-arriba" />
-      <div ref={tinte} className="fondo-tinte" />
+      <div ref={tinte} className={`fondo-tinte ${color ? 'activo' : ''}`} />
+      <Temporada />
     </div>
   )
 }

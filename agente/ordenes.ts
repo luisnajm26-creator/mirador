@@ -29,7 +29,7 @@ const ESPERA_PERMISO = 5 * 60_000
 // más largo que esto no se puede revisar en la tablet, y aprobar sin ver el final no es aprobar
 const MAX_DETALLE = 20_000
 
-const rutaClaude = () => {
+export const rutaClaude = () => {
   const propia = path.join(os.homedir(), '.local', 'bin', 'claude.exe')
   return fs.existsSync(propia) ? propia : 'claude'
 }

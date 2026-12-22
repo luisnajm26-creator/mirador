@@ -33,6 +33,8 @@ export interface JuegoDetectado {
   proceso: string
   /** si su ventana está delante ahora */
   primerPlano: boolean
+  /** su .exe, para sacarle el ícono (no sale de la PC) */
+  ruta?: string
 }
 
 /** Lo que tarda como mucho un pedido (un ícono de un programa grande puede tardar un poco). */

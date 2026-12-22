@@ -304,8 +304,6 @@
 /* solo la música / todo: dos mitades iguales y una marca que se desliza (solo transform) */
 .fuente-sonido {
   position: relative;
-  align-self: flex-start;
-  margin-top: 12px;
   display: grid;
   grid-template-columns: 1fr 1fr;
   padding: 4px;
@@ -537,4 +535,157 @@
     transform: translateY(-3px) rotate(-8deg);
     opacity: 0.6;
   }
+}
+
+/* ---------- elegir canción y me gusta (Canciones.tsx) ---------- */
+
+.fila-musica {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 12px;
+}
+.control-chico {
+  width: 42px;
+  height: 42px;
+}
+.control-gusta svg path {
+  fill: currentColor;
+  fill-opacity: 0;
+  transition: fill-opacity 300ms ease;
+}
+.control-gusta.activo {
+  color: var(--rojo);
+}
+.control-gusta.activo svg {
+  animation: gusta 460ms var(--curva);
+}
+.control-gusta.activo svg path {
+  fill-opacity: 1;
+}
+@keyframes gusta {
+  40% {
+    transform: scale(1.35);
+  }
+}
+.elegir-cancion {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  height: 42px;
+  padding: 0 15px 0 12px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pista);
+  color: var(--tinta);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 750;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 260ms var(--curva);
+}
+.elegir-cancion:active {
+  transform: scale(0.95);
+}
+.elegir-cancion svg {
+  width: 20px;
+  height: 20px;
+}
+.buscar-cancion {
+  display: flex;
+  gap: 10px;
+}
+.buscar-cancion input {
+  flex: 1;
+  min-width: 0;
+  padding: 13px 18px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--pista);
+  color: var(--tinta);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 650;
+}
+.buscar-cancion button,
+.canciones-revolver {
+  padding: 0 20px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--acento);
+  color: #fff;
+  font: inherit;
+  font-weight: 800;
+  cursor: pointer;
+}
+.buscar-cancion button:disabled {
+  opacity: 0.4;
+}
+.canciones-cabeza {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  margin-top: 14px;
+}
+.canciones-cabeza b {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.canciones-revolver {
+  height: 40px;
+}
+.canciones {
+  display: grid;
+  gap: 8px;
+  margin-top: 14px;
+}
+.cancion {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  gap: 2px 14px;
+  padding: 13px 18px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--pista);
+  color: var(--tinta);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  transition: transform 160ms ease;
+  animation: entrar 400ms var(--curva) both;
+}
+.cancion:active {
+  transform: scale(0.985);
+}
+.cancion b,
+.cancion span {
+  grid-column: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cancion b {
+  font-size: 15.5px;
+  font-weight: 800;
+}
+.cancion span {
+  font-size: 13.5px;
+  color: var(--tinta-2);
+}
+.cancion small {
+  grid-column: 2;
+  grid-row: 1 / span 2;
+  font-size: 13px;
+  color: var(--tinta-3);
+}
+.cancion.lista small {
+  grid-row: 1;
+}
+.cancion.suena b {
+  color: var(--acento);
 }

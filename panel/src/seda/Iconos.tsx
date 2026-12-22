@@ -321,3 +321,18 @@ export const IconoControles = () => (
     <circle cx="8" cy="16" r="2.6" />
   </svg>
 )
+
+export const IconoCorazon = () => (
+  <svg {...base}>
+    <path d="M12 20c-6-4.4-8.5-7.5-8.5-11A4.5 4.5 0 0 1 12 6.8 4.5 4.5 0 0 1 20.5 9c0 3.5-2.5 6.6-8.5 11Z" />
+  </svg>
+)
+
+/** Una lista de canciones. */
+export const IconoLista = () => (
+  <svg {...base}>
+    <path d="M4 6.5h11M4 11.5h11M4 16.5h6" />
+    <circle cx="16" cy="17.5" r="2.2" />
+    <path d="M18.2 17.5v-8l2.3 1" />
+  </svg>
+)

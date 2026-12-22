@@ -19,7 +19,7 @@ export function iniciarJuegos(
   eventos: {
     cambio: (juego: EstadoJuego | null) => void
     /** al abrirse un juego y al cerrarse (para OBS) */
-    empieza: (nombre: string) => void
+    empieza: (juego: JuegoDetectado) => void
     termina: (nombre: string) => void
   },
 ) {
@@ -72,7 +72,7 @@ export function iniciarJuegos(
       }
       if (j && typeof j.nombre === 'string' && Number.isInteger(j.pid)) {
         actual = { pid: j.pid, nombre: j.nombre.slice(0, 80), proceso: String(j.proceso).slice(0, 80), primerPlano: !!j.primerPlano, desde: Date.now() }
-        eventos.empieza(actual.nombre)
+        eventos.empieza(j)
       }
       ping = null
       eventos.cambio(estado())

@@ -26,13 +26,16 @@ export function iniciarSalud(carpeta: string) {
   let vueltas = 0
 
   return {
-    /** Una vez por segundo, con la última lectura de los sensores. */
-    contar(sensores: Sensores | null) {
+    /**
+     * Una vez por segundo, con la última lectura de los sensores. `jugando`: con un juego delante
+     * cuenta como uso, porque Windows no ve el control (solo teclado y mouse).
+     */
+    contar(sensores: Sensores | null, jugando: boolean) {
       if (hoy() !== fecha) {
         fecha = hoy()
         salud = { ...vacio(), usoSeguido: salud.usoSeguido } // pasar la medianoche usando la PC no es una pausa
       }
-      const quieto = powerMonitor.getSystemIdleTime()
+      const quieto = jugando ? 0 : powerMonitor.getSystemIdleTime()
       if (quieto < ACTIVO_S) salud.usoHoy++
       salud.usoSeguido = quieto >= PAUSA_S ? 0 : salud.usoSeguido + 1
 

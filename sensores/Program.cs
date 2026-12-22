@@ -1,12 +1,11 @@
 // Sensores de Mirador: cada segundo lee la GPU y la CPU (temperatura, consumo) con
-// LibreHardwareMonitor, y cada 5 minutos los discos (Discos.cs), y se los manda al agente por la tubería \\.\pipe\mirador-sensores
+// LibreHardwareMonitor y se los manda al agente por la tubería \\.\pipe\mirador-sensores
 // (una línea JSON por lectura). Si el agente no está, espera y vuelve a intentar; mientras
 // no hay nadie escuchando no lee nada (no gasta).
 //
-// Uso normal: lo arranca el agente (sin administrador: GPU y discos) o la tarea programada
-// «Mirador Sensores» (con administrador: también la CPU y los tiempos de cuadro). Para probar:
-// MiradorSensores.exe --una escribe una lectura en la salida estándar y termina; --probar revisa
-// las partes que no necesitan hardware.
+// Uso normal: lo arranca el agente (sin administrador: solo GPU) o la tarea programada
+// «Mirador Sensores» (con administrador: también la CPU). Para probar: MiradorSensores.exe --una
+// escribe una lectura en la salida estándar y termina.
 using System.Diagnostics;
 using System.IO.Pipes;
 using System.Text;
@@ -15,12 +14,6 @@ using LibreHardwareMonitor.Hardware;
 using Mirador.Sensores;
 
 const string Tuberia = "mirador-sensores";
-
-if (args.Contains("--probar"))
-{
-    Discos.Probar();
-    return;
-}
 
 // Al actualizar o desinstalar, el instalador deja el archivo «salir-sensores» junto al .exe de
 // Mirador (resources/instalador.nsh) y este programa, al verlo, lo borra y se cierra; después el
@@ -44,11 +37,13 @@ new Thread(() =>
     }
 }) { IsBackground = true, Name = "señal de salida" }.Start();
 
-// PawnIO (el controlador de LibreHardwareMonitor para tocar el hardware) solo para la CPU: leer unos
-// registros del Ryzen es lo más inofensivo, y Windows no da esa temperatura por otro lado. Fuera:
+// Solo CPU y GPU: con más cosas activas la PC se caía con pantalla azul al jugar (CLAUDE.md,
+// «Pantallas azules jugando») y no se sabe cuál era. PawnIO (el controlador de LibreHardwareMonitor
+// para tocar el hardware) queda solo para la CPU: Windows no da esa temperatura por otro lado. Fuera:
 // - la RAM: su bus (SMBus) lo usan a la vez el Aura y Armoury Crate de ASUS, y ya se había trabado;
 // - los ventiladores: el chip de la placa lo maneja también el servicio de ventiladores de ASUS;
-// - los discos: ahora los lee Windows (Discos.cs). Con DiskInfoToolkit la PC se caía jugando.
+// - los discos: el SSD era lo que dejaba de responder en las caídas;
+// - los tiempos de cuadro (ETW), que también corrían mientras se jugaba.
 var pc = new Computer
 {
     IsCpuEnabled = true,
@@ -58,10 +53,6 @@ var pc = new Computer
     IsStorageEnabled = false,
 };
 pc.Open();
-// los tiempos de cuadro de los juegos (ETW): solo con administrador
-var cuadros = new Cuadros();
-cuadros.Iniciar();
-var discos = new Discos();
 var opciones = new JsonSerializerOptions { PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
 if (args.Contains("--una"))
@@ -69,12 +60,11 @@ if (args.Contains("--una"))
     Actualizar(pc);
     Thread.Sleep(1000); // la carga necesita dos lecturas
     Actualizar(pc);
-    Console.WriteLine(JsonSerializer.Serialize(Lectura.Tomar(pc, Discos.Leer() ?? new()), opciones));
+    Console.WriteLine(JsonSerializer.Serialize(Lectura.Tomar(pc), opciones));
     pc.Close();
     return;
 }
 
-discos.Iniciar();
 while (true)
 {
     try
@@ -87,9 +77,7 @@ while (true)
         while (tubo.IsConnected)
         {
             Actualizar(pc);
-            var lectura = Lectura.Tomar(pc, discos.Ultimos) with { Cuadros = cuadros.Tomar() };
-            discos.CargaGrafica(lectura.Gpu?.Carga);
-            escritor.WriteLine(JsonSerializer.Serialize(lectura, opciones));
+            escritor.WriteLine(JsonSerializer.Serialize(Lectura.Tomar(pc), opciones));
             // cada segundo exacto, sin que el error se acumule
             vuelta++;
             var espera = vuelta * 1000 - reloj.ElapsedMilliseconds;

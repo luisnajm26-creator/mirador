@@ -366,3 +366,18 @@
 .ping-alto {
   color: var(--ambar);
 }
+
+/* el ícono del juego: de él salen también los colores del panel (estado/juego.ts) */
+.juego-titulo {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin-bottom: 8px;
+}
+.juego-icono {
+  flex: none;
+  width: 72px;
+  height: 72px;
+  border-radius: 17px;
+  object-fit: contain;
+}

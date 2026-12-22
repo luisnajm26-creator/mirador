@@ -8,16 +8,13 @@ namespace Mirador.Sensores;
 public record Cpu(float? Temperatura, float? Potencia);
 public record Gpu(string Nombre, float? Carga, float? Temperatura, float? PuntoCaliente, float? Potencia,
                   float? MemoriaUsada, float? MemoriaTotal, float? Ventilador, float? Fps);
-// La RAM y los ventiladores ya no se leen (ver Program.cs: PawnIO solo para la CPU), pero siguen en
+// La RAM, los discos y los ventiladores de la placa ya no se leen (ver Program.cs), pero siguen en
 // el mensaje vacíos: los paneles ya instalados en la tablet los esperan.
 public record Ram(float? Temperatura);
 public record Disco(string Nombre, float? Temperatura);
 public record Ventilador(string Nombre, float Rpm);
 public record Lectura(bool Administrador, Cpu Cpu, Gpu? Gpu, Ram Ram, List<Disco> Discos, List<Ventilador> Ventiladores)
 {
-    /// <summary>Los tiempos de cuadro del último segundo (Cuadros.cs; solo con administrador).</summary>
-    public MuestraCuadros? Cuadros { get; init; }
-
     static IEnumerable<IHardware> Todo(IHardware h) => new[] { h }.Concat(h.SubHardware.SelectMany(Todo));
 
     /** El primer sensor de ese tipo con alguno de esos nombres (en orden) que tenga valor. */
@@ -33,7 +30,7 @@ public record Lectura(bool Administrador, Cpu Cpu, Gpu? Gpu, Ram Ram, List<Disco
         return null;
     }
 
-    public static Lectura Tomar(Computer pc, List<Disco> discos)
+    public static Lectura Tomar(Computer pc)
     {
         var todo = pc.Hardware.SelectMany(Todo).ToList();
 
@@ -64,7 +61,7 @@ public record Lectura(bool Administrador, Cpu Cpu, Gpu? Gpu, Ram Ram, List<Disco
             datosCpu,
             datosGpu,
             new Ram(null),
-            discos,
+            new List<Disco>(),
             new List<Ventilador>());
     }
 }

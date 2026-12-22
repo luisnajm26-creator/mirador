@@ -28,6 +28,8 @@ import {
   type EstadoJuego,
   type EstadoDiscord,
   type EstadoObs,
+  type Cancion,
+  type ListaMusica,
 } from '../../../shared/protocolo'
 
 const GB = 1024 ** 3
@@ -267,6 +269,7 @@ export function crearSimulador(
     alLetra: (l: Letra) => void
     alModo: (activo: string | null, noMolestar: boolean) => void
     alJuego: (j: EstadoJuego | null) => void
+    alIconoJuego: (pid: number, icono: string) => void
     alObs: (o: EstadoObs) => void
     alDiscord: (d: EstadoDiscord) => void
   },
@@ -349,12 +352,9 @@ export function crearSimulador(
           ventilador: cargaGpu > 30 ? 900 + cargaGpu * 12 : 0,
           fps: cargaGpu > 40 ? fps() : null,
         },
-        ram: { temperatura: 40 },
-        discos: [{ nombre: 'KINGSTON SFYRS1000G', temperatura: 49 }],
-        ventiladores: [
-          { nombre: 'Fan #1', rpm: 460 },
-          { nombre: 'Fan #2', rpm: 1240 },
-        ],
+        ram: { temperatura: null },
+        discos: [],
+        ventiladores: [],
         cuadros: { pid: 4242, proceso: 'JuegoDePrueba', tiempos: tiemposDeCuadro() },
       },
       salud: {
@@ -365,6 +365,8 @@ export function crearSimulador(
     })
   }
   latido()
+  // el ícono llega después que el juego, como de la PC
+  setTimeout(() => deck.alIconoJuego(4242, ICONO_DE_JUEGO), 300)
   const reloj = setInterval(latido, 1000)
 
   // --- música ---
@@ -562,3 +564,23 @@ function simularIA(alIA: (s: SesionIA[]) => void, alUso: (u: UsoIA) => void, alA
   }, 2500)
   return () => clearInterval(reloj)
 }
+
+const ICONO_DE_JUEGO =
+  'data:image/svg+xml;utf8,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="256" height="256"><defs><linearGradient id="g" x2="1" y2="1"><stop stop-color="#19c3a6"/><stop offset="1" stop-color="#2456c9"/></linearGradient></defs><rect width="64" height="64" rx="15" fill="url(#g)"/><path d="M32 13l15 9v20l-15 9-15-9V22z" fill="#eafff9"/></svg>',
+  )
+
+export const listasDePrueba: ListaMusica[] = [
+  { id: 'a', nombre: 'Para programar', canciones: 48 },
+  { id: 'b', nombre: 'Me gusta (Mirador)', canciones: 12 },
+  { id: 'c', nombre: 'Carretera', canciones: 87 },
+]
+export const cancionesDePrueba: Cancion[] = [
+  ['Luz de media tarde', 'Orquesta de Prueba', 214],
+  ['Café a las seis', 'Los Ejemplos', 187],
+  ['Línea dos', 'Metro Imaginario', 243],
+  ['Lluvia en el patio', 'Orquesta de Prueba', 201],
+  ['Domingo sin prisa', 'Los Ejemplos', 176],
+  ['Mapa del sur', 'Metro Imaginario', 259],
+].map(([titulo, artista, duracion], i) => ({ id: `prueba-${i}`, titulo, artista, duracion }) as Cancion)

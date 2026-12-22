@@ -35,9 +35,6 @@
 .r-salud {
   margin: 0;
 }
-.salud-alerta[data-calor='fresco'] {
-  --c: var(--verde);
-}
 
 /* ---------- música ---------- */
 
@@ -183,4 +180,12 @@ button.r-fila {
 .r-juego span {
   font-size: 14px;
   color: var(--tinta-3);
+}
+
+.r-juego img {
+  width: 64px;
+  height: 64px;
+  margin-bottom: 6px;
+  border-radius: 15px;
+  object-fit: contain;
 }

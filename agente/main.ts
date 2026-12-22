@@ -20,6 +20,8 @@ import { iniciarIA } from './ia.js'
 import { iniciarLetras } from './letras.js'
 import { iniciarModos } from './modos.js'
 import { iniciarJuegos } from './juegos.js'
+import { pedirLimites } from './limites.js'
+import { iniciarMetrolist } from './metrolist.js'
 import { iniciarObs } from './obs.js'
 import { iniciarOrdenes } from './ordenes.js'
 import { iniciarUso } from './uso.js'
@@ -175,7 +177,7 @@ async function arrancar() {
     },
     aviso: a => servidor.enviarAvisoIA(a),
   })
-  const uso = iniciarUso({ cambio: u => servidor.enviarUsoIA(u), conectado: () => claudeCode.conectado() }, path.join(app.getPath('userData'), 'limites.json'))
+  const uso = iniciarUso({ cambio: u => servidor.enviarUsoIA(u), conectado: () => claudeCode.conectado(), limites: () => pedirLimites() }, path.join(app.getPath('userData'), 'limites.json'))
   const chats = iniciarChats()
   const ordenes = iniciarOrdenes({
     carpetas: () => ajustes.carpetasClaude(),
@@ -218,6 +220,13 @@ async function arrancar() {
       return null
     }
   }
+  const metrolist = iniciarMetrolist({
+    configuracion: () => {
+      const c = ajustes.metrolist()
+      return { activo: c.activo, puerto: c.puerto, llave: descifrar(c.llaveCifrada) }
+    },
+    alCambiar: e => servidor.enviarMetrolist(e),
+  })
   const discord = iniciarDiscord({
     configuracion: () => {
       const c = ajustes.discord()
@@ -232,7 +241,10 @@ async function arrancar() {
   // el juego que se está jugando: tiempo, ping, y la repetición de OBS sola
   const juegos = iniciarJuegos(app.getPath('userData'), {
     cambio: j => servidor.enviarJuego(j),
-    empieza: () => void obs.alEmpezarJuego(),
+    empieza: j => {
+      void obs.alEmpezarJuego()
+      if (j.ruta) void ayudante.icono(j.ruta).then(icono => icono && servidor.enviarIconoJuego(j.pid, icono))
+    },
     termina: () => void obs.alTerminarJuego(),
   })
   const pantalla = iniciarPantalla(
@@ -295,6 +307,7 @@ async function arrancar() {
       if (d.hook_event_name === 'Stop') uso.revisarPronto()
     },
     alLineaClaude: d => uso.linea(d),
+    metrolist,
     alCamara: (modelo, activa, lado) => (activa ? void camara.encender(modelo, lado) : camara.apagar()),
     estadoCamara: () => camara.estado(),
     alChats: () => chats.lista(),
@@ -351,6 +364,8 @@ async function arrancar() {
   const ayudante = iniciarAyudante(programas.ayudante, {
     musica: m => {
       servidor.enviarMusica(m)
+      // otra canción (o Metrolist se abrió o se cerró)
+      if (JSON.stringify([m.activa && m.titulo, m.activa && m.app]) !== JSON.stringify([ultimaMusica.activa && ultimaMusica.titulo, ultimaMusica.activa && ultimaMusica.app])) metrolist.alCambiarCancion()
       ultimaMusica = m
       letras.alCambiarMusica(m)
     },
@@ -398,6 +413,16 @@ async function arrancar() {
           c.contrasena === undefined ? antes.contrasenaCifrada : c.contrasena ? safeStorage.encryptString(c.contrasena).toString('base64') : null
         ajustes.cambiarObs({ activo: c.activo, puerto: c.puerto, contrasenaCifrada, automatica: c.automatica })
         obs.reconectar()
+      },
+    },
+    metrolist: {
+      leer: () => {
+        const c = ajustes.metrolist()
+        return { activo: c.activo, puerto: c.puerto, hayLlave: !!c.llaveCifrada, estado: metrolist.estado() }
+      },
+      guardar: async c => {
+        ajustes.cambiarMetrolist({ activo: c.activo, puerto: c.puerto, llaveCifrada: c.llave === undefined ? ajustes.metrolist().llaveCifrada : cifrar(c.llave) })
+        await metrolist.revisar()
       },
     },
     discord: {
@@ -457,7 +482,7 @@ async function arrancar() {
   let vuelta = 0
   const ciclo = async () => {
     try {
-      salud.contar(sensores.actuales())
+      salud.contar(sensores.actuales(), juegos.actual()?.primerPlano === true)
       if (servidor.paneles().length > 0) servidor.enviarSistema({ ...(await lector.leer(sensores.actuales())), salud: salud.actual(), ping: ultimoPing })
     } catch (e) {
       console.error('No se pudieron leer los datos:', e)
@@ -487,8 +512,8 @@ async function arrancar() {
         : `USB: ${tablets.map(t => t.modelo).join(', ')}`
 
     const lineaSensores = {
-      completos: 'Temperaturas: todas',
-      'solo-gpu': 'Temperaturas: gráfica y discos',
+      completos: 'Temperaturas: procesador y gráfica',
+      'solo-gpu': 'Temperaturas: solo la gráfica',
       'sin-datos': 'Temperaturas: esperando al programa de sensores…',
       'sin-compilar': 'Temperaturas: falta compilar (npm run sensores)',
     }[sensores.estado()]

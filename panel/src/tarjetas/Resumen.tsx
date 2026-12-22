@@ -15,17 +15,18 @@ import { FilaCarga } from '../juego/PaginaJuego'
 import { duracion, haceCuanto } from '../lib/formato'
 import { IconoCampana, IconoChip, IconoIA, IconoMando, IconoModo, IconoNota } from '../seda/Iconos'
 import { Etiqueta, Tarjeta } from '../seda/Tarjeta'
-import { alertas } from './Salud'
+import { useSalud } from './Salud'
 
 /** Para los botones dentro de una tarjeta: que tocarlos no cambie de página. */
 const aqui = (e: MouseEvent) => e.stopPropagation()
 
 export function ResumenPC({ orden }: { orden: number }) {
   const s = usePanel(x => x.sistema)
-  if (!s) return null
+  const salud = useSalud(s)
+  if (!s || !salud) return null
   const gpu = s.sensores?.gpu
   // la lista ya viene de lo más grave a lo menos
-  const alerta = alertas(s)[0]
+  const alerta = salud.consejos[0]
   return (
     <Tarjeta area="pc" orden={orden} ir="rendimiento" className="r-pc">
       <Etiqueta icono={<IconoChip />} texto="Tu PC" />
@@ -33,7 +34,7 @@ export function ResumenPC({ orden }: { orden: number }) {
       <FilaCarga nombre="Gráfica" carga={gpu?.carga} temperatura={gpu?.temperatura} pieza="gpu" />
       <FilaCarga nombre="Memoria" carga={(100 * s.ram.usada) / Math.max(1, s.ram.total)} temperatura={s.sensores?.ram.temperatura} pieza="ram" />
       <p className="salud-alerta r-salud" data-calor={alerta?.nivel ?? 'fresco'} key={alerta?.id ?? 'bien'}>
-        {alerta?.texto ?? 'Todo en orden'}
+        {alerta?.texto ?? salud.resumen}
       </p>
     </Tarjeta>
   )
@@ -145,6 +146,7 @@ export function ResumenIA({ orden }: { orden: number }) {
 /** Los modos del deck y, si hay un juego abierto, cuál es. */
 export function ResumenModos({ orden }: { orden: number }) {
   const juego = useJuego(s => s.juego)
+  const icono = useJuego(s => s.icono)
   const fps = useJuego(s => s.cuadros?.fps)
   const modos = useModos()
   const error = useError(id => modos.some(m => m.id === id))
@@ -153,6 +155,7 @@ export function ResumenModos({ orden }: { orden: number }) {
       <Etiqueta icono={juego ? <IconoMando /> : <IconoModo />} texto={juego ? 'Jugando' : 'Modos'} />
       {juego && (
         <div className="r-juego" key={juego.pid}>
+          {icono && <img src={icono} alt="" />}
           <b>{juego.nombre}</b>
           <span>
             {fps ? `${Math.round(fps)} FPS · ` : ''}

@@ -6,7 +6,7 @@
  * se guarda solo (medio segundo después) y la tablet se actualiza al momento.
  */
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
-import { ACCIONES_OBS, type AccionDeck, type BotonDeck, type Deck, type EstadoDiscord, type EstadoObs, type ModoDeck, type TipoBoton } from '../../../shared/protocolo'
+import { ACCIONES_OBS, type AccionDeck, type BotonDeck, type Deck, type EstadoDiscord, type EstadoMetrolist, type EstadoObs, type ModoDeck, type TipoBoton } from '../../../shared/protocolo'
 import { IconoDelTipo } from '../deck/BotonDeck'
 import { etiquetaTecla, MODIFICADORES, teclaDeEvento } from './teclas'
 
@@ -26,9 +26,19 @@ interface ApiEditor {
   /** la conexión con OBS (la contraseña nunca vuelve: solo si hay una) */
   obsLeer(): Promise<ConfigObs>
   obsGuardar(c: { activo: boolean; puerto: number; contrasena?: string | null; automatica: boolean }): Promise<ConfigObs>
+  /** la conexión con Metrolist (la llave nunca vuelve: solo si hay una) */
+  metrolistLeer(): Promise<ConfigMetrolist>
+  metrolistGuardar(c: { activo: boolean; puerto: number; llave?: string }): Promise<ConfigMetrolist>
   /** la conexión con Discord (el secreto nunca vuelve: solo si hay uno) */
   discordLeer(): Promise<ConfigDiscord>
   discordGuardar(c: { activo: boolean; id: string; secreto?: string; autorizar: boolean }): Promise<ConfigDiscord>
+}
+
+interface ConfigMetrolist {
+  activo: boolean
+  puerto: number
+  hayLlave: boolean
+  estado: EstadoMetrolist
 }
 
 interface ConfigDiscord {
@@ -166,6 +176,49 @@ function SeccionObs({ api }: { api: ApiEditor }) {
           <p className={`obs-estado ${e.conectado ? 'bien' : ''}`}>
             {e.conectado ? `Conectado${e.repeticion ? ' · repetición encendida' : ''}${e.grabando ? ' · grabando' : ''}` : (e.motivo ?? 'Sin conexión')}
           </p>
+        </>
+      )}
+    </div>
+  )
+}
+
+/** La conexión con Metrolist, para elegir canciones y dar me gusta desde la tablet. */
+function SeccionMetrolist({ api }: { api: ApiEditor }) {
+  const [config, setConfig] = useState<ConfigMetrolist | null>(null)
+  const [llave, setLlave] = useState('')
+  useEffect(() => void api.metrolistLeer().then(setConfig), [api])
+  if (!config) return null
+
+  const guardar = async (cambios: { activo?: boolean; puerto?: number; llave?: string }) => {
+    setConfig(await api.metrolistGuardar({ activo: cambios.activo ?? config.activo, puerto: cambios.puerto ?? config.puerto, llave: cambios.llave }))
+    if (cambios.llave) setLlave('')
+  }
+  const e = config.estado
+  return (
+    <div className="seccion-obs">
+      <h2>Metrolist</h2>
+      <p className="campo-ayuda">
+        Para elegir canciones y darles me gusta desde la tablet. En Metrolist (14.2 o más nuevo): <b>Ajustes → API remota</b> (Remote API) → enciéndela y agrega un cliente llamado
+        «Mirador». Te da una llave: cópiala aquí. No hace falta permitir la red: solo la usa esta PC.
+      </p>
+      <label className="casilla">
+        <input type="checkbox" checked={config.activo} onChange={x => void guardar({ activo: x.target.checked })} />
+        Conectar con Metrolist
+      </label>
+      {config.activo && (
+        <>
+          <Campo etiqueta="Puerto">
+            <input type="number" min={1} max={65535} value={config.puerto} onChange={x => void guardar({ puerto: Number(x.target.value) || 8765 })} />
+          </Campo>
+          <Campo etiqueta="Llave" ayuda={config.hayLlave ? 'Ya hay una guardada (cifrada por Windows). Pega otra solo para cambiarla.' : undefined}>
+            <div className="fila">
+              <input type="password" value={llave} onChange={x => setLlave(x.target.value)} placeholder={config.hayLlave ? '••••••••' : 'La que te dio Metrolist'} />
+              <button type="button" className="boton-editor" disabled={!llave.trim() && !config.hayLlave} onClick={() => void guardar({ llave: llave.trim() || undefined })}>
+                {llave.trim() ? 'Guardar' : 'Probar'}
+              </button>
+            </div>
+          </Campo>
+          <p className={`obs-estado ${e.conectado ? 'bien' : ''}`}>{e.conectado ? 'Conectado' : (e.motivo ?? 'Sin conexión')}</p>
         </>
       )}
     </div>
@@ -764,6 +817,7 @@ export function Editor() {
                 </button>
               )}
               <SeccionObs api={api} />
+              <SeccionMetrolist api={api} />
               <SeccionDiscord api={api} />
               <SeccionOrdenes api={api} />
             </>

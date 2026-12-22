@@ -20,6 +20,7 @@ export function Isla() {
   const esperando = useIA(s => s.sesiones.find(x => x.estado === 'esperando'))
   const trabajando = useIA(s => s.sesiones.find(x => x.estado === 'trabajando'))
   const juego = useJuego(s => s.juego)
+  const icono = useJuego(s => s.icono)
   const fps = useJuego(s => s.cuadros?.fps)
   const viendo = usePantalla(s => s.activo)
   const musica = useMusica(s => s.musica)
@@ -52,7 +53,7 @@ export function Isla() {
       <Pieza visible={visibles.has('juego')}>
         {juego && (
           <button className="isla-ir" onClick={() => irAPagina('juego')}>
-            <IconoMando />
+            {icono ? <img src={icono} alt="" /> : <IconoMando />}
             <span>
               <b>{juego.nombre}</b>
               <small>{fps ? `${Math.round(fps)} FPS` : 'Jugando'}</small>

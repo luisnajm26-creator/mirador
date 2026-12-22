@@ -38,6 +38,7 @@ import {
   type AccionDiscord,
   type EstadoDiscord,
   type EstadoCamara,
+  type EstadoMetrolist,
   type Chat,
   type ResumenChat,
   type EstadoOrdenes,
@@ -61,6 +62,7 @@ import {
   type UsoIA,
 } from '../shared/protocolo.js'
 import { BINARIO, crearSesion, TEXTO } from './cifrado.js'
+import type { iniciarMetrolist } from './metrolist.js'
 import type { iniciarOrdenes } from './ordenes.js'
 import { direccionesLocales, type iniciarVinculos, type Vinculo } from './vinculos.js'
 
@@ -215,6 +217,8 @@ export function iniciarServidor(opciones: {
   alObs: (accion: AccionObs) => Promise<{ ok: boolean; error?: string }>
   /** un botón de la tarjeta Discord (ya validado); responde como un botón del deck */
   alDiscord: (accion: AccionDiscord) => Promise<{ ok: boolean; error?: string }>
+  /** elegir canciones en Metrolist (los pedidos ya validados) */
+  metrolist: ReturnType<typeof iniciarMetrolist>
   /** la tablet como cámara: el modelo de quien la pidió (para encontrarla por USB) y qué cámara */
   alCamara: (modelo: string, activa: boolean, lado: 'frontal' | 'trasera') => void
   estadoCamara: () => EstadoCamara
@@ -248,6 +252,7 @@ export function iniciarServidor(opciones: {
   let letra: Letra | null = null
   let modo: { activo: string | null; noMolestar: boolean } = { activo: null, noMolestar: false }
   let juego: EstadoJuego | null = null
+  let iconoJuego: Extract<DeAgente, { tipo: 'iconoJuego' }> | null = null
   let obs: EstadoObs = { conectado: false, motivo: 'Sin configurar', repeticion: false, grabando: false }
   let discord: EstadoDiscord = { conectado: false, motivo: 'Sin configurar', silenciado: false, ensordecido: false, canal: null }
   const iconosApps = new Map<string, string>()
@@ -331,6 +336,8 @@ export function iniciarServidor(opciones: {
       enviar(ws, { tipo: 'deck', deck: opciones.deckVisible() })
       enviar(ws, { tipo: 'modo', ...modo })
       enviar(ws, { tipo: 'juego', juego })
+      if (iconoJuego && iconoJuego.pid === juego?.pid) enviar(ws, iconoJuego)
+      enviar(ws, { tipo: 'metrolist', metrolist: opciones.metrolist.estado() })
       enviar(ws, { tipo: 'obs', obs })
       enviar(ws, { tipo: 'discord', discord })
       enviar(ws, { tipo: 'camara', camara: opciones.estadoCamara() })
@@ -489,6 +496,28 @@ export function iniciarServidor(opciones: {
         if (!(ACCIONES_DISCORD as readonly string[]).includes(m.accion)) return
         const id = `discord:${m.accion}`
         void opciones.alDiscord(m.accion).then(r => enviar(ws, { tipo: 'deckHecho', id, ...r }))
+      } else if (m.tipo === 'metrolist') {
+        const hacer = (id: string, tarea: Promise<unknown>) =>
+          void tarea.then(
+            () => enviar(ws, { tipo: 'deckHecho', id, ok: true }),
+            e => enviar(ws, { tipo: 'deckHecho', id, ok: false, error: e.message }),
+          )
+        if (m.accion === 'listas')
+          void opciones.metrolist.listas().then(
+            listas => enviar(ws, { tipo: 'listasMusica', listas }),
+            e => enviar(ws, { tipo: 'listasMusica', listas: [], error: e.message }),
+          )
+        else if ((m.accion === 'lista' || m.accion === 'buscar') && typeof m.de === 'string' && m.de.trim()) {
+          const de = m.de.slice(0, 200)
+          void opciones.metrolist[m.accion](de).then(
+            canciones => enviar(ws, { tipo: 'canciones', de, canciones }),
+            e => enviar(ws, { tipo: 'canciones', de, canciones: [], error: e.message }),
+          )
+        } else if (m.accion === 'poner' && Array.isArray(m.ids)) {
+          // ids de YouTube y nada más
+          const ids = m.ids.filter(x => typeof x === 'string' && /^[\w-]{6,40}$/.test(x)).slice(0, 300)
+          if (ids.length) hacer('metrolist:poner', opciones.metrolist.poner(ids))
+        } else if (m.accion === 'gusta') hacer('metrolist:gusta', opciones.metrolist.meGusta())
       } else if (m.tipo === 'camara') {
         // prender una cámara: solo la tablet que firmó
         if (panel.via === 'navegador') return
@@ -617,6 +646,13 @@ export function iniciarServidor(opciones: {
     enviarJuego(j: EstadoJuego | null) {
       juego = j
       aTodos(JSON.stringify({ tipo: 'juego', juego: j } satisfies DeAgente))
+    },
+    enviarIconoJuego(pid: number, icono: string) {
+      iconoJuego = { tipo: 'iconoJuego', pid, icono }
+      aTodos(JSON.stringify(iconoJuego))
+    },
+    enviarMetrolist(metrolist: EstadoMetrolist) {
+      aTodos(JSON.stringify({ tipo: 'metrolist', metrolist } satisfies DeAgente))
     },
     enviarObs(o: EstadoObs) {
       obs = o

@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
+import { useJuego } from '../estado/juego'
 import { useMusica } from '../estado/musica'
 import { coloresDeMusica } from '../lib/paleta'
+import { useTemporada } from '../temporada/Temporada'
 
 const oscuro = matchMedia('(prefers-color-scheme: dark)')
 
@@ -22,20 +24,23 @@ export function useColoresMusica(): Record<string, string> {
 }
 
 /**
- * Los colores de toda la app mientras hay música (pedido del autor): el acento (`--acento`,
- * `--acento-2`: íconos, barras, gráficas, botones) toma los de la portada. Sin música, o sin
- * portada, nada (queda el azul de siempre). El cambio se funde en CSS (@property en seda.css).
+ * Los colores de toda la app: el acento (`--acento`, `--acento-2`: íconos, barras, gráficas,
+ * botones) toma los del juego abierto; si no hay, los de la portada mientras hay música; si tampoco,
+ * los de la temporada; y si no, queda el azul de siempre. El cambio se funde en CSS (@property en
+ * seda.css).
  */
 export function useColoresApp(): Record<string, string> {
-  const paleta = useMusica(s => s.paleta)
-  const hayMusica = useMusica(s => s.musica.activa)
+  const musica = useMusica(s => (s.musica.activa ? s.paleta : null))
+  const juego = useJuego(s => s.paleta)
+  const temporada = useTemporada()
+  const paleta = juego ?? musica
   const [noche, setNoche] = useState(oscuro.matches)
   useEffect(() => {
     const cambiar = () => setNoche(oscuro.matches)
     oscuro.addEventListener('change', cambiar)
     return () => oscuro.removeEventListener('change', cambiar)
   }, [])
-  if (!paleta || !hayMusica) return {}
+  if (!paleta) return temporada ? { '--acento': temporada.acento[noche ? 1 : 0], '--acento-2': temporada.acento2[noche ? 1 : 0] } : {}
   const c = coloresDeMusica(paleta, noche)
   return { '--acento': c.musica, '--acento-2': c.musica2 }
 }

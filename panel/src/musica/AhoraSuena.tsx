@@ -9,12 +9,17 @@ import {
   alternarSonido,
   cambiarFuenteSonido,
   controlarMusica,
+  darMeGusta,
 } from "../conexion/cliente";
+import { useDeck } from "../estado/deck";
+import { useMetrolist } from "../estado/metrolist";
 import { posicionActual, useMusica } from "../estado/musica";
 import { usePanel } from "../estado/panel";
 import {
   IconoAltavoz,
   IconoAnterior,
+  IconoCorazon,
+  IconoLista,
   IconoNota,
   IconoOnda,
   IconoPausa,
@@ -22,6 +27,7 @@ import {
   IconoSiguiente,
 } from "../seda/Iconos";
 import { Etiqueta, Tarjeta } from "../seda/Tarjeta";
+import { abrirCanciones } from "./Canciones";
 import { useSonido } from "./transmision";
 
 /** 125 s → «2:05» */
@@ -127,6 +133,33 @@ function ElegirFuente() {
         Todo
       </button>
     </div>
+  );
+}
+
+/** Elegir otra canción y darle me gusta a esta (con Metrolist: ver Canciones.tsx). */
+function Elegir() {
+  const suenaMetrolist = useMusica((s) => s.musica.activa && s.musica.app === "Metrolist");
+  const simulador = usePanel((s) => s.conexion === "simulador");
+  const { conectado, gusta } = useMetrolist((s) => s.estado);
+  const fallo = useDeck((s) => s.resultados["metrolist:gusta"]);
+  return (
+    <>
+      {conectado && (suenaMetrolist || simulador) && (
+        <button
+          className={`control control-chico control-gusta ${gusta ? "activo" : ""}`}
+          onClick={darMeGusta}
+          aria-label={gusta ? "Ya está en tus me gusta" : "Me gusta"}
+          aria-pressed={gusta}
+          title={fallo?.estado === "error" ? fallo.error : undefined}
+        >
+          <IconoCorazon />
+        </button>
+      )}
+      <button className="elegir-cancion" onClick={abrirCanciones}>
+        <IconoLista />
+        Canciones
+      </button>
+    </>
   );
 }
 
@@ -247,7 +280,10 @@ export function AhoraSuena({ orden }: { orden: number }) {
             </div>
             <Avance />
             <Controles />
-            <ElegirFuente />
+            <div className="fila-musica">
+              <ElegirFuente />
+              <Elegir />
+            </div>
           </>
         ) : (
           <div className="ahora-texto" key={clave}>
@@ -259,7 +295,10 @@ export function AhoraSuena({ orden }: { orden: number }) {
             <div className="controles">
               <BotonSonido />
             </div>
-            <ElegirFuente />
+            <div className="fila-musica">
+              <ElegirFuente />
+              <Elegir />
+            </div>
           </div>
         )}
       </div>

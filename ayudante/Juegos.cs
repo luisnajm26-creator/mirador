@@ -35,7 +35,7 @@ public sealed class Juegos(Salida salida)
     };
 
     int? pid;
-    string? nombre, proceso;
+    string? nombre, proceso, rutaJuego;
     bool primerPlano;
     string ultimo = "";
     volatile bool hacerPing;
@@ -89,6 +89,7 @@ public sealed class Juegos(Salida salida)
                 pid = (int)delante;
                 proceso = nombreProceso;
                 nombre = NombreDeJuego(ruta!);
+                rutaJuego = ruta;
             }
             primerPlano = true;
         }
@@ -98,7 +99,7 @@ public sealed class Juegos(Salida salida)
             else primerPlano = false;
         }
 
-        object? juego = pid == null ? null : new { pid, nombre, proceso, primerPlano };
+        object? juego = pid == null ? null : new { pid, nombre, proceso, primerPlano, ruta = rutaJuego };
         var texto = System.Text.Json.JsonSerializer.Serialize(juego);
         if (texto == ultimo) return;
         ultimo = texto;

@@ -1,6 +1,6 @@
 /**
  * Página Juego: lo que importa mientras juegas, grande y fácil de leer de reojo.
- * - FPS con el 1 % más lento y los tiempos de cuadro (con «todas las temperaturas»: ETW),
+ * - FPS con el 1 % más lento y los tiempos de cuadro (si llegan: hoy solo en el simulador),
  * - el juego, cuánto llevas y cuánto hoy,
  * - OBS: guardar un clip de la repetición instantánea, encenderla, grabar,
  * - carga y temperaturas de CPU y GPU,
@@ -41,7 +41,6 @@ function useCadaTanto(ms: number) {
 function TarjetaFps() {
   const cuadros = useJuego(s => s.cuadros)
   const hayJuego = useJuego(s => !!s.juego)
-  const admin = usePanel(s => s.sistema?.sensores?.administrador)
   return (
     <Tarjeta area="fps" orden={0} className="t-fps">
       <div className="fps-lado">
@@ -77,9 +76,7 @@ function TarjetaFps() {
       ) : (
         <p className="aviso fps-nada">
           {hayJuego
-            ? admin
-              ? 'Este juego no dibuja con DirectX (por ejemplo, Vulkan u OpenGL).'
-              : 'Para ver los FPS: en la PC, ícono de Mirador → «Activar todas las temperaturas».'
+            ? 'La gráfica no informa los FPS de este juego. Suele darlos solo en pantalla completa.'
             : 'Cuando abras un juego en la PC, aquí van sus FPS.'}
         </p>
       )}
@@ -89,13 +86,17 @@ function TarjetaFps() {
 
 function TarjetaJuego() {
   const juego = useJuego(s => s.juego)
+  const icono = useJuego(s => s.icono)
   useCadaTanto(15_000)
   return (
     <Tarjeta area="juego" orden={1} className="t-juego">
       <Etiqueta icono={<IconoMando />} texto="Jugando" extra={juego ? (juego.primerPlano ? 'En pantalla' : 'En segundo plano') : undefined} />
       {juego ? (
         <div className="juego-info" key={juego.pid}>
-          <h2 className="juego-nombre">{juego.nombre}</h2>
+          <div className="juego-titulo">
+            {icono && <img className="juego-icono" src={icono} alt="" />}
+            <h2 className="juego-nombre">{juego.nombre}</h2>
+          </div>
           <span className="juego-tiempo">
             <b>{duracion((Date.now() - juego.desde) / 1000)}</b> esta vez
           </span>

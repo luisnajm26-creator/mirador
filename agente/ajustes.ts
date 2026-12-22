@@ -7,6 +7,7 @@
  * - la conexión con OBS: puerto, contraseña (cifrada por Windows con safeStorage: en el archivo no
  *   se puede leer) y si la repetición se enciende sola al jugar,
  * - la conexión con Discord: el id de tu aplicación, su secreto y la llave (los dos cifrados),
+ * - la conexión con Metrolist: puerto y llave de su API remota (cifrada),
  * - las carpetas donde la tablet puede darle órdenes a Claude (ninguna: apagado).
  */
 import crypto from 'node:crypto'
@@ -20,6 +21,7 @@ interface Ajustes {
   letras?: boolean
   obs?: { activo: boolean; puerto: number; contrasenaCifrada: string | null; automatica: boolean }
   discord?: { activo: boolean; id: string; secretoCifrado: string | null; llaveCifrada: string | null }
+  metrolist?: { activo: boolean; puerto: number; llaveCifrada: string | null }
   carpetasClaude?: string[]
 }
 
@@ -49,6 +51,13 @@ export function iniciarAjustes(carpeta: string) {
       secretoCifrado: typeof d.secretoCifrado === 'string' ? d.secretoCifrado : null,
       llaveCifrada: typeof d.llaveCifrada === 'string' ? d.llaveCifrada : null,
     }
+  const m = leido.metrolist
+  if (m && typeof m === 'object')
+    ajustes.metrolist = {
+      activo: m.activo === true,
+      puerto: Number.isInteger(m.puerto) && m.puerto > 0 && m.puerto < 65536 ? m.puerto : 8765,
+      llaveCifrada: typeof m.llaveCifrada === 'string' ? m.llaveCifrada : null,
+    }
   const guardar = () => guardarJson(archivo, ajustes)
   if (!ajustes.equipoId) {
     ajustes.equipoId = crypto.randomUUID()
@@ -66,6 +75,11 @@ export function iniciarAjustes(carpeta: string) {
     discord: () => ajustes.discord ?? { activo: false, id: '', secretoCifrado: null, llaveCifrada: null },
     cambiarDiscord(discord: NonNullable<Ajustes['discord']>) {
       ajustes = { ...ajustes, discord }
+      guardar()
+    },
+    metrolist: () => ajustes.metrolist ?? { activo: false, puerto: 8765, llaveCifrada: null },
+    cambiarMetrolist(metrolist: NonNullable<Ajustes['metrolist']>) {
+      ajustes = { ...ajustes, metrolist }
       guardar()
     },
     carpetasClaude: () => ajustes.carpetasClaude ?? [],

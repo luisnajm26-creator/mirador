@@ -1,13 +1,14 @@
 /**
  * El juego abierto en la PC, OBS, y los números de los cuadros.
  *
- * Los tiempos de cuadro llegan cada segundo dentro de los sensores (sensores/Cuadros.cs, solo con
- * administrador): de ahí salen los FPS, el tiempo promedio de cuadro, el peor del segundo y el
+ * Los tiempos de cuadro venían cada segundo dentro de los sensores (hoy solo los manda el simulador:
+ * se quitaron por las pantallas azules, ver CLAUDE.md): de ahí salen los FPS, el tiempo promedio de cuadro, el peor del segundo y el
  * «1 % más lento» (el FPS que tendrías en el 1 % de cuadros más lentos de los últimos ~10 s: dice
  * más de los tirones que el promedio). Sin tiempos, queda el FPS básico de la GPU.
  */
 import { create } from 'zustand'
 import type { EstadoDiscord, EstadoJuego, EstadoObs, Sistema } from '../../../shared/protocolo'
+import { paletaDeImagen, type Paleta } from '../lib/paleta'
 import { Serie } from './historial'
 
 export interface Cuadros {
@@ -20,11 +21,13 @@ export interface Cuadros {
   conTiempos: boolean
 }
 
-export const useJuego = create<{ juego: EstadoJuego | null; obs: EstadoObs | null; discord: EstadoDiscord | null; cuadros: Cuadros | null }>(() => ({
+export const useJuego = create<{ juego: EstadoJuego | null; obs: EstadoObs | null; discord: EstadoDiscord | null; cuadros: Cuadros | null; icono: string | null; paleta: Paleta | null }>(() => ({
   juego: null,
   obs: null,
   discord: null,
   cuadros: null,
+  icono: null,
+  paleta: null,
 }))
 
 /** Para las gráficas (fuera de React): un valor por segundo. */
@@ -42,7 +45,17 @@ export function recibirJuego(juego: EstadoJuego | null) {
     seriesJuego.ping.vaciar()
   }
   if (juego?.ping != null) seriesJuego.ping.agregar(juego.ping)
-  useJuego.setState({ juego, ...(juego ? {} : { cuadros: null }) })
+  // otro juego (o ninguno): fuera el ícono y los colores del anterior
+  useJuego.setState({ juego, ...(juego ? {} : { cuadros: null }), ...(antes?.pid !== juego?.pid ? { icono: null, paleta: null } : {}) })
+}
+
+/** El ícono del juego (llega después que el juego): de él salen los colores de toda la app. */
+export function recibirIconoJuego(pid: number, url: string) {
+  const imagen = new Image()
+  imagen.onload = () => {
+    if (useJuego.getState().juego?.pid === pid) useJuego.setState({ icono: url, paleta: paletaDeImagen(imagen) })
+  }
+  imagen.src = url
 }
 
 export function recibirDiscord(discord: EstadoDiscord) {

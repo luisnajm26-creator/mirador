@@ -65,8 +65,8 @@ export interface Disco {
 
 /**
  * Lo que lee el programa `sensores` (C#, LibreHardwareMonitor). null = ese sensor no se pudo
- * leer. Sin administrador hay GPU y discos; con la tarea programada activa, también CPU y cuadros. Los nombres deben
- * coincidir con sensores/Lectura.cs.
+ * leer. Sin administrador solo hay GPU; con la tarea programada activa, también CPU. Los nombres
+ * deben coincidir con sensores/Lectura.cs.
  */
 export interface Sensores {
   /** si corre con administrador (si no, falta la CPU) */
@@ -90,12 +90,13 @@ export interface Sensores {
   } | null
   /** siempre null: ya no se lee (ver sensores/Program.cs); sigue aquí por los paneles ya instalados */
   ram: { temperatura: number | null }
+  /** siempre vacío, como la RAM */
   discos: { nombre: string; temperatura: number | null }[]
   /** los de la placa: siempre vacío, como la RAM */
   ventiladores: { nombre: string; rpm: number }[]
   /**
-   * Tiempos entre cuadros (ms) del último segundo del programa que está delante (sensores/Cuadros.cs).
-   * Solo con administrador; null si no hay o nadie dibujó nada.
+   * Tiempos entre cuadros (ms) del último segundo del programa que está delante. Ya no llegan de
+   * la PC (ver sensores/Program.cs): solo los manda el simulador.
    */
   cuadros?: { pid: number; proceso: string; tiempos: number[] } | null
 }
@@ -402,6 +403,29 @@ export interface EstadoJuego {
   ping: number | null
 }
 
+/* ---------- Metrolist (agente/metrolist.ts): elegir canciones desde la tablet ---------- */
+
+export interface Cancion {
+  /** el id de YouTube */
+  id: string
+  titulo: string
+  artista: string
+  /** segundos */
+  duracion: number | null
+}
+export interface ListaMusica {
+  id: string
+  nombre: string
+  canciones: number
+}
+export interface EstadoMetrolist {
+  conectado: boolean
+  /** por qué no está conectado */
+  motivo?: string
+  /** la canción que suena está en la lista de «me gusta» */
+  gusta: boolean
+}
+
 /** Lo que el panel (o un botón del deck) le puede pedir a OBS. Nada más. */
 export const ACCIONES_OBS = ['guardar', 'repeticion', 'grabar'] as const
 export type AccionObs = (typeof ACCIONES_OBS)[number]
@@ -561,12 +585,14 @@ export interface UsoIA {
   dias: { fecha: string; tokens: number }[]
   /** hoy, por modelo */
   hoy: { modelo: string; entrada: number; cache: number; salida: number }[]
-  /** de la línea de estado de Claude Code (solo con un plan Pro/Max y si la línea de estado corre) */
+  /** los da Claude Code (agente/limites.ts); null si no hay sesión con plan o no se ha podido preguntar */
   limites: { cincoHoras?: LimiteIA; sieteDias?: LimiteIA; cuando: number } | null
   /** si se llegó al límite: hasta cuándo (ms) y cuál */
   bloqueo: { tipo: string; hasta: number } | null
   /** si los hooks de Mirador están puestos en Claude Code */
   conectado: boolean
+  /** Claude Code no tiene sesión iniciada en la terminal: sin ella no hay límites */
+  sinSesion?: boolean
 }
 
 /** Mensajes de la PC al panel. */
@@ -595,6 +621,13 @@ export type DeAgente =
   | { tipo: 'latencia'; ms: number }
   /** el juego abierto (o null); cada segundo mientras hay uno (para el ping) */
   | { tipo: 'juego'; juego: EstadoJuego | null }
+  /** el ícono del juego abierto (data URL), una vez por juego; de él salen los colores del panel */
+  | { tipo: 'iconoJuego'; pid: number; icono: string }
+  | { tipo: 'metrolist'; metrolist: EstadoMetrolist }
+  /** solo a quien las pidió */
+  | { tipo: 'listasMusica'; listas: ListaMusica[]; error?: string }
+  /** `de`: el id de la lista, o lo que se buscó */
+  | { tipo: 'canciones'; de: string; canciones: Cancion[]; error?: string }
   | { tipo: 'obs'; obs: EstadoObs }
   | { tipo: 'discord'; discord: EstadoDiscord }
   | { tipo: 'camara'; camara: EstadoCamara }
@@ -636,6 +669,10 @@ export type DePanel =
   | { tipo: 'audio'; accion: AccionAudio }
   /** un botón de OBS en la página Juego (solo las de ACCIONES_OBS) */
   | { tipo: 'obs'; accion: AccionObs }
+  /** elegir canciones en Metrolist; `poner` y `gusta` responden como un botón con id «metrolist:<acción>» */
+  | { tipo: 'metrolist'; accion: 'listas' | 'gusta' }
+  | { tipo: 'metrolist'; accion: 'lista' | 'buscar'; de: string }
+  | { tipo: 'metrolist'; accion: 'poner'; ids: string[] }
   /** usar la cámara de la tablet como cámara de la PC (solo la tablet que firmó) */
   | { tipo: 'camara'; activa: boolean; lado?: LadoCamara }
   /** silenciarse, ensordecerse o traer Discord al frente (solo las de ACCIONES_DISCORD) */
