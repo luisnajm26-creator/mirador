@@ -36,18 +36,26 @@ export function Controles({ paginas }: { paginas: Pagina[] }) {
   )
 }
 
+/** Siempre sobre la página que se ve: la fija (aunque hubiera otra fijada) o, si ya lo está, la suelta. */
 function BotonFijar({ paginas }: { paginas: Pagina[] }) {
   const pagina = useNavegacion(s => s.pagina)
   const id = useNavegacion(s => s.fijada)
   const fijada = paginas.find(p => p.id === id)
   const actual = paginas.find(p => p.id === pagina)
+  const aqui = id === pagina
   return (
     <div className="rapidos-fijar">
-      <button className="rapido" data-encendido={!!fijada} aria-pressed={!!fijada} onClick={() => fijarPagina(fijada ? null : pagina)}>
+      <button className="rapido" data-encendido={aqui} aria-pressed={aqui} onClick={() => fijarPagina(aqui ? null : pagina)}>
         <IconoFijar />
-        {fijada ? `${fijada.titulo}: fijada` : `Fijar ${actual?.titulo}`}
+        {aqui ? `${actual?.titulo}: fijada` : `Fijar ${actual?.titulo}`}
       </button>
-      <span>{fijada ? 'La tablet no cambia sola de página. Toca para soltarla.' : 'Para que la tablet no se vaya sola a otra página.'}</span>
+      <span>
+        {aqui
+          ? 'La tablet no cambia sola de página. Toca para soltarla.'
+          : fijada
+            ? `Ahora está fijada ${fijada.titulo}. Toca para cambiarla por esta.`
+            : 'Para que la tablet no se vaya sola a otra página.'}
+      </span>
     </div>
   )
 }

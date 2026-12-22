@@ -19,6 +19,7 @@ Dos cosas se conectan una sola vez en la PC:
 | 10 | Mira el fondo | Luces arriba y nieve cayendo detrás de las tarjetas. En «Hoy», la fecha y cuántos días faltan |
 | 11 | En Música, abre los controles (arriba a la derecha) → «Fijar Música», deja la tablet 20 s sin tocarla y pídele algo a Claude en la PC | Se queda en Música, con una chinche en el dock. Arriba sigue saliendo lo que hace Claude |
 | 12 | Con Música fijada, desliza a otra página; luego cierra y abre Mirador | Con el dedo sí cambias de página. Al abrir, empieza en Música |
-| 13 | Controles → «Música: fijada» | Se suelta: la tablet vuelve a cambiar sola |
+| 13 | Con Música fijada, ve a otra página y abre los controles → «Fijar …» | La chinche se pasa a esa página. Sirve en todas |
+| 14 | En la página fijada, controles → «…: fijada» | Se suelta: la tablet vuelve a cambiar sola |
 
 Para ver otra fecha en el navegador (con `npm run dev`): `http://localhost:5173/?simulador&fecha=2027-09-15`.
