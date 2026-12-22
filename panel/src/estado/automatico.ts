@@ -3,14 +3,14 @@
  * juego → Juego, le pides algo a una IA (o te necesita) → IA.
  *
  * Nunca mientras la estás usando (si la tocaste en los últimos 20 s), ni mientras ves la pantalla
- * de la PC, ni con el simulador. Y lo que llega justo al conectar no cuenta: es el estado que ya
+ * de la PC, ni con una página fijada (Controles → Fijar), ni con el simulador. Y lo que llega justo al conectar no cuenta: es el estado que ya
  * había, no algo que acaba de pasar.
  */
 import { usePantalla } from '../pantalla/video'
 import { useIA } from './ia'
 import { useJuego } from './juego'
 import { useMusica } from './musica'
-import { irAPagina } from './navegacion'
+import { irAPagina, useNavegacion } from './navegacion'
 import { usePanel } from './panel'
 
 const QUIETO_MS = 20_000
@@ -28,7 +28,7 @@ export function iniciarCambioAutomatico() {
   const ir = (pagina: string) => {
     const t = performance.now()
     if (usePanel.getState().conexion !== 'conectada' || t - conectada < TRAS_CONECTAR_MS) return
-    if (t - tocada < QUIETO_MS || usePantalla.getState().activo) return
+    if (t - tocada < QUIETO_MS || usePantalla.getState().activo || useNavegacion.getState().fijada) return
     irAPagina(pagina)
   }
 

@@ -92,8 +92,9 @@ panel/src/
                         emparejar.ts (vínculo por código, el par de agente/emparejar.ts)
   vincular/Vincular.tsx ventana «Vincular por Wi-Fi»: PCs encontradas por UDP, código, QR con la cámara (jsQR)
   avisos/               PaginaAvisos (grupos por app en mosaico, descartar, silenciar), Detalle (un aviso en grande), Emergente, IconoDeApp
-  estado/avisos.ts      notificaciones, logos y el aviso emergente; estado/navegacion.ts (irAPagina);
-                        estado/automatico.ts (ir solo a Música, Juego o IA según lo que pasa en la PC)
+  estado/avisos.ts      notificaciones, logos y el aviso emergente; estado/navegacion.ts (irAPagina, página fijada);
+                        estado/automatico.ts (ir solo a Música, Juego o IA según lo que pasa en la PC, salvo con
+                        una página fijada desde Controles)
   estado/               panel.ts (zustand), historial.ts (series, fuera de React; cada una con su periodo),
                         musica.ts (canción y portada en zustand; espectro y sonoridad fuera de React)
   musica/               AhoraSuena (portada, vinilo, avance, controles, botón del sonido), transmision.ts (el sonido

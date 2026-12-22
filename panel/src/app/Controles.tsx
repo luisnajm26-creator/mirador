@@ -1,14 +1,16 @@
 /**
- * Controles rápidos, desde cualquier página: volumen, micrófono, la música y los modos del deck.
+ * Controles rápidos, desde cualquier página: volumen, micrófono, la música, los modos del deck y
+ * fijar la página que se está viendo.
  */
 import type { BotonVisible } from '../../../shared/protocolo'
 import { controlarMusica, controlAudio, tocarBoton } from '../conexion/cliente'
 import { useDeck } from '../estado/deck'
 import { useMusica } from '../estado/musica'
-import { mostrarControles, useNavegacion } from '../estado/navegacion'
+import { fijarPagina, mostrarControles, useNavegacion } from '../estado/navegacion'
 import { Hoja } from '../seda/Hoja'
 import {
   IconoAnterior,
+  IconoFijar,
   IconoMicrofono,
   IconoMicrofonoApagado,
   IconoModo,
@@ -20,15 +22,33 @@ import {
   IconoVolumenMas,
   IconoVolumenMenos,
 } from '../seda/Iconos'
+import type { Pagina } from './Paginador'
 
 const cerrar = () => mostrarControles(false)
 
-export function Controles() {
+export function Controles({ paginas }: { paginas: Pagina[] }) {
   const abierta = useNavegacion(s => s.controles)
   return (
     <Hoja abierta={abierta} titulo="Controles" alCerrar={cerrar}>
       <Contenido />
+      <BotonFijar paginas={paginas} />
     </Hoja>
+  )
+}
+
+function BotonFijar({ paginas }: { paginas: Pagina[] }) {
+  const pagina = useNavegacion(s => s.pagina)
+  const id = useNavegacion(s => s.fijada)
+  const fijada = paginas.find(p => p.id === id)
+  const actual = paginas.find(p => p.id === pagina)
+  return (
+    <div className="rapidos-fijar">
+      <button className="rapido" data-encendido={!!fijada} aria-pressed={!!fijada} onClick={() => fijarPagina(fijada ? null : pagina)}>
+        <IconoFijar />
+        {fijada ? `${fijada.titulo}: fijada` : `Fijar ${actual?.titulo}`}
+      </button>
+      <span>{fijada ? 'La tablet no cambia sola de página. Toca para soltarla.' : 'Para que la tablet no se vaya sola a otra página.'}</span>
+    </div>
   )
 }
 

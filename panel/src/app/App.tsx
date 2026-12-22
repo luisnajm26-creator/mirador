@@ -61,7 +61,7 @@ export function App() {
           <Arriba />
           {hayDatos && <Paginador paginas={PAGINAS} />}
           {buscando.montado && <Buscando saliendo={buscando.saliendo} />}
-          <Controles />
+          <Controles paginas={PAGINAS} />
           <DetalleAviso />
           <HojaPantalla />
           <HojaChats />

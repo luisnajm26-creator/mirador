@@ -336,3 +336,10 @@ export const IconoLista = () => (
     <path d="M18.2 17.5v-8l2.3 1" />
   </svg>
 )
+
+/** Fijar la página: una chinche. */
+export const IconoFijar = () => (
+  <svg {...base}>
+    <path d="M8.5 4h7M9.5 4v5.5L6.5 13v1.5h11V13l-3-3.5V4M12 14.5V20" />
+  </svg>
+)

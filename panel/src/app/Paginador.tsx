@@ -9,9 +9,10 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { Muelle } from '../anim/muelle'
 import { ahora, marcarPaginando } from '../anim/tiempo'
 import { useNavegacion } from '../estado/navegacion'
+import { IconoFijar } from '../seda/Iconos'
 import { Insignia } from './Insignia'
 
-interface Pagina {
+export interface Pagina {
   id: string
   titulo: string
   icono: ReactNode
@@ -25,7 +26,10 @@ export function Paginador({ paginas }: { paginas: Pagina[] }) {
   const caja = useRef<HTMLDivElement>(null)
   const pista = useRef<HTMLDivElement>(null)
   const dock = useRef<HTMLElement>(null)
-  const muelle = useRef(new Muelle(0, 0, 260, 32))
+  const fijada = useNavegacion(s => s.fijada)
+  // abre en la página fijada; sin ninguna, en la primera
+  const primera = Math.max(0, paginas.findIndex(p => p.id === fijada))
+  const muelle = useRef(new Muelle(primera, primera, 260, 32))
   const animacion = useRef(0)
   const ultima = paginas.length - 1
 
@@ -180,6 +184,9 @@ export function Paginador({ paginas }: { paginas: Pagina[] }) {
             {/* la marca de «aquí estás»: su opacidad la mueve el paginador, cuadro a cuadro */}
             <span className="dock-activo">{p.icono}</span>
             <Insignia id={p.id} />
+            <span className={`dock-fijada ${fijada === p.id ? 'hay' : ''}`}>
+              <IconoFijar />
+            </span>
           </button>
         ))}
       </nav>

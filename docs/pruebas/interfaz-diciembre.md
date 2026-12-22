@@ -17,5 +17,8 @@ Dos cosas se conectan una sola vez en la PC:
 | 8 | Toca el corazón | Se llena, y en Metrolist aparece la lista «Me gusta (Mirador)» con la canción. Quitarla se hace en Metrolist |
 | 9 | IA → Límites del plan, unos 2 minutos después de iniciar sesión | Los porcentajes, a cuánto llegas a este ritmo y cuándo se reinician. Se actualizan solos |
 | 10 | Mira el fondo | Luces arriba y nieve cayendo detrás de las tarjetas. En «Hoy», la fecha y cuántos días faltan |
+| 11 | En Música, abre los controles (arriba a la derecha) → «Fijar Música», deja la tablet 20 s sin tocarla y pídele algo a Claude en la PC | Se queda en Música, con una chinche en el dock. Arriba sigue saliendo lo que hace Claude |
+| 12 | Con Música fijada, desliza a otra página; luego cierra y abre Mirador | Con el dedo sí cambias de página. Al abrir, empieza en Música |
+| 13 | Controles → «Música: fijada» | Se suelta: la tablet vuelve a cambiar sola |
 
 Para ver otra fecha en el navegador (con `npm run dev`): `http://localhost:5173/?simulador&fecha=2027-09-15`.
