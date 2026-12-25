@@ -62,6 +62,8 @@ export function iniciarOrdenes(opciones: {
   comando?: string[]
 }) {
   let proceso: ChildProcessWithoutNullStreams | null = null
+  /** donde trabaja la orden de ahora */
+  let carpetaEnUso = ''
   let preparando = false
   let chat: string | null = null
   let error: string | null = null
@@ -79,6 +81,7 @@ export function iniciarOrdenes(opciones: {
     }
   }
   const cambio = () => opciones.alCambiar(estado())
+  const permitida = (carpeta: string) => opciones.carpetas().some(base => dentro(carpeta, base))
   const escribir = (m: unknown) => proceso?.stdin.write(JSON.stringify(m) + '\n')
   const contestar = (id: string, response: unknown) => escribir({ type: 'control_response', response: { subtype: 'success', request_id: id, response } })
 
@@ -103,6 +106,7 @@ export function iniciarOrdenes(opciones: {
     const [programa, ...antes] = opciones.comando ?? [rutaClaude()]
     const p = spawn(programa, [...antes, ...ARGUMENTOS, ...(reanudar ? ['--resume', reanudar] : [])], { cwd: carpeta, windowsHide: true })
     proceso = p
+    carpetaEnUso = carpeta
     chat = reanudar ?? null
     let termino = false
     let errores = ''
@@ -164,17 +168,16 @@ export function iniciarOrdenes(opciones: {
     try {
       texto = texto.trim()
       if (!texto || texto.length > MAX_ORDEN) throw new Error('La orden está vacía o es demasiado larga')
-      const elegidas = opciones.carpetas()
       let carpeta: string | undefined
       if (destino.chat) {
         // el de la última orden ya no corre aunque se haya parado sin avisar
         if (destino.chat !== chat && opciones.ocupado(destino.chat)) throw new Error('Ese chat está trabajando en la PC. Espera a que termine.')
         const suya = await opciones.carpetaDeChat(destino.chat)
         if (!suya) throw new Error('Ese chat ya no existe')
-        if (!elegidas.some(base => dentro(suya, base))) throw new Error('La carpeta de ese chat no está entre las elegidas en la PC')
+        if (!permitida(suya)) throw new Error('La carpeta de ese chat no está entre las elegidas en la PC')
         carpeta = suya
       } else {
-        carpeta = elegidas.find(c => c === destino.carpeta)
+        carpeta = opciones.carpetas().find(c => c === destino.carpeta)
         if (!carpeta) throw new Error('Esa carpeta no está entre las elegidas en la PC')
       }
       if (!fs.existsSync(carpeta)) throw new Error('Esa carpeta ya no existe')
@@ -203,9 +206,9 @@ export function iniciarOrdenes(opciones: {
     mandar,
     responder,
     parar,
-    /** cambiaron las carpetas en la PC */
+    /** cambiaron las carpetas en la PC: si la de la orden de ahora ya no está, se para */
     revisar() {
-      if (opciones.carpetas().length === 0) parar()
+      if (proceso && !permitida(carpetaEnUso)) parar()
       cambio()
     },
   }

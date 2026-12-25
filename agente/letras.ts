@@ -20,6 +20,8 @@ const CLIENTE = 'Mirador (https://github.com/luisnajm26-creator/mirador)'
 const PLAZO_MS = 8000
 const REINTENTAR_SIN_LETRA_MS = 7 * 86400_000
 const MAX_LINEAS = 400
+/** Búsquedas por canción: en una transmisión en vivo la duración no deja de cambiar. */
+const MAX_BUSQUEDAS = 3
 
 interface RespuestaLrclib {
   duration?: number
@@ -101,6 +103,8 @@ export function iniciarLetras(carpetaDatos: string, eventos: { cambio: (letra: L
   const carpeta = path.join(carpetaDatos, 'letras')
   let actual: Letra | null = null
   let cancion = ''
+  let duracion = 0
+  let busquedas = 0
 
   const archivo = (m: Extract<Musica, { activa: true }>) =>
     path.join(carpeta, crypto.createHash('sha1').update(`${m.titulo}|${m.artista}|${m.album}|${Math.round(m.duracion)}`).digest('hex').slice(0, 20) + '.json')
@@ -121,14 +125,23 @@ export function iniciarLetras(carpetaDatos: string, eventos: { cambio: (letra: L
   }
 
   return {
-    actual: () => actual,
-
-    /** Cada aviso de la música (llegan varios por canción): solo hace algo si cambió la canción. */
+    /**
+     * Cada aviso de la música (llegan varios por canción): solo hace algo si cambió la canción. O si
+     * cambió la duración y no hay letra: Windows avisa el título antes que la duración, y con la de la
+     * canción anterior la letra no aparece.
+     */
     alCambiarMusica(m: Musica) {
       if (!m.activa || !m.titulo) return
       const clave = claveCancion(m.titulo, m.artista)
-      if (clave === cancion) return
+      const otra = clave !== cancion
+      if (!otra) {
+        const sinLetra = actual?.estado === 'buscando' || actual?.estado === 'sin-letra'
+        if (!sinLetra || Math.abs(m.duracion - duracion) < 1 || busquedas >= MAX_BUSQUEDAS) return
+      }
       cancion = clave
+      duracion = m.duracion
+      const esta = (busquedas = otra ? 1 : busquedas + 1)
+      const vigente = () => cancion === clave && busquedas === esta
       if (!eventos.activas()) return mandar({ cancion: clave, estado: 'apagada', lineas: [] })
 
       const ruta = archivo(m)
@@ -142,12 +155,12 @@ export function iniciarLetras(carpetaDatos: string, eventos: { cambio: (letra: L
             fs.mkdirSync(carpeta, { recursive: true })
             fs.writeFileSync(ruta, JSON.stringify({ letra, cuando: Date.now() } satisfies Guardada))
           } catch {}
-          // si mientras tanto cambió la canción, esta respuesta ya no sirve
-          if (cancion === clave) mandar({ cancion: clave, ...letra })
+          // si mientras tanto cambió la canción o su duración, esta respuesta ya no sirve
+          if (vigente()) mandar({ cancion: clave, ...letra })
         })
         .catch(e => {
           console.warn('Letras:', e instanceof Error ? e.message : e)
-          if (cancion === clave) mandar({ cancion: clave, estado: 'error', lineas: [] })
+          if (vigente()) mandar({ cancion: clave, estado: 'error', lineas: [] })
         })
     },
 

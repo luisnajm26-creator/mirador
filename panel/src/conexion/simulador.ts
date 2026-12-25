@@ -310,18 +310,6 @@ export function crearSimulador(
   mandarObs()
   alDiscordSim = deck.alDiscord
   deck.alDiscord(discordSim)
-  const tiemposDeCuadro = () => {
-    const tiempos: number[] = []
-    let t = 0
-    while (t < 1000) {
-      // ~144 FPS (6,9 ms) con un poco de ruido y, de vez en cuando, un tirón
-      const d = Math.random() < 0.01 ? 18 + Math.random() * 14 : 6.94 + (Math.random() - 0.5) * 1.4
-      tiempos.push(Math.round(d * 100) / 100)
-      t += d
-    }
-    return tiempos
-  }
-
   const latido = () => {
     const carga = cpu()
     deck.alJuego({ pid: 4242, nombre: 'Juego de Prueba', proceso: 'JuegoDePrueba', primerPlano: true, desde: juegoDesde, hoy: hoyJugado++, ping: Math.round(ping()) })
@@ -355,7 +343,6 @@ export function crearSimulador(
         ram: { temperatura: null },
         discos: [],
         ventiladores: [],
-        cuadros: { pid: 4242, proceso: 'JuegoDePrueba', tiempos: tiemposDeCuadro() },
       },
       salud: {
         usoHoy: usoHoy++,

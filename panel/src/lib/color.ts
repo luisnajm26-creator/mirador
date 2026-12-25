@@ -77,36 +77,8 @@ export function lchToHex(lch: LCH): string {
   return rgbToHex(rgb)
 }
 
-/** Luminancia relativa WCAG. */
-export function luminance(hex: string) {
-  const [r, g, b] = hexToRgb(hex).map(toLinear)
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b
-}
-
-export function contrast(a: string, b: string) {
-  const la = luminance(a), lb = luminance(b)
-  return (Math.max(la, lb) + 0.05) / (Math.min(la, lb) + 0.05)
-}
-
-export const isDark = (hex: string) => luminance(hex) < 0.2
-
 /** Mezcla en OKLab (t=0 → a, t=1 → b). */
 export function mix(a: string, b: string, t: number) {
   const la = rgbToOklab(hexToRgb(a)), lb = rgbToOklab(hexToRgb(b))
   return rgbToHex(oklabToRgb([0, 1, 2].map(i => la[i] + (lb[i] - la[i]) * t) as Lab))
-}
-
-export function withAlpha(hex: string, alpha: number) {
-  const [r, g, b] = hexToRgb(hex).map(v => Math.round(v * 255))
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`
-}
-
-/** Hash de texto → número estable (para colores de portadas generadas). */
-export function hashString(s: string) {
-  let h = 2166136261
-  for (let i = 0; i < s.length; i++) {
-    h ^= s.charCodeAt(i)
-    h = Math.imul(h, 16777619)
-  }
-  return h >>> 0
 }

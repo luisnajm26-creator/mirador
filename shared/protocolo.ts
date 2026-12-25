@@ -94,11 +94,6 @@ export interface Sensores {
   discos: { nombre: string; temperatura: number | null }[]
   /** los de la placa: siempre vacío, como la RAM */
   ventiladores: { nombre: string; rpm: number }[]
-  /**
-   * Tiempos entre cuadros (ms) del último segundo del programa que está delante. Ya no llegan de
-   * la PC (ver sensores/Program.cs): solo los manda el simulador.
-   */
-  cuadros?: { pid: number; proceso: string; tiempos: number[] } | null
 }
 
 /** Una foto del sistema; llega cada segundo. */

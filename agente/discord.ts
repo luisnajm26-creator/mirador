@@ -48,6 +48,7 @@ export function iniciarDiscord(opciones: {
   /** solo las cambian las pruebas */
   tuberias?: string[]
   red?: typeof fetch
+  reintentoMs?: number
 }) {
   const tuberias = opciones.tuberias ?? Array.from({ length: 10 }, (_, i) => `\\\\?\\pipe\\discord-ipc-${i}`)
   const red = opciones.red ?? fetch
@@ -96,7 +97,11 @@ export function iniciarDiscord(opciones: {
       body: new URLSearchParams({ client_id: c.id, client_secret: c.secreto!, ...parametros }),
       signal: AbortSignal.timeout(10_000),
     })
-    if (!r.ok) throw new Error(`Discord rechazó los datos (${r.status}): revisa el ID, el secreto y que ${REDIRECCION} esté en «Redirects»`)
+    // 400 y 401: los datos están mal, y repetir el pedido no lo arregla
+    if (!r.ok)
+      throw Object.assign(new Error(`Discord rechazó los datos (${r.status}): revisa el ID, el secreto y que ${REDIRECCION} esté en «Redirects»`), {
+        definitivo: r.status === 400 || r.status === 401,
+      })
     const d = (await r.json()) as { access_token: string; refresh_token: string; expires_in: number }
     const llave = { acceso: d.access_token, refresco: d.refresh_token, vence: Date.now() + d.expires_in * 1000 }
     opciones.guardarLlave(llave)
@@ -151,6 +156,7 @@ export function iniciarDiscord(opciones: {
   }
 
   async function alEstarListo(c: ConfiguracionDiscord) {
+    const mia = conexion
     try {
       await entrar(c)
       await leerVoz()
@@ -159,11 +165,15 @@ export function iniciarDiscord(opciones: {
       await leerCanal()
       cambiar({ conectado: true })
     } catch (e) {
+      if (conexion !== mia) return // se cortó: lo atiende «close»
       cambiar({ ...APAGADO, motivo: e instanceof Error ? e.message : String(e) })
+      // sin internet al prender la PC, por ejemplo. Sin llave no: falta autorizar en el editor
+      if (opciones.configuracion().llave && !(e as { definitivo?: boolean }).definitivo) reloj = setTimeout(reconectar, opciones.reintentoMs ?? 60_000)
     }
   }
 
   function soltar() {
+    clearTimeout(reloj)
     const anterior = conexion
     conexion = null
     canalSuscrito = null
@@ -262,9 +272,6 @@ export function iniciarDiscord(opciones: {
       await pedir('SET_VOICE_SETTINGS', cambio)
       await leerVoz()
     },
-    cerrar() {
-      clearTimeout(reloj)
-      soltar()
-    },
+    cerrar: soltar,
   }
 }

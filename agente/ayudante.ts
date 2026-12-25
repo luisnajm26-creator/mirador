@@ -39,6 +39,8 @@ export interface JuegoDetectado {
 
 /** Lo que tarda como mucho un pedido (un ícono de un programa grande puede tardar un poco). */
 const PLAZO_MS = 8000
+/** Si Windows no lo deja abrir (antivirus), cada cuánto se vuelve a probar. */
+const REINTENTO_MS = 30_000
 
 /** `exe`: la ruta de MiradorAyudante.exe (ver `programas` en main.ts). */
 /** Lo que devuelve `sistema()`: null en lo que no se pudo leer (por ejemplo, un monitor sin DDC/CI). */
@@ -65,7 +67,20 @@ export function iniciarAyudante(exe: string, eventos: EventosAyudante) {
 
   function abrir() {
     if (cerrando || !fs.existsSync(exe)) return
-    hijo = spawn(exe, [], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+    // si Windows no lo deja abrir, spawn lanza el error aquí mismo o lo avisa después con «error»
+    const noAbrio = (e: unknown) => {
+      hijo = null
+      console.error('No se pudo abrir el ayudante (música, volumen, notificaciones):', e)
+      setTimeout(abrir, REINTENTO_MS)
+    }
+    try {
+      hijo = spawn(exe, [], { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true })
+    } catch (e) {
+      return noAbrio(e)
+    }
+    const { pid } = hijo
+    hijo.on('error', e => pid === undefined && noAbrio(e))
+    hijo.stdin!.on('error', () => {}) // se cerró antes de leernos: lo atiende «exit»
     // como el agente (ver main.ts): el espectro y el sonido no se cortan con la PC al 100 %
     try {
       if (hijo.pid) os.setPriority(hijo.pid, os.constants.priority.PRIORITY_ABOVE_NORMAL)

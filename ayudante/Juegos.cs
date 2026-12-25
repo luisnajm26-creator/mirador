@@ -20,9 +20,12 @@ public sealed class Juegos(Salida salida)
     static readonly string[] CARPETAS =
     [
         @"\steamapps\common\", @"\epic games\", @"\xboxgames\", @"\gog galaxy\games\", @"\gog games\",
-        @"\riot games\", @"\ea games\", @"\electronic arts\", @"\ubisoft game launcher\games\", @"\battle.net\",
+        @"\riot games\", @"\ea games\", @"\electronic arts\", @"\ubisoft game launcher\games\",
         @"\rockstar games\", @"\games\",
     ];
+
+    // las tiendas viven en esas mismas carpetas (Epic y Rockstar en «Launcher»), pero no son juegos
+    static readonly string[] LANZADORES = [@"\launcher\", @"\riot client\", @"\ea desktop\"];
 
     // a pantalla completa, pero no son juegos
     static readonly HashSet<string> NO_JUEGOS = new(StringComparer.OrdinalIgnoreCase)
@@ -109,7 +112,7 @@ public sealed class Juegos(Salida salida)
     static bool EnCarpetaDeJuegos(string ruta)
     {
         var r = ruta.ToLowerInvariant();
-        return CARPETAS.Any(c => r.Contains(c));
+        return CARPETAS.Any(c => r.Contains(c)) && !LANZADORES.Any(c => r.Contains(c));
     }
 
     /// <summary>«…\steamapps\common\Dead by Daylight\…» → «Dead by Daylight»; si no, el nombre del producto.</summary>

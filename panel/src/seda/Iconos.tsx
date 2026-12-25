@@ -54,13 +54,6 @@ export const IconoGpu = () => (
   </svg>
 )
 
-export const IconoTermometro = () => (
-  <svg {...base}>
-    <path d="M14 14.8V5a2 2 0 1 0-4 0v9.8a4 4 0 1 0 4 0Z" />
-    <path d="M12 17.5v-6" />
-  </svg>
-)
-
 export const IconoOnda = () => (
   <svg {...base}>
     <path d="M4 10v4M8 6v12M12 9v6M16 4v16M20 10v4" />

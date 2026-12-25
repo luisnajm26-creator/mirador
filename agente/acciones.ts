@@ -1,34 +1,50 @@
 /**
  * Hace lo que dice un botón del deck. Todo corre como tu usuario (el agente no es administrador).
  * - app: `shell.openPath` abre .exe, accesos directos (.lnk) y carpetas como si les dieras doble clic;
- *   con argumentos se usa `spawn`.
+ *   con argumentos se usa `spawn`, que solo sabe abrir .exe: de un acceso directo se saca su programa,
+ *   y un .bat lo abre cmd.exe.
  * - web: solo direcciones http/https (nada de file: ni otras cosas raras).
  * - comando: lo corre cmd.exe; solo existen los comandos que escribiste tú en el editor de la PC.
  * - teclas, volumen y micrófono: el ayudante (C#).
  */
 import { spawn } from 'node:child_process'
+import fs from 'node:fs'
 import { shell } from 'electron'
 import type { AccionDeck } from '../shared/protocolo.js'
 import type { iniciarAyudante } from './ayudante.js'
 
-/** Parte «--flag "con espacios" otro» en argumentos, respetando las comillas. */
-function partirArgumentos(texto: string) {
-  return (texto.match(/"[^"]*"|\S+/g) ?? []).map(a => a.replace(/^"|"$/g, ''))
+/** Los argumentos van tal cual (el programa los parte, como al abrirlo desde Windows). */
+async function abrirConArgumentos(ruta: string, argumentos: string) {
+  let programa = ruta
+  let cwd: string | undefined
+  if (/\.lnk$/i.test(ruta)) {
+    const acceso = shell.readShortcutLink(ruta)
+    if (!acceso.target) throw new Error('Este acceso directo no acepta argumentos: elige el .exe del programa')
+    programa = acceso.target
+    argumentos = `${acceso.args ?? ''} ${argumentos}`.trim()
+    if (acceso.cwd && fs.existsSync(acceso.cwd)) cwd = acceso.cwd
+  }
+  if (/\.(bat|cmd)$/i.test(programa)) {
+    argumentos = `/d /s /c ""${programa}" ${argumentos}"`
+    programa = 'cmd.exe'
+  }
+  try {
+    await new Promise<void>((resolver, rechazar) => {
+      const hijo = spawn(programa, [argumentos], { argv0: `"${programa}"`, cwd, detached: true, stdio: 'ignore', windowsVerbatimArguments: true })
+      hijo.once('spawn', resolver)
+      hijo.once('error', rechazar)
+      hijo.unref()
+    })
+  } catch (e) {
+    throw new Error(`No se pudo abrir ${programa} con argumentos: ${e instanceof Error ? e.message : e}`)
+  }
 }
 
 export async function ejecutar(accion: AccionDeck, ayudante: ReturnType<typeof iniciarAyudante>) {
   switch (accion.tipo) {
     case 'app': {
       if (!accion.ruta) throw new Error('Falta elegir el programa')
-      if (accion.argumentos?.trim()) {
-        const hijo = spawn(accion.ruta, partirArgumentos(accion.argumentos), { detached: true, stdio: 'ignore' })
-        await new Promise<void>((resolver, rechazar) => {
-          hijo.once('spawn', resolver)
-          hijo.once('error', e => rechazar(new Error(`No se pudo abrir: ${e.message}`)))
-        })
-        hijo.unref()
-        return
-      }
+      if (accion.argumentos?.trim()) return abrirConArgumentos(accion.ruta, accion.argumentos)
       const error = await shell.openPath(accion.ruta)
       if (error) throw new Error(error)
       return

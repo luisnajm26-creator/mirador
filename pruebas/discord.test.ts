@@ -80,3 +80,41 @@ test('autoriza, lee el canal y silencia', async () => {
     falso.close()
   }
 })
+
+test('si falla al entrar vuelve a probar, salvo que Discord rechace los datos', async () => {
+  const tuberia = `\\\\?\\pipe\\mirador-prueba-discord-reintento-${process.pid}`
+  const falso = net.createServer(s => {
+    s.on('error', () => {})
+    s.on('data', d => {
+      const m = JSON.parse(d.subarray(8, 8 + d.readInt32LE(4)).toString())
+      s.write(d.readInt32LE(0) === 0 ? paquete(1, { cmd: 'DISPATCH', evt: 'READY', data: {} }) : paquete(1, { cmd: m.cmd, nonce: m.nonce, data: {} }))
+    })
+  })
+  await new Promise<void>(r => falso.listen(tuberia, r))
+  const probar = async (red: () => Promise<Response>, ms: number) => {
+    let veces = 0
+    let conectado = false
+    const discord = iniciarDiscord({
+      configuracion: () => ({ activo: true, id: '123', secreto: 'secreto-de-prueba', llave: { acceso: 'a', refresco: 'r', vence: 0 } }),
+      guardarLlave: () => {},
+      alCambiar: e => (conectado = e.conectado),
+      tuberias: [tuberia],
+      red: () => (veces++, red()),
+      reintentoMs: 20,
+    })
+    for (let i = 0; i < ms / 10 && !conectado; i++) await new Promise(r => setTimeout(r, 10))
+    discord.cerrar()
+    return { veces, conectado }
+  }
+  try {
+    let fallos = 2
+    const sinInternet = await probar(async () => {
+      if (fallos-- > 0) throw new TypeError('fetch failed')
+      return new Response(JSON.stringify({ access_token: 'a', refresh_token: 'r', expires_in: 604800 }))
+    }, 3000)
+    assert.deepEqual(sinInternet, { veces: 3, conectado: true })
+    assert.deepEqual(await probar(async () => new Response('', { status: 400 }), 300), { veces: 1, conectado: false })
+  } finally {
+    falso.close()
+  }
+})

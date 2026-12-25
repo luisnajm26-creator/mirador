@@ -20,7 +20,7 @@ El plan completo por fases está en el plan aprobado (fase 0 a 8). Hecho: **fase
 | `npm run dev` | El panel en el navegador (Vite, puerto 5173). Sin agente, a los 2,5 s usa el **simulador** (datos inventados) |
 | `npm run agente` | Compila y abre el agente (ícono azul en la bandeja). Para no chocar con otra copia: `npx electron . --user-data-dir=<carpeta aparte>`. Con `-- --editor` abre el editor del deck y con `-- --vincular` el código para vincular. Desarrollo: `MIRADOR_CAPTURA=<png>` captura esa ventana, `MIRADOR_CODIGO=<8 caracteres>` fija el código, `MIRADOR_SIN_USB=1` fuerza el Wi-Fi |
 | Acceso directo «Mirador (desarrollo)» | Lo crea `powershell -File scripts\acceso-directo.ps1` (`-Inicio`: también al prender la PC). Corre `scripts/abrir-desarrollo.ps1`: cierra la versión instalada y la de desarrollo, compila agente y panel solo si cambiaron y abre Electron sin terminal |
-| `npm test` | Pruebas de lo que está escrito dos veces y debe dar los mismos bytes (cifrado, firma, vínculo por código) y de `normalizarDeck` (`pruebas/seguridad.test.ts`), y la conexión con Discord contra uno de mentira (`pruebas/discord.test.ts`) los chats de Claude (`pruebas/chats.test.ts`) las órdenes contra un claude de mentira (`pruebas/ordenes.test.ts`) y la cámara contra un scrcpy de mentira (`pruebas/camara.test.ts`), Metrolist y los límites contra unos de mentira (`pruebas/metrolist.test.ts`) y lo que decide el panel: salud, ritmo del plan y fechas (`pruebas/panel.test.ts`). Node sobre los .ts |
+| `npm test` | Pruebas de lo que está escrito dos veces y debe dar los mismos bytes (cifrado, firma, vínculo por código) y de `normalizarDeck` (`pruebas/seguridad.test.ts`), y la conexión con Discord contra uno de mentira (`pruebas/discord.test.ts`), los chats de Claude (`pruebas/chats.test.ts`) las órdenes contra un claude de mentira (`pruebas/ordenes.test.ts`) y la cámara contra un scrcpy de mentira (`pruebas/camara.test.ts`), Metrolist y los límites contra unos de mentira (`pruebas/metrolist.test.ts`) y lo que decide el panel: salud, ritmo del plan y fechas (`pruebas/panel.test.ts`), quién entra al agente y quién no (`pruebas/servidor.test.ts`) y piezas sueltas: ajustes, letras, abrir programas y modos (`pruebas/agente.test.ts`). Node sobre los .ts; `npm run publicar` las corre antes |
 | `npm run build` | `tsc -b` + `vite build` (→ `dist/`) + compila el agente (→ `dist-agente/`) + `npm run sensores` |
 | `npm run ayudante` | Compila el ayudante (C#, .NET 8, sin administrador: música y espectro) en `dist-ayudante/`. El agente lo abre solo |
 | `npm run sensores` | Compila el programa de sensores (C#, .NET 8) en `dist-sensores/`. Probar una lectura: `dist-sensores\MiradorSensores.exe --una` |
@@ -46,7 +46,8 @@ shared/protocolo.ts     mensajes agente ↔ panel (DeAgente, DePanel), PUERTO 47
 shared/csp.ts           CSP del panel (connect-src: solo el agente)
 agente/                 main.ts (bandeja, ciclo de 1 s), servidor.ts (HTTP + WebSocket, orígenes, reto del Wi-Fi),
                         vinculos.ts (llaves de las tablets vinculadas, firma HMAC), cifrado.ts (AES-GCM del Wi-Fi),
-                        archivo.ts (leer/guardar los .json sin perderlos: temporal + rename, «.roto»),
+                        archivo.ts (leer/guardar los .json sin perderlos: temporal + rename, «.roto»; si Windows no
+                        deja leer uno, Mirador avisa y no abre en vez de guardar encima los de fábrica),
                         ajustes.ts (ajustes.json: apps silenciadas, equipoId), emparejar.ts (vínculo por código:
                         PBKDF2 + ECDH + HKDF), ventanaVincular.ts (código y QR), busqueda.ts (responde por UDP),
                         datos.ts (CPU/RAM con os, red con netstat -e, discos con systeminformation),
@@ -65,7 +66,7 @@ agente/                 main.ts (bandeja, ciclo de 1 s), servidor.ts (HTTP + Web
                         ordenes.ts (órdenes desde la tablet: su propio `claude -p`, hablándole por stdin/stdout),
                         claudeCode.ts (pone/quita los hooks http y la línea de estado en settings.json),
                         letras.ts (busca la letra en lrclib.net al cambiar de canción; caché en <datos>/letras),
-                        modos.ts (encender/apagar un modo: foto de antes, aplicar, volver; planes de energía,
+                        modos.ts (encender/apagar un modo: foto de antes, guardada en modo.json, aplicar, volver; planes de energía,
                         apps abiertas para el editor),
                         pantalla.ts (FFmpeg: captura y H.264 por cuadros; el monitor virtual solo mientras se ve),
                         discord.ts (RPC local: silenciarse y quién está en el canal; guía en docs/discord.md),
@@ -167,6 +168,8 @@ docs/pruebas/           listas de pruebas para el autor
 - **Letras**: la tablet nunca sale a internet (CSP): las busca el agente en lrclib.net (primero `get` exacto con duración; si no, `search` con el título limpio de «(Official Video)» y la duración más parecida, ±5 s). Cada letra trae la clave «título|artista» de su canción: el panel ignora la de otra. Al probar con música real, no capturar ni leer el texto (es de canciones reales): contar líneas y la actual con `scripts/cdp.mjs`. La letra del simulador es inventada. `mask-image` en Chrome 114 va con `-webkit-`.
 - **Modos**: Windows no trae forma oficial de cambiar la salida de audio ni «No molestar»: `Sistema.cs` usa `IPolicyConfig` (la de los cambiadores de audio) y el estado WNF `WNF_SHEL_QUIETHOURS_ACTIVE_PROFILE_CHANGED` (0 apagado, 1 encendido). El brillo es por DDC/CI (el monitor tiene que tenerlo activado). Cerrar apps: `taskkill` sin `/F` es como la X (Steam y Discord solo se esconden: para eso está «forzar»); el código 128 es «no estaba abierta». Probar modos sin Electron no se puede (`acciones.js` usa `shell`): correr la prueba con `npx electron <script>`.
 - **De quién son los colores**: juego abierto > música > temporada > azul (`useColoresApp` y el tinte de `Fondo.tsx`). Los del juego salen de su ícono (`iconoJuego`, llega después que el juego). `--acento-2` es el inicio de las barras: rojo → verde parece una alarma.
+- **La depuración remota (`scripts/cdp.mjs`) solo existe en el APK de prueba**: el de `--release` va cerrado.
+- **`sensores/Program.cs` repite los segundos perdidos si la PC se suspende** (los lee todos de golpe al volver). En el agente y el espectro ya se arregló; ahí no, para no cambiar ese programa durante la prueba de las pantallas azules.
 - **Metrolist**: su API remota rechaza cualquier pedido con `Origin` y no tiene «me gusta» ni quitar canciones: el me gusta agrega a la lista «Me gusta (Mirador)». Código: MetrolistGroup/Metrolist, `shared/.../remoteapi`.
 - **Vite sirve un módulo viejo** después de muchos cambios seguidos con scripts («does not provide an export named…» y se queda en la pantalla de inicio): reiniciar `npm run dev`.
 - **Acento desde la portada**: `--acento` está registrada con `@property` (para fundirse), y por eso `getComputedStyle` la da como `rgb(…)`, no `#hex`: para leer colores usar `rgb()` de `musica/colores.ts`.

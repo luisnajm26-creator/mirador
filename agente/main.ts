@@ -53,7 +53,11 @@ if (process.argv.includes('--desinstalar')) {
       console.error('No se pudo desconectar Claude Code:', e)
     }
     app.setLoginItemSettings({ openAtLogin: false })
-    iniciarAjustes(app.getPath('userData')).olvidarInicioConfigurado()
+    try {
+      iniciarAjustes(app.getPath('userData')).olvidarInicioConfigurado()
+    } catch (e) {
+      console.error(e)
+    }
     // la tarea de los sensores se creó con administrador: si Windows no deja quitarla así, se queda
     // (no hace nada sin el programa); se quita desde la bandeja antes de desinstalar
     spawnSync('schtasks', ['/Delete', '/TN', 'Mirador Sensores', '/F'], { windowsHide: true })
@@ -63,7 +67,13 @@ if (process.argv.includes('--desinstalar')) {
   // ya hay un agente abierto: este se cierra
   app.quit()
 } else {
-  app.whenReady().then(arrancar)
+  app.whenReady()
+    .then(arrancar)
+    .catch(e => {
+      console.error(e)
+      dialog.showErrorBox('Mirador no pudo abrir', e instanceof Error ? e.message : String(e))
+      app.exit(1)
+    })
 }
 
 async function arrancar() {
@@ -141,7 +151,7 @@ async function arrancar() {
         message: `¿Vincular la tablet «${dispositivo}»?`,
         detail: 'La pidió por el cable USB. Con el vínculo podrá ver los datos de esta PC y usar el deck, también por Wi-Fi.\n\nSi no estás conectando tu tablet ahora, elige «No».',
         buttons: ['Vincular', 'No'],
-        defaultId: 0,
+        defaultId: 1, // un Enter que ibas a dar en otra ventana no debe dar acceso
         cancelId: 1,
         noLink: true,
       })
@@ -251,7 +261,13 @@ async function arrancar() {
     (cuadro, clave) => servidor.enviarPantalla(cuadro, clave),
     (si, resolucion) => ayudante.monitorVirtual(si, resolucion),
   )
+  let problema: string | null = null
   const servidor = iniciarServidor({
+    alFallar: motivo => {
+      problema = motivo
+      bandeja?.displayBalloon({ title: 'La tablet no podrá conectarse', content: motivo })
+      actualizarMenu()
+    },
     carpetaPanel: path.join(raiz, 'dist'),
     version: app.getVersion(),
     equipo,
@@ -387,7 +403,7 @@ async function arrancar() {
   // si el agente se cerró de golpe mientras la tablet veía la pantalla, el monitor virtual quedó conectado
   void ayudante.monitorVirtual(false)
   // modos del deck: un botón que hace varias cosas; tocarlo otra vez lo apaga
-  const modos = iniciarModos({ ayudante, alCambiar: (activo, noMolestar) => servidor.enviarModo(activo, noMolestar) })
+  const modos = iniciarModos({ ayudante, archivo: path.join(app.getPath('userData'), 'modo.json'), alCambiar: (activo, noMolestar) => servidor.enviarModo(activo, noMolestar) })
   const tocar = (boton: BotonDeck) =>
     boton.accion.tipo === 'modo' ? modos.tocar(boton.id, boton.accion.modo) : boton.accion.tipo === 'obs' ? obs.accion(boton.accion.accion) : ejecutar(boton.accion, ayudante)
   const editor = prepararEditor({
@@ -487,7 +503,8 @@ async function arrancar() {
     } catch (e) {
       console.error('No se pudieron leer los datos:', e)
     }
-    vuelta++
+    // si la PC estuvo suspendida, sigue desde ahora: repetir los segundos perdidos contaba horas de uso
+    vuelta = Math.max(vuelta + 1, Math.floor((performance.now() - inicio) / 1000))
     setTimeout(ciclo, Math.max(0, inicio + vuelta * 1000 - performance.now()))
   }
   void ciclo()
@@ -532,6 +549,7 @@ async function arrancar() {
     bandeja.setContextMenu(
       Menu.buildFromTemplate([
         { label: `Mirador ${app.getVersion()} · ${equipo.nombre}`, enabled: false },
+        ...(problema ? [{ label: problema, enabled: false }] : []),
         { type: 'separator' },
         ...estado.split('\n').map(label => ({ label, enabled: false })),
         { label: lineaUsb, enabled: false },

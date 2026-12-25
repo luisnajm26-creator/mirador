@@ -14,7 +14,7 @@ const config: CapacitorConfig = {
   android: {
     // sin servicios de Google: funciona igual en Huawei
     captureInput: false,
-    webContentsDebuggingEnabled: true,
+    // la depuración (scripts/cdp.mjs) queda como la trae Capacitor: solo en la app de prueba
   },
   plugins: {
     // la pantalla completa la maneja MainActivity

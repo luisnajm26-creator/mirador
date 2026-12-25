@@ -33,7 +33,8 @@ test('metrolist: me gusta crea la lista la primera vez y después agrega; sin Or
     await m.revisar()
     assert.match(m.estado().motivo!, /llave no sirve/)
     llave = 'secreta'
-    await m.revisar()
+    // pedir las listas ya revisa la conexión: sin nada sonando no la revisa nadie más
+    await m.listas()
     assert.deepEqual(m.estado(), { conectado: true, gusta: false })
 
     await m.meGusta()

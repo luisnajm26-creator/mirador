@@ -115,7 +115,19 @@ export function iniciarSensores(exe: string, script: string, alCambiar: () => vo
 
   function abrirHijo() {
     if (hijo || cerrando || (tareaActiva && tareaResponde()) || !fs.existsSync(exe)) return
-    hijo = spawn(exe, [], { windowsHide: true, stdio: 'ignore' })
+    // si Windows no lo deja abrir (antivirus), spawn lanza el error aquí mismo o lo avisa con «error»
+    const noAbrio = (e: unknown) => {
+      hijo = null
+      console.error('No se pudo abrir el programa de sensores:', e)
+      setTimeout(abrirHijo, 30_000)
+    }
+    try {
+      hijo = spawn(exe, [], { windowsHide: true, stdio: 'ignore' })
+    } catch (e) {
+      return noAbrio(e)
+    }
+    const { pid } = hijo
+    hijo.on('error', e => pid === undefined && noAbrio(e))
     hijo.on('exit', () => {
       hijo = null
       // si se cayó (no porque lo cerramos), se vuelve a abrir en un rato

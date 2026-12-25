@@ -5,6 +5,8 @@ import { registerHooks } from 'node:module'
 
 registerHooks({
   resolve(especificador, contexto, siguiente) {
+    // fuera de Electron no hay `shell`: cada prueba pone el suyo en globalThis.shellDePrueba
+    if (especificador === 'electron') return { url: 'data:text/javascript,export const shell = globalThis.shellDePrueba', shortCircuit: true }
     try {
       return siguiente(especificador, contexto)
     } catch (error) {

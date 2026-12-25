@@ -7,10 +7,14 @@
  * apagar siempre regresa a como estaba la PC antes de los modos. Las apps que se abrieron o
  * cerraron se quedan como estén (cerrar algo que abriste tú podría perder tu trabajo).
  *
+ * El modo encendido y su foto se guardan (modo.json): si se cierra Mirador o se reinicia la PC con un
+ * modo encendido, al volver sigue encendido y se puede apagar.
+ *
  * Todo corre como tu usuario: nada pide administrador.
  */
 import { execFile } from 'node:child_process'
 import type { AccionDeck, ModoDeck } from '../shared/protocolo.js'
+import { guardarJson, leerJson } from './archivo.js'
 import { procesoValido } from './deck.js'
 import { ejecutar } from './acciones.js'
 import type { iniciarAyudante } from './ayudante.js'
@@ -63,11 +67,20 @@ export async function appsAbiertas(): Promise<{ proceso: string; nombre: string 
   }
 }
 
-export function iniciarModos(opciones: { ayudante: Ayudante; alCambiar: (activo: string | null, noMolestar: boolean) => void }) {
+export function iniciarModos(opciones: { ayudante: Ayudante; archivo: string; alCambiar: (activo: string | null, noMolestar: boolean) => void }) {
   const { ayudante } = opciones
-  let activo: { id: string; noMolestar: boolean } | null = null
-  let antes: Foto | null = null
+  const guardado = leerJson(opciones.archivo, d => (d && typeof d === 'object' ? (d as { activo: { id: string; noMolestar: boolean } | null; antes: Foto | null }) : null))
+  let activo = typeof guardado?.activo?.id === 'string' ? guardado.activo : null
+  let antes = activo ? (guardado?.antes ?? null) : null
   let ocupado = false
+
+  function guardar() {
+    try {
+      guardarJson(opciones.archivo, { activo, antes })
+    } catch (e) {
+      console.warn('No se pudo guardar modo.json:', e) // el modo funciona igual; solo no sobrevive a un reinicio
+    }
+  }
 
   async function foto(): Promise<Foto> {
     const s = await ayudante.sistema().catch(() => null)
@@ -118,10 +131,9 @@ export function iniciarModos(opciones: { ayudante: Ayudante; alCambiar: (activo:
   }
 
   const avisar = () => opciones.alCambiar(activo?.id ?? null, activo?.noMolestar ?? false)
+  if (activo) avisar()
 
   return {
-    activo: () => ({ activo: activo?.id ?? null, noMolestar: activo?.noMolestar ?? false }),
-
     /** Tocar un modo: si está encendido se apaga; si no, se enciende (y el anterior se deja). */
     async tocar(id: string, modo: ModoDeck) {
       if (ocupado) throw new Error('Espera, todavía se está cambiando de modo')
@@ -132,9 +144,11 @@ export function iniciarModos(opciones: { ayudante: Ayudante; alCambiar: (activo:
           errores = antes ? await volver(antes) : []
           activo = null
           antes = null
+          guardar()
         } else {
           antes ??= await foto()
           activo = { id, noMolestar: !!modo.noMolestar }
+          guardar() // antes de aplicarlo: si se corta a la mitad, ya hay a qué volver
           errores = await aplicar(modo)
         }
         avisar()
@@ -150,6 +164,7 @@ export function iniciarModos(opciones: { ayudante: Ayudante; alCambiar: (activo:
       if (antes) await volver(antes)
       activo = null
       antes = null
+      guardar()
       avisar()
     },
   }

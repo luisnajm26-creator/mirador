@@ -202,7 +202,8 @@ public sealed class Audio(Salida salida, Func<bool> hayMusica, Func<string?> app
                 silencioMandado = !hayAudio;
             }
 
-            vuelta++;
+            // tras suspender la PC sigue desde ahora, sin repetir los cuadros perdidos
+            vuelta = Math.Max(vuelta + 1, (long)(reloj.Elapsed.TotalMilliseconds * 60 / 1000));
             var espera = vuelta * 1000.0 / 60 - reloj.Elapsed.TotalMilliseconds;
             if (espera > 0) Thread.Sleep((int)espera);
         }

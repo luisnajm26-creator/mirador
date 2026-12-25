@@ -240,7 +240,12 @@ export function iniciarServidor(opciones: {
   alEventoIA: (d: Record<string, unknown>) => void
   /** lo actual de la IA, para cada panel que entra */
   estadoIA: () => { sesiones: SesionIA[]; uso: UsoIA | null }
+  /** no se pudo escuchar en un puerto (lo tiene otro programa): la tablet no podrá entrar */
+  alFallar: (motivo: string) => void
+  /** solo los cambian las pruebas */
+  puertos?: { red: number; usb: number }
 }) {
+  const puertos = opciones.puertos ?? { red: PUERTO, usb: PUERTO_USB }
   const carpeta = path.resolve(opciones.carpetaPanel)
   // solo los paneles ya aceptados (por USB, el navegador de la PC, o Wi-Fi con firma correcta)
   const paneles = new Map<WebSocket, Panel>()
@@ -264,7 +269,14 @@ export function iniciarServidor(opciones: {
     '/ia/evento': opciones.alEventoIA,
   }
   const servidor = http.createServer((pedido, respuesta) => {
-    const ruta = new URL(pedido.url ?? '/', 'http://x').pathname
+    let ruta: string
+    try {
+      ruta = new URL(pedido.url ?? '/', 'http://x').pathname
+    } catch {
+      // «//» no es una dirección: sin esto, cualquiera en la red podía tumbar el agente
+      respuesta.writeHead(400).end()
+      return
+    }
     if (pedido.method === 'POST' && Object.hasOwn(rutasIA, ruta)) recibirEvento(pedido, respuesta, rutasIA[ruta])
     else servirArchivo(carpeta, pedido, respuesta)
   })
@@ -308,7 +320,7 @@ export function iniciarServidor(opciones: {
     const ip = pedido.socket.remoteAddress ?? ''
     const panel: Panel = {
       dispositivo: 'Panel',
-      via: pedido.socket.localPort === PUERTO_USB ? 'usb' : esLocal(ip) ? 'navegador' : 'wifi',
+      via: pedido.socket.localPort === puertos.usb ? 'usb' : esLocal(ip) ? 'navegador' : 'wifi',
       latencia: null,
       sonido: null,
       pantalla: null,
@@ -587,11 +599,16 @@ export function iniciarServidor(opciones: {
   wss.on('connection', alConectar)
   wssUsb.on('connection', alConectar)
 
-  servidor.on('error', e => console.error('Servidor:', e))
-  servidorUsb.on('error', e => console.error('Servidor USB:', e))
+  // ws repite aquí los errores de su servidor http (si nadie los escucha, tumban el agente)
+  const fallar = (e: NodeJS.ErrnoException) => {
+    console.error('Servidor:', e)
+    opciones.alFallar(e.code === 'EADDRINUSE' ? `Otro programa usa el puerto ${(e as { port?: number }).port}. Ciérralo y vuelve a abrir Mirador.` : e.message)
+  }
+  wss.on('error', fallar)
+  wssUsb.on('error', fallar)
   // en todas las interfaces: la tablet puede llegar por Wi-Fi (con firma)
-  servidor.listen(PUERTO, '0.0.0.0')
-  servidorUsb.listen(PUERTO_USB, '127.0.0.1')
+  servidor.listen(puertos.red, '0.0.0.0')
+  servidorUsb.listen(puertos.usb, '127.0.0.1')
 
   const aTodos = (texto: string) => {
     for (const ws of paneles.keys()) mandar(ws, TEXTO, texto)

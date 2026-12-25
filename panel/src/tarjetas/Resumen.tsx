@@ -147,7 +147,7 @@ export function ResumenIA({ orden }: { orden: number }) {
 export function ResumenModos({ orden }: { orden: number }) {
   const juego = useJuego(s => s.juego)
   const icono = useJuego(s => s.icono)
-  const fps = useJuego(s => s.cuadros?.fps)
+  const fps = useJuego(s => s.fps)
   const modos = useModos()
   const error = useError(id => modos.some(m => m.id === id))
   return (

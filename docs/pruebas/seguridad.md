@@ -17,4 +17,4 @@ Antes de empezar: agente nuevo abierto en la PC (acceso directo «Mirador (desar
 | 11 | Bandeja → «Quitar las temperaturas completas…» | Se quita la tarea y la carpeta `C:\Program Files\Mirador` |
 | 12 | En el editor del deck, «Probar» un botón | Funciona igual que antes |
 | 13 | En la PC, abre `http://localhost:47200/%E0%A4%A` en el navegador | Página en blanco (error 400). El agente sigue abierto, sin ventana de error |
-| 14 | En la PC: `npm test` | 4 pruebas, todas con ✔ |
+| 14 | En la PC: `npm test` | Todas con ✔ |

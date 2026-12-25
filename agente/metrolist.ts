@@ -89,7 +89,11 @@ export function iniciarMetrolist(opciones: {
       clearTimeout(espera)
       espera = setTimeout(() => void revisar(), 700)
     },
-    listas: leerListas,
+    async listas() {
+      // sin nada sonando todavía no se ha revisado si Metrolist está
+      if (!estado.conectado) await revisar()
+      return leerListas()
+    },
     lista: async (id: string) => canciones((await pedir('get_playlist', { playlist_id: id })).songs),
     buscar: async (que: string) => canciones(await pedir('search_songs', { query: que, limit: 25 })),
     poner: (ids: string[]) => pedir('play', { video_ids: ids }),

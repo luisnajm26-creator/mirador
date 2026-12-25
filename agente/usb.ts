@@ -60,7 +60,9 @@ export function vigilarUsb(puerto: number, alCambiar: () => void) {
     if (Date.now() - ultimoArranque < 30_000) return
     ultimoArranque = Date.now()
     try {
-      spawn(adb!, ['start-server'], { detached: true, stdio: 'ignore', windowsHide: true }).unref()
+      const p = spawn(adb!, ['start-server'], { detached: true, stdio: 'ignore', windowsHide: true })
+      p.on('error', () => {})
+      p.unref()
     } catch {
       // sin adb no hay USB; queda el Wi-Fi
     }

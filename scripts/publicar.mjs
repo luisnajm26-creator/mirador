@@ -23,6 +23,7 @@ if (!fs.existsSync(propiedadesLlave)) {
   process.exit(1)
 }
 
+correr('npm test')
 correr('npm run instalador')
 correr('node scripts/android.mjs --release')
 

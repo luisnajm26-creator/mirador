@@ -31,16 +31,6 @@
   flex-direction: column;
   gap: 8px;
 }
-.fps-datos {
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 4px;
-  margin: 0;
-}
-.fps-datos .dato {
-  padding: 2px 10px;
-  font-size: 12.5px;
-}
 .t-fps .grafica {
   align-self: stretch;
   width: auto;
@@ -49,11 +39,6 @@
 .fps-nada {
   flex: 1;
   margin: 0;
-}
-@media (orientation: portrait) {
-  .fps-datos {
-    display: none;
-  }
 }
 
 /* ---------- Discord ---------- */
@@ -146,12 +131,6 @@
   font-family: var(--numeros);
   font-weight: 500;
   color: var(--tinta);
-}
-.dato.dato-aviso {
-  --c: var(--ambar);
-}
-.dato.dato-aviso b {
-  color: var(--ambar);
 }
 
 .juego-nada {

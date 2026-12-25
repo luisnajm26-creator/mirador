@@ -21,7 +21,7 @@ export function Isla() {
   const trabajando = useIA(s => s.sesiones.find(x => x.estado === 'trabajando'))
   const juego = useJuego(s => s.juego)
   const icono = useJuego(s => s.icono)
-  const fps = useJuego(s => s.cuadros?.fps)
+  const fps = useJuego(s => s.fps)
   const viendo = usePantalla(s => s.activo)
   const musica = useMusica(s => s.musica)
   const portada = useMusica(s => s.portada)

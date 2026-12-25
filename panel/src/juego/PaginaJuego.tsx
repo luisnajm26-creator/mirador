@@ -1,6 +1,6 @@
 /**
  * Página Juego: lo que importa mientras juegas, grande y fácil de leer de reojo.
- * - FPS con el 1 % más lento y los tiempos de cuadro (si llegan: hoy solo en el simulador),
+ * - los FPS (los que da la gráfica),
  * - el juego, cuánto llevas y cuánto hoy,
  * - OBS: guardar un clip de la repetición instantánea, encenderla, grabar,
  * - carga y temperaturas de CPU y GPU,
@@ -37,42 +37,21 @@ function useCadaTanto(ms: number) {
   }, [ms])
 }
 
-/** Los FPS en una franja: el número, sus detalles y el último minuto. */
+/** Los FPS en una franja: el número y el último minuto. */
 function TarjetaFps() {
-  const cuadros = useJuego(s => s.cuadros)
+  const fps = useJuego(s => s.fps)
   const hayJuego = useJuego(s => !!s.juego)
   return (
     <Tarjeta area="fps" orden={0} className="t-fps">
       <div className="fps-lado">
         <Etiqueta icono={<IconoMando />} texto="Cuadros por segundo" />
         <span className="numero numero-grande">
-          {cuadros ? <Cifra texto={String(Math.round(cuadros.fps))} /> : '—'}
+          {fps ? <Cifra texto={String(Math.round(fps))} /> : '—'}
           <span className="unidad">FPS</span>
         </span>
       </div>
-      {cuadros ? (
-        <>
-          {cuadros.conTiempos && (
-            <div className="datos fps-datos">
-              {cuadros.bajo != null && (
-                <span className="dato">
-                  1 % más lento <b>{Math.round(cuadros.bajo)}</b>
-                </span>
-              )}
-              {cuadros.cuadro != null && (
-                <span className="dato">
-                  Cuadro <b>{cuadros.cuadro.toFixed(1)} ms</b>
-                </span>
-              )}
-              {cuadros.peor != null && (
-                <span className={`dato ${cuadros.peor > 2.5 * (cuadros.cuadro ?? 99) ? 'dato-aviso' : ''}`}>
-                  Peor <b>{cuadros.peor.toFixed(1)} ms</b>
-                </span>
-              )}
-            </div>
-          )}
-          <Grafica segundos={60} topeMinimo={60} lineas={[{ serie: seriesJuego.fps, color: '--acento' }]} etiqueta={v => `${Math.round(v)} FPS`} />
-        </>
+      {fps ? (
+        <Grafica segundos={60} topeMinimo={60} lineas={[{ serie: seriesJuego.fps, color: '--acento' }]} etiqueta={v => `${Math.round(v)} FPS`} />
       ) : (
         <p className="aviso fps-nada">
           {hayJuego

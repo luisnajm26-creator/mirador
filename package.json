@@ -15,7 +15,7 @@
     "sensores": "dotnet publish sensores -c Release -o dist-sensores",
     "ayudante": "dotnet publish ayudante -c Release -o dist-ayudante",
     "build": "tsc -b && vite build && tsc -p agente/tsconfig.json && npm run sensores && npm run ayudante",
-    "test": "node --import ./pruebas/resolver.mjs --test pruebas/seguridad.test.ts pruebas/discord.test.ts pruebas/chats.test.ts pruebas/ordenes.test.ts pruebas/camara.test.ts pruebas/metrolist.test.ts pruebas/panel.test.ts",
+    "test": "node --import ./pruebas/resolver.mjs --test pruebas/seguridad.test.ts pruebas/discord.test.ts pruebas/chats.test.ts pruebas/ordenes.test.ts pruebas/camara.test.ts pruebas/metrolist.test.ts pruebas/panel.test.ts pruebas/servidor.test.ts pruebas/agente.test.ts",
     "typecheck": "tsc -b && tsc -p agente/tsconfig.json --noEmit",
     "android": "node scripts/android.mjs",
     "iconos": "electron scripts/generar-iconos.mjs",

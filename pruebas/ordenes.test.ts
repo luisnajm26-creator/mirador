@@ -71,3 +71,20 @@ test('órdenes: solo en las carpetas elegidas, y cada permiso espera tu respuest
   assert.equal(argumentos[argumentos.indexOf('--permission-mode') + 1], 'manual')
   assert.equal(argumentos[argumentos.indexOf('--setting-sources') + 1], 'user')
 })
+
+test('órdenes: quitar la carpeta en la PC para la orden que trabaja en ella', async () => {
+  const [una, otra] = ['a', 'b'].map(() => fs.mkdtempSync(path.join(os.tmpdir(), 'mirador-ordenes-')))
+  const falso = path.join(una, 'falso.cjs')
+  fs.writeFileSync(falso, FALSO)
+  let carpetas = [una, otra]
+  const ordenes = iniciarOrdenes({ carpetas: () => carpetas, carpetaDeChat: async () => null, ocupado: () => false, alCambiar: () => {}, comando: [process.execPath, falso] })
+  await ordenes.mandar('hola', { carpeta: una })
+  await hasta(() => ordenes.estado().permiso)
+  carpetas = [una]
+  ordenes.revisar()
+  assert.equal(ordenes.estado().trabajando, true, 'se quitó otra carpeta: sigue')
+  carpetas = [otra]
+  ordenes.revisar()
+  assert.equal(ordenes.estado().trabajando, false)
+  assert.equal(ordenes.estado().permiso, null)
+})

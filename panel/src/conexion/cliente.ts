@@ -12,7 +12,7 @@ import { recibirAvisoIA, recibirSesionesIA, recibirUsoIA } from '../estado/ia'
 import { recibirCamara } from '../estado/camara'
 import { recibirChat, recibirChats, recibirOrdenes, useChats } from '../estado/chats'
 import { recibirCanciones, recibirListasMusica, recibirMetrolist, useMetrolist } from '../estado/metrolist'
-import { cuadrosDelSistema, recibirDiscord, recibirIconoJuego, recibirJuego, recibirObs } from '../estado/juego'
+import { fpsDelSistema, recibirDiscord, recibirIconoJuego, recibirJuego, recibirObs } from '../estado/juego'
 import { historial, vaciarHistorial } from '../estado/historial'
 import { recibirEspectro, recibirLetra, recibirMusica, recibirPortada, useMusica } from '../estado/musica'
 import { usePanel } from '../estado/panel'
@@ -24,6 +24,8 @@ import { firmar, guardarVinculo, leerVinculo } from './vinculo'
 import { cambiarSonido, elegirFuente, recibirSonido, useSonido } from '../musica/transmision'
 import { cambiarPantalla, guardarAjustes, recibirCuadro, recibirRetraso, usePantalla } from '../pantalla/video'
 
+/** Sin que llegue nada en este tiempo (la PC manda un ping cada 3 s), se da por cortada. */
+const SILENCIO_MS = 10_000
 let iniciada = false
 /** Pide conectarse ya (por ejemplo, recién vinculada por Wi-Fi); lo pone `iniciarConexion`. */
 let alReconectar: (() => void) | null = null
@@ -218,7 +220,7 @@ function guardarSistema(s: Sistema) {
   const cpuTemp = s.sensores?.cpu.temperatura
   if (cpuTemp != null) historial.cpuTemperatura.agregar(cpuTemp)
   usePanel.setState({ sistema: s })
-  cuadrosDelSistema(s)
+  fpsDelSistema(s)
 }
 
 export function iniciarConexion(platform: Platform) {
@@ -307,6 +309,12 @@ export function iniciarConexion(platform: Platform) {
     let sesion: Promise<Sesion> | null = null
     let salida = Promise.resolve()
     let entrada = Promise.resolve()
+    // un mensaje que falla no debe detener a los que vienen detrás en su cola
+    const anotar = (e: unknown) => console.warn('Mensaje:', e)
+    // Si la PC se apaga de golpe o se cae la red, nadie avisa del cierre: se nota porque deja de
+    // llegar todo (la PC manda un ping cada 3 s)
+    let ultimo = performance.now()
+    let vigilante: ReturnType<typeof setInterval> | undefined
     const enviar = (m: DePanel) => {
       if (ws.readyState !== WebSocket.OPEN) return
       const texto = JSON.stringify(m)
@@ -315,7 +323,7 @@ export function iniciarConexion(platform: Platform) {
       salida = salida.then(async () => {
         const paquete = await (await s).cifrar(TEXTO, texto)
         if (ws.readyState === WebSocket.OPEN) ws.send(paquete)
-      })
+      }).catch(anotar)
     }
     // el espectro llega en binario: como ArrayBuffer se lee directo, sin convertir
     ws.binaryType = 'arraybuffer'
@@ -340,6 +348,7 @@ export function iniciarConexion(platform: Platform) {
       else if (cuadro[0] === PANTALLA) recibirCuadro(cuadro)
     }
     ws.onmessage = e => {
+      ultimo = performance.now()
       if (sesion) {
         // ya dentro: todo llega cifrado (y en binario)
         if (!(e.data instanceof ArrayBuffer)) return
@@ -353,7 +362,7 @@ export function iniciarConexion(platform: Platform) {
             const m = leerMensaje<DeAgente>(new TextDecoder().decode(claro.datos))
             if (m) procesar(m)
           }
-        })
+        }).catch(anotar)
         return
       }
       if (via === 'navegador' && e.data instanceof ArrayBuffer) return recibirBinario(new Uint8Array(e.data))
@@ -377,12 +386,13 @@ export function iniciarConexion(platform: Platform) {
             recibirOrdenes(null)
           }
           usePanel.setState({ conexion: 'conectada', equipo: m.equipo, via })
+          vigilante ??= setInterval(() => performance.now() - ultimo > SILENCIO_MS && ws.close(), 2000)
           if (via !== 'navegador') saludar()
           // la PC olvida quién pidió el sonido al cortarse la conexión: se le vuelve a pedir
           if (useSonido.getState().activo) enviar({ tipo: 'sonido', activo: true, fuente: useSonido.getState().fuente })
           if (usePantalla.getState().activo) {
             cambiarPantalla(true) // decodificador nuevo: la PC empieza desde un cuadro clave
-            enviar({ tipo: 'pantalla', activo: true })
+            enviar({ tipo: 'pantalla', activo: true, ajustes: usePantalla.getState().ajustes })
           }
           // por el cable, la tablet renueva su vínculo (las IPs de la PC pueden haber cambiado)
           if (via === 'usb') enviar({ tipo: 'vincular', dispositivo: platform.nombre })
@@ -497,6 +507,7 @@ export function iniciarConexion(platform: Platform) {
 
     ws.onclose = e => {
       clearTimeout(plazo)
+      clearInterval(vigilante)
       if (via === 'usb' && e.code === CIERRE.firmaIncorrecta) vinculoRechazadoUsb = true
       if (enviarAlAgente === enviar) enviarAlAgente = null
       if (usePanel.getState().conexion === 'conectada') usePanel.setState({ conexion: 'buscando', latencia: null })
